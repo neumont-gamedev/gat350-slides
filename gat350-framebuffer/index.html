@@ -180,7 +180,7 @@
 
   /* bit layout */
   .bits{display:flex;gap:3px;flex-wrap:nowrap}
-  .bits span{width:22px;height:34px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:13px;font-weight:600;color:var(--bg)}
+  .bits span{width:18px;height:34px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:13px;font-weight:600;color:var(--bg)}
   .bits .bR{background:var(--red)} .bits .bG{background:var(--green)} .bits .bB{background:var(--blue)} .bits .bA{background:#77757a} .bits .bX{background:#3a3a42;color:var(--mute)}
   .bits .bI{background:var(--y)}
 
@@ -298,7 +298,7 @@
   <!-- 7 packing -->
   <section class="slide" data-id="packing">
     <h2 class="rise" style="--i:0"><span class="n">PACKING THE BITS</span>Same picture, fewer bits</h2>
-    <div style="display:grid;grid-template-columns:1.15fr .85fr;gap:36px;margin-top:22px">
+    <div style="display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:36px;margin-top:22px">
       <div class="stage-box rise" style="--i:1;height:560px"><canvas id="pkCv"></canvas><div class="cap" id="pkCap"></div></div>
       <div class="stack rise" style="--i:2;gap:18px">
         <div class="acts" id="pkMode">
@@ -624,7 +624,7 @@
     </div>
   </section>
 
-  <div id="chrome"><span class="sp"></span><button class="nbtn" id="prev" aria-label="Previous">←</button><span class="ver" style="font-size:12px;opacity:.6;margin-right:8px">updated Nov 29, 2:59 PM</span><span id="count"></span><button class="nbtn" id="next" aria-label="Next">→</button><button class="nbtn" id="fs" aria-label="Fullscreen" title="Fullscreen (F)">⤢</button></div>
+  <div id="chrome"><span class="sp"></span><button class="nbtn" id="prev" aria-label="Previous">←</button><span class="ver" style="font-size:12px;opacity:.6;margin-right:8px">updated Nov 29, 3:05 PM</span><span id="count"></span><button class="nbtn" id="next" aria-label="Next">→</button><button class="nbtn" id="fs" aria-label="Fullscreen" title="Fullscreen (F)">⤢</button></div>
   <div id="progress"></div>
   <div id="livewrap"><span id="liveauth"></span><div id="livebar"></div></div>
   <div id="toast" role="status"></div>
