@@ -359,6 +359,46 @@ A.buffers=(()=>{ const cv=$("bfCv"); let mode="color", hov=null;
       if(u<0||u>1||v<0||v>1){ read(null); return; }
       read([u,v]); x.strokeStyle=Y; x.lineWidth=2; x.strokeRect(hov[0]-9,hov[1]-9,18,18); } }; })();
 
+/* ---------- color buffer: monitor <-> memory, hover either side ---------- */
+A.colorbuf=(()=>{ const cv=$("cbCv"), FW=16, FH=10; let hov=null, scan=0, geo=null;
+  const PAL={".":[110,170,235],S:[255,210,60],c:[240,240,245],m:[120,110,140],w:[250,250,255],g:[90,170,80],d:[60,130,60],t:[110,70,40],l:[40,120,50],r:[200,60,50],h:[230,210,170],o:[90,60,40]};
+  const ART=["............SS..","..cc........SS..",".cccc...........","....w........l..","...mmm..w...lll.","..mmmmmmmmm..t..",".mmmmrrrmmmm.t..","ggggrrrrrggggtgg","gggghhohhgggdggg","ddgghhohhggdgggd"];
+  const PX=ART.map(r=>[...r].map(ch=>PAL[ch]));
+  cv.addEventListener("pointermove",e=>{ const [mx,my]=localXY(e,cv); hov=pick(mx,my); });
+  cv.addEventListener("pointerleave",()=>hov=null);
+  function pick(mx,my){ if(!geo||geo.c<1) return null; const g=geo;
+    if(mx>=g.sx&&mx<g.sx+FW*g.c&&my>=g.sy&&my<g.sy+FH*g.c) return [Math.floor((mx-g.sx)/g.c),Math.floor((my-g.sy)/g.c),"mon"];
+    if(mx>=g.mx&&mx<g.mx+FW*g.cw&&my>=g.my&&my<g.my+FH*g.rh) return [Math.floor((mx-g.mx)/g.cw),Math.floor((my-g.my)/g.rh),"mem"];
+    return null; }
+  const hx=v=>v.toString(16).toUpperCase().padStart(2,"0");
+  function read(p,live){ const El=$("cbRead"); const [x,y]=p, c=PX[y][x], off=(y*FW+x)*4;
+    El.innerHTML=`<span class="k">${live?"pixel":"display reading"} (${x}, ${y}) <span style="display:inline-block;width:18px;height:18px;border-radius:4px;vertical-align:-3px;margin-left:6px;background:rgb(${c})"></span></span>byte offset = (${y} × ${FW} + ${x}) × 4 = <b>${off}</b><br>
+      <span class="cR">R ${c[0]}</span> &nbsp;<span class="cG">G ${c[1]}</span> &nbsp;<span class="cB">B ${c[2]}</span> &nbsp;<span class="muted">A 255</span><br>
+      <span class="k" style="margin-top:8px">bytes ${off}–${off+3} in hex</span><span class="cR">${hx(c[0])}</span> <span class="cG">${hx(c[1])}</span> <span class="cB">${hx(c[2])}</span> <span class="muted">FF</span>`; }
+  return { enter(){ hov=null; scan=0; },
+    tick(dt){ const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const c=Math.floor(Math.min(26,(W-160)/FW)), sw=FW*c, sh=FH*c, sx=(W-sw)/2, sy=58;
+      const cw=Math.floor((W-60)/FW), rh=20, mx=(W-cw*FW)/2, my=sy+sh+118;
+      geo={c,sx,sy,cw,rh,mx,my};
+      // monitor
+      label(x,"DISPLAY",24,30,MUTE,13);
+      x.fillStyle="#2a2a30"; x.beginPath(); x.roundRect(sx-16,sy-16,sw+32,sh+32,12); x.fill();
+      x.fillStyle="#2a2a30"; x.fillRect(W/2-14,sy+sh+16,28,26); x.beginPath(); x.roundRect(W/2-70,sy+sh+40,140,10,5); x.fill();
+      for(let j=0;j<FH;j++) for(let i=0;i<FW;i++){ x.fillStyle=`rgb(${PX[j][i]})`; x.fillRect(sx+i*c,sy+j*c,c,c); }
+      // memory
+      label(x,"FRAMEBUFFER · memory, row after row · R G B A per pixel",24,my-20,MUTE,13);
+      const sub=(cw-4)/4;
+      for(let j=0;j<FH;j++) for(let i=0;i<FW;i++){ const p=PX[j][i], X=mx+i*cw, Yy=my+j*rh;
+        [[p[0],0,0],[0,p[1],0],[0,0,p[2]],[119,117,122]].forEach((col,k)=>{ x.fillStyle=`rgb(${col})`; x.fillRect(X+k*sub,Yy,sub-1,rh-3); }); }
+      // which pixel: hover, or the display's read position sweeping row by row
+      let p=hov&&hov[0]>=0&&hov[0]<FW&&hov[1]>=0&&hov[1]<FH?hov:null, live=!!p;
+      if(!p){ scan=(scan+Math.max(0,dt||0)*.012)%(FW*FH); const k=Math.floor(scan); p=[k%FW,Math.floor(k/FW)];
+        x.fillStyle="rgba(255,194,14,.10)"; x.fillRect(sx,sy+p[1]*c,sw,c); x.fillRect(mx,my+p[1]*rh,cw*FW,rh-3); }
+      const [px,py]=p, ax=sx+px*c+c/2, ay=sy+py*c+c/2, bx=mx+px*cw+cw/2-2, by=my+py*rh+rh/2;
+      x.setLineDash([5,5]); x.strokeStyle="rgba(255,194,14,.75)"; x.lineWidth=2; x.beginPath(); x.moveTo(ax,ay); x.bezierCurveTo(ax,ay+120,bx,by-120,bx,by); x.stroke(); x.setLineDash([]);
+      x.strokeStyle=Y; x.lineWidth=3; x.strokeRect(sx+px*c-1.5,sy+py*c-1.5,c+3,c+3); x.strokeRect(mx+px*cw-2.5,my+py*rh-2.5,cw+1,rh+2);
+      read(p,live); } }; })();
+
 /* ---------- color quantizing helpers ---------- */
 const qb=(v,bits)=>{ const L=(1<<bits)-1; return Math.round(v*L)/L; };
 function hue(h){ const k=n=>(n+h*6)%6, f=n=>1-Math.max(0,Math.min(k(n),4-k(n),1)); return [f(5),f(3),f(1)]; }

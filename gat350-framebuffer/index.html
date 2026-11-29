@@ -242,14 +242,15 @@
 
   <!-- 4 color buffer -->
   <section class="slide" data-id="colorbuf">
-    <div class="two" style="grid-template-columns:.95fr 1.05fr">
-      <div class="stack">
+    <div class="two" style="grid-template-columns:.8fr 1.2fr;gap:44px">
+      <div class="stack" style="gap:18px">
         <h2 class="rise" style="--i:0"><span class="n">COLOR BUFFER</span>A color for every pixel</h2>
-        <p class="rise" style="--i:1">The <b class="y">color buffer</b> stores the RGB color of every pixel. It usually stores <b>alpha</b> too, which is used to blend colors together.</p>
-        <p class="rise" style="--i:2">The display hardware reads it row by row and turns the numbers into light.</p>
-        <div class="callout rise" style="--i:3">The window’s color buffer is the <b>swapchain texture</b>. Ask SDL for its format with <code>SDL_GetGPUSwapchainTextureFormat()</code>. It is often <code>B8G8R8A8_UNORM</code>.</div>
+        <p class="rise" style="--i:1;font-size:22px">The <b class="y">color buffer</b> is memory: 4 bytes (R, G, B, A) for every pixel, one row after another. The display reads it <b>row by row</b> and turns the numbers into light.</p>
+        <div class="card readout rise" style="--i:2;min-height:178px" id="cbRead"></div>
+        <div class="hint rise" style="--i:3">hover a pixel on the monitor or in memory</div>
+        <div class="callout rise" style="--i:4;font-size:19px">The window’s color buffer is the <b>swapchain texture</b>. Ask SDL for its format with <code>SDL_GetGPUSwapchainTextureFormat()</code>. It is often <code>B8G8R8A8_UNORM</code>.</div>
       </div>
-      <figure class="fig white rise" style="--i:2;height:460px"><img src="img/color-buffer.gif" alt="framebuffer memory read out through D/A converters to a display"></figure>
+      <div class="stage-box rise" style="--i:2;height:660px"><canvas id="cbCv" style="cursor:crosshair"></canvas></div>
     </div>
   </section>
 
@@ -623,7 +624,7 @@
     </div>
   </section>
 
-  <div id="chrome"><span class="sp"></span><button class="nbtn" id="prev" aria-label="Previous">←</button><span class="ver" style="font-size:12px;opacity:.6;margin-right:8px">updated Nov 29, 2:33 PM</span><span id="count"></span><button class="nbtn" id="next" aria-label="Next">→</button><button class="nbtn" id="fs" aria-label="Fullscreen" title="Fullscreen (F)">⤢</button></div>
+  <div id="chrome"><span class="sp"></span><button class="nbtn" id="prev" aria-label="Previous">←</button><span class="ver" style="font-size:12px;opacity:.6;margin-right:8px">updated Nov 29, 2:59 PM</span><span id="count"></span><button class="nbtn" id="next" aria-label="Next">→</button><button class="nbtn" id="fs" aria-label="Fullscreen" title="Fullscreen (F)">⤢</button></div>
   <div id="progress"></div>
   <div id="livewrap"><span id="liveauth"></span><div id="livebar"></div></div>
   <div id="toast" role="status"></div>
@@ -1180,6 +1181,46 @@ A.buffers=(()=>{ const cv=$("bfCv"); let mode="color", hov=null;
       if(!hov) return; const u=(hov[0]-r.x)/r.w, v=(hov[1]-r.y)/r.h;
       if(u<0||u>1||v<0||v>1){ read(null); return; }
       read([u,v]); x.strokeStyle=Y; x.lineWidth=2; x.strokeRect(hov[0]-9,hov[1]-9,18,18); } }; })();
+
+/* ---------- color buffer: monitor <-> memory, hover either side ---------- */
+A.colorbuf=(()=>{ const cv=$("cbCv"), FW=16, FH=10; let hov=null, scan=0, geo=null;
+  const PAL={".":[110,170,235],S:[255,210,60],c:[240,240,245],m:[120,110,140],w:[250,250,255],g:[90,170,80],d:[60,130,60],t:[110,70,40],l:[40,120,50],r:[200,60,50],h:[230,210,170],o:[90,60,40]};
+  const ART=["............SS..","..cc........SS..",".cccc...........","....w........l..","...mmm..w...lll.","..mmmmmmmmm..t..",".mmmmrrrmmmm.t..","ggggrrrrrggggtgg","gggghhohhgggdggg","ddgghhohhggdgggd"];
+  const PX=ART.map(r=>[...r].map(ch=>PAL[ch]));
+  cv.addEventListener("pointermove",e=>{ const [mx,my]=localXY(e,cv); hov=pick(mx,my); });
+  cv.addEventListener("pointerleave",()=>hov=null);
+  function pick(mx,my){ if(!geo||geo.c<1) return null; const g=geo;
+    if(mx>=g.sx&&mx<g.sx+FW*g.c&&my>=g.sy&&my<g.sy+FH*g.c) return [Math.floor((mx-g.sx)/g.c),Math.floor((my-g.sy)/g.c),"mon"];
+    if(mx>=g.mx&&mx<g.mx+FW*g.cw&&my>=g.my&&my<g.my+FH*g.rh) return [Math.floor((mx-g.mx)/g.cw),Math.floor((my-g.my)/g.rh),"mem"];
+    return null; }
+  const hx=v=>v.toString(16).toUpperCase().padStart(2,"0");
+  function read(p,live){ const El=$("cbRead"); const [x,y]=p, c=PX[y][x], off=(y*FW+x)*4;
+    El.innerHTML=`<span class="k">${live?"pixel":"display reading"} (${x}, ${y}) <span style="display:inline-block;width:18px;height:18px;border-radius:4px;vertical-align:-3px;margin-left:6px;background:rgb(${c})"></span></span>byte offset = (${y} × ${FW} + ${x}) × 4 = <b>${off}</b><br>
+      <span class="cR">R ${c[0]}</span> &nbsp;<span class="cG">G ${c[1]}</span> &nbsp;<span class="cB">B ${c[2]}</span> &nbsp;<span class="muted">A 255</span><br>
+      <span class="k" style="margin-top:8px">bytes ${off}–${off+3} in hex</span><span class="cR">${hx(c[0])}</span> <span class="cG">${hx(c[1])}</span> <span class="cB">${hx(c[2])}</span> <span class="muted">FF</span>`; }
+  return { enter(){ hov=null; scan=0; },
+    tick(dt){ const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const c=Math.floor(Math.min(26,(W-160)/FW)), sw=FW*c, sh=FH*c, sx=(W-sw)/2, sy=58;
+      const cw=Math.floor((W-60)/FW), rh=20, mx=(W-cw*FW)/2, my=sy+sh+118;
+      geo={c,sx,sy,cw,rh,mx,my};
+      // monitor
+      label(x,"DISPLAY",24,30,MUTE,13);
+      x.fillStyle="#2a2a30"; x.beginPath(); x.roundRect(sx-16,sy-16,sw+32,sh+32,12); x.fill();
+      x.fillStyle="#2a2a30"; x.fillRect(W/2-14,sy+sh+16,28,26); x.beginPath(); x.roundRect(W/2-70,sy+sh+40,140,10,5); x.fill();
+      for(let j=0;j<FH;j++) for(let i=0;i<FW;i++){ x.fillStyle=`rgb(${PX[j][i]})`; x.fillRect(sx+i*c,sy+j*c,c,c); }
+      // memory
+      label(x,"FRAMEBUFFER · memory, row after row · R G B A per pixel",24,my-20,MUTE,13);
+      const sub=(cw-4)/4;
+      for(let j=0;j<FH;j++) for(let i=0;i<FW;i++){ const p=PX[j][i], X=mx+i*cw, Yy=my+j*rh;
+        [[p[0],0,0],[0,p[1],0],[0,0,p[2]],[119,117,122]].forEach((col,k)=>{ x.fillStyle=`rgb(${col})`; x.fillRect(X+k*sub,Yy,sub-1,rh-3); }); }
+      // which pixel: hover, or the display's read position sweeping row by row
+      let p=hov&&hov[0]>=0&&hov[0]<FW&&hov[1]>=0&&hov[1]<FH?hov:null, live=!!p;
+      if(!p){ scan=(scan+Math.max(0,dt||0)*.012)%(FW*FH); const k=Math.floor(scan); p=[k%FW,Math.floor(k/FW)];
+        x.fillStyle="rgba(255,194,14,.10)"; x.fillRect(sx,sy+p[1]*c,sw,c); x.fillRect(mx,my+p[1]*rh,cw*FW,rh-3); }
+      const [px,py]=p, ax=sx+px*c+c/2, ay=sy+py*c+c/2, bx=mx+px*cw+cw/2-2, by=my+py*rh+rh/2;
+      x.setLineDash([5,5]); x.strokeStyle="rgba(255,194,14,.75)"; x.lineWidth=2; x.beginPath(); x.moveTo(ax,ay); x.bezierCurveTo(ax,ay+120,bx,by-120,bx,by); x.stroke(); x.setLineDash([]);
+      x.strokeStyle=Y; x.lineWidth=3; x.strokeRect(sx+px*c-1.5,sy+py*c-1.5,c+3,c+3); x.strokeRect(mx+px*cw-2.5,my+py*rh-2.5,cw+1,rh+2);
+      read(p,live); } }; })();
 
 /* ---------- color quantizing helpers ---------- */
 const qb=(v,bits)=>{ const L=(1<<bits)-1; return Math.round(v*L)/L; };
