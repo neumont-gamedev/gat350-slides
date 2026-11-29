@@ -24,12 +24,17 @@ def texture_mapping():
 def normal_mapping():
     return shell_deck("gat350-normal-mapping")
 
+def framebuffer():
+    return shell_deck("gat350-framebuffer")
+
 DECKS = [
     # slug, builder, number, title, blurb
     ("gat350-texture-mapping", texture_mapping, "01", "Texture Mapping",
      "UV coordinates, SDL3 GPU textures and samplers, filtering, mipmaps, material maps, cubemaps, skyboxes, reflection and refraction."),
     ("gat350-normal-mapping", normal_mapping, "02", "Normal Mapping",
      "Normal maps, decoding color to direction, tangent space, the TBN matrix and the HLSL to light with per-pixel normals."),
+    ("gat350-framebuffer", framebuffer, "03", "Framebuffer",
+     "Color, depth and stencil buffers, SDL3 GPU render targets, render to texture and post-processing effects."),
 ]
 
 def stamp():

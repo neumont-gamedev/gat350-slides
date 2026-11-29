@@ -1,0 +1,1619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="deck-id" content="gat350-framebuffer">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GAT350 · Framebuffer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#121214; --panel:#1c1c20; --panel2:#24242a; --line:#2e2e35;
+    --ink:#f3f1ea; --mute:#9b988f; --y:#ffc20e; --amber:#ff8a1f; --red:#ff5a4e; --green:#5fd68a; --blue:#6ab8ff; --purple:#b18cff;
+    --sans:"Space Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
+    --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#000;overflow:hidden;color:var(--ink);font-family:var(--sans)}
+  #stage{position:absolute;left:50%;top:50%;width:1600px;height:900px;background:var(--bg);overflow:hidden}
+
+  .slide{position:absolute;inset:0;padding:100px 110px 90px;opacity:0;visibility:hidden;transform:scale(1.015);
+    transition:opacity .6s ease,transform .8s cubic-bezier(.2,.7,.2,1),visibility 0s .6s}
+  .slide.active{opacity:1;visibility:visible;transform:none;transition:opacity .6s ease,transform .8s cubic-bezier(.2,.7,.2,1),visibility 0s}
+  .rise{opacity:0;transform:translateY(26px);transition:opacity .7s ease,transform .8s cubic-bezier(.2,.7,.2,1)}
+  .slide.active .rise{opacity:1;transform:none;transition-delay:calc(var(--i,0) * 110ms + 150ms)}
+
+  .bg{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .vignette{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(18,18,20,.5) 0%,rgba(18,18,20,.88) 60%,var(--bg) 100%);pointer-events:none}
+  .content{position:relative;z-index:1;height:100%}
+  .center{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+
+  .eyebrow{font-family:var(--mono);font-size:20px;letter-spacing:.18em;text-transform:uppercase;color:var(--y)}
+  h1{font-size:118px;line-height:.98;font-weight:700;letter-spacing:-.03em;margin:22px 0 34px}
+  h1 span,h2 span.y{color:var(--y)}
+  h2{font-size:56px;font-weight:700;letter-spacing:-.02em;line-height:1.06}
+  h2 .n{font-family:var(--mono);font-size:21px;color:var(--y);font-weight:600;display:block;letter-spacing:.12em;margin-bottom:12px}
+  h3{font-size:26px}
+  .lede{font-size:31px;line-height:1.4;color:#d6d3cb;max-width:1100px}
+  p{font-size:25px;line-height:1.45;color:#d6d3cb}
+  b,strong{color:var(--ink)}
+  .y{color:var(--y)} .mono{font-family:var(--mono)} .muted{color:var(--mute)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px}
+  .pad{padding:22px 24px}
+
+  .bul{list-style:none;display:flex;flex-direction:column;gap:14px;margin-top:6px}
+  .bul li{font-size:24px;line-height:1.4;color:#d6d3cb;position:relative;padding-left:26px}
+  .bul li::before{content:"";position:absolute;left:0;top:.5em;width:11px;height:11px;background:var(--y);border-radius:3px}
+  .num{list-style:none;counter-reset:n;display:flex;flex-direction:column;gap:14px}
+  .num li{counter-increment:n;font-size:23px;line-height:1.4;color:#d6d3cb;position:relative;padding-left:44px;transition:color .3s,opacity .3s}
+  .num li::before{content:counter(n);position:absolute;left:0;top:.18em;font-family:var(--mono);font-size:16px;line-height:1.4;color:var(--bg);background:var(--y);border-radius:6px;padding:0 9px}
+  .num.steps li{opacity:.35}
+  .num.steps li.on{opacity:1;color:var(--ink)}
+  .num.steps li.done{opacity:.75}
+
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:64px;height:100%;align-items:center}
+  .two.wide-r{grid-template-columns:.85fr 1.15fr}
+  .stack{display:flex;flex-direction:column;gap:26px}
+  .stage-box{position:relative;height:620px;border-radius:20px;overflow:hidden;border:1px solid var(--line);background:#0d0d0f}
+  .stage-box canvas,.stage-box svg{position:absolute;inset:0;width:100%;height:100%}
+  .cap{position:absolute;left:18px;bottom:14px;font-family:var(--mono);font-size:15px;color:var(--mute);background:rgba(13,13,15,.8);padding:6px 10px;border-radius:8px;z-index:2;pointer-events:none}
+  .cap.top{top:14px;bottom:auto}
+  .cap.r{left:auto;right:18px}
+  .callout{border-left:4px solid var(--y);padding:14px 20px;background:rgba(255,194,14,.07);border-radius:0 12px 12px 0;font-size:22px;line-height:1.45;color:#e5e2da}
+  .callout.red{border-color:var(--red);background:rgba(255,90,78,.07)}
+  .keyIdea{opacity:0;transform:translateY(12px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.7,.2,1)}
+  .keyIdea.on{opacity:1;transform:none}
+  .btn{background:var(--panel2);border:1px solid var(--line);color:var(--ink);font:500 19px var(--sans);padding:10px 20px;border-radius:10px;cursor:pointer}
+  .btn:hover{border-color:var(--y);color:var(--y)}
+  .btn.on{background:var(--y);color:var(--bg);border-color:var(--y)}
+  .btn:disabled{opacity:.35;cursor:not-allowed;text-decoration:line-through}
+  .btn.sm{font-size:16px;padding:8px 14px}
+  .btn.mono{font-family:var(--mono);font-size:15px}
+  .acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .tag{display:inline-block;font-family:var(--mono);font-size:15px;padding:4px 10px;border-radius:6px;font-weight:600;letter-spacing:.04em}
+  .t-red{background:rgba(255,90,78,.15);color:var(--red)} .t-green{background:rgba(95,214,138,.15);color:var(--green)} .t-blue{background:rgba(106,184,255,.15);color:var(--blue)} .t-y{background:rgba(255,194,14,.15);color:var(--y)}
+  .hint{font-family:var(--mono);font-size:15px;color:var(--mute)}
+  .hint::before{content:"› ";color:var(--y)}
+  code,.code{font-family:var(--mono);color:var(--y);font-size:.9em}
+  .k{font-family:var(--mono);font-size:14px;letter-spacing:.1em;color:var(--mute);text-transform:uppercase}
+
+  /* chrome */
+  #chrome{position:absolute;left:0;right:0;bottom:0;height:56px;display:flex;align-items:center;gap:18px;padding:0 32px;z-index:10;font-family:var(--mono);font-size:16px;color:var(--mute);pointer-events:none}
+  #chrome button{pointer-events:auto}
+  #chrome .sp{flex:1}
+  #brand{position:absolute;left:32px;top:28px;z-index:10;font-family:var(--mono);font-size:15px;letter-spacing:.14em;color:var(--mute);text-transform:uppercase}
+  #brand b{color:var(--y);font-weight:600}
+  #logo{position:absolute;right:32px;top:22px;height:44px;z-index:10;pointer-events:none;filter:drop-shadow(0 2px 8px rgba(0,0,0,.5))}
+  #progress{position:absolute;left:0;bottom:0;height:4px;background:var(--y);transition:width .5s cubic-bezier(.2,.7,.2,1);z-index:11}
+  .nbtn{background:transparent;border:1px solid var(--line);color:var(--ink);font:inherit;width:40px;height:34px;border-radius:8px;cursor:pointer}
+  .nbtn:hover{border-color:var(--y);color:var(--y)}
+
+  /* live class sync */
+  #livewrap{position:absolute;left:32px;bottom:11px;z-index:12;display:flex;gap:12px;align-items:center;font-family:var(--mono);font-size:15px}
+  #livebar,#liveauth{display:flex;gap:12px;align-items:center}
+  #liveauth:empty,#livebar:empty{display:none}
+  .lv{display:inline-flex;align-items:center;gap:9px;background:var(--panel);border:1px solid var(--line);color:var(--mute);border-radius:999px;padding:6px 14px;font:inherit}
+  button.lv{cursor:pointer} button.lv:hover{border-color:var(--y)}
+  .lv.on{border-color:var(--y);color:var(--y)}
+  .lv .dot{width:9px;height:9px;border-radius:50%;background:#55534d}
+  .lv.on .dot{background:var(--red);box-shadow:0 0 0 0 rgba(255,90,78,.6);animation:lvp 1.6s infinite}
+  @keyframes lvp{70%{box-shadow:0 0 0 8px rgba(255,90,78,0)}100%{box-shadow:0 0 0 0 rgba(255,90,78,0)}}
+  .lvc{color:var(--mute)}
+  .nbtn:disabled{opacity:.25;cursor:not-allowed;border-color:var(--line);color:var(--ink)}
+  #toast{position:absolute;left:50%;bottom:76px;z-index:20;transform:translate(-50%,16px);opacity:0;pointer-events:none;background:var(--panel2);border:1px solid var(--y);color:var(--ink);font-size:20px;padding:12px 22px;border-radius:12px;transition:opacity .3s,transform .3s;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+  #toast.on{opacity:1;transform:translate(-50%,0)}
+  /* ---------- framebuffer deck ---------- */
+  pre.src{font-family:var(--mono);font-size:17px;line-height:1.5;color:#d6d3cb;background:#0d0d0f;border:1px solid var(--line);border-radius:14px;padding:14px 0;white-space:pre;overflow:hidden;position:relative}
+  pre.src .ln{display:block;padding:0 18px;transition:background .25s,opacity .3s;border-left:3px solid transparent}
+  pre.src.dim .ln{opacity:.38}
+  pre.src .ln.hl{background:rgba(255,194,14,.10);border-left-color:var(--y);opacity:1}
+  pre.src .ln.hov{cursor:default}
+  pre.src .ln.hov:hover{background:rgba(255,255,255,.05)}
+  pre.src .kw{color:var(--blue)} pre.src .ty{color:var(--purple)} pre.src .fn{color:var(--green)} pre.src .s{color:var(--amber)} pre.src .c{color:#6f6c66;font-style:italic} pre.src .nu{color:var(--amber)} pre.src .k2{color:var(--y)} pre.src .sem{color:var(--red)}
+  pre.src.sm{font-size:15px;line-height:1.42} pre.src.xs{font-size:14px;line-height:1.3} pre.src.xxs{font-size:13px;line-height:1.28}
+  .codeHead{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:14px;color:var(--mute);letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}
+  .codeHead .tag{text-transform:none}
+  .tip{min-height:120px;padding:18px 22px;font-size:20px;line-height:1.45;color:#d6d3cb}
+  .tip b{color:var(--y)}
+  .tip .k{display:block;margin-bottom:6px}
+  figure.fig{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#0d0d0f;margin:0}
+  figure.fig img,figure.fig canvas{display:block;width:100%;height:100%;object-fit:contain}
+  figure.fig.cover img{object-fit:cover}
+  figure.fig.white{background:#fff}
+  figure.fig figcaption{position:absolute;left:10px;bottom:10px;font-family:var(--mono);font-size:14px;padding:5px 10px;border-radius:8px;background:rgba(13,13,15,.85);color:var(--mute)}
+  .ctl{display:grid;grid-template-columns:150px 1fr 80px;gap:14px;align-items:center;font-family:var(--mono);font-size:17px;color:var(--mute)}
+  .ctl output{color:var(--y);text-align:right}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:8px;border-radius:4px;background:#2a2a30;outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:var(--y);cursor:pointer;box-shadow:0 0 12px rgba(255,194,14,.5)}
+  input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;background:var(--y);cursor:pointer}
+  .readout{font-family:var(--mono);font-size:18px;line-height:1.6;color:#d6d3cb;padding:16px 20px}
+  .readout b{color:var(--y);font-weight:600}
+  .readout .k{display:block;margin-bottom:4px}
+  .grabbable{cursor:grab} .grabbable:active{cursor:grabbing}
+  .cR{color:var(--red)} .cG{color:var(--green)} .cB{color:var(--blue)} .cP{color:var(--purple)}
+  .chips{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;max-width:1250px}
+  .chips .tag{font-size:20px;padding:8px 16px}
+
+  /* tables */
+  table.dt{border-collapse:separate;border-spacing:0;font-family:var(--mono);font-size:17px;width:100%}
+  table.dt th,table.dt td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--line);transition:background .25s,color .25s,opacity .4s}
+  table.dt th{color:var(--mute);font-weight:600;font-size:13px;letter-spacing:.08em;text-transform:uppercase;border-bottom:2px solid var(--line)}
+  table.dt td{color:var(--ink)}
+  table.dt td.r,table.dt th.r{text-align:right}
+  table.dt tr.pick{cursor:pointer}
+  table.dt tr.pick:hover td{background:rgba(255,255,255,.04)}
+  table.dt tr.on td{background:rgba(255,194,14,.12);color:var(--y)}
+  table.dt tr.hide td{opacity:0}
+  table.dt td .sub{font-family:var(--sans);font-size:15px;color:var(--mute)}
+
+  /* hover/select cards */
+  .hcards{display:grid;gap:14px}
+  .hcard{padding:14px 18px;cursor:pointer;transition:border-color .25s,background .25s,transform .25s;display:flex;flex-direction:column;gap:6px}
+  .hcard:hover,.hcard.on{border-color:var(--y);background:rgba(255,194,14,.06)}
+    .hcard .nm{font-family:var(--mono);font-size:18px;color:var(--y);font-weight:600;display:flex;justify-content:space-between}
+  .hcard p{font-size:17px;line-height:1.4;color:#c9c6be}
+
+  /* step pipeline (vertical) */
+  .pipe{display:flex;flex-direction:column;gap:20px}
+  .pnode{position:relative;padding:10px 16px;display:grid;grid-template-columns:40px 1fr auto;gap:12px;align-items:center;opacity:.3;transition:opacity .4s,border-color .4s,box-shadow .4s}
+  .pnode.on{opacity:1;border-color:var(--y);box-shadow:0 0 30px rgba(255,194,14,.15)}
+  .pnode.done{opacity:.85}
+  .pnode .ic{font-size:26px;line-height:1}
+  .pnode h3{font-size:18px;font-family:var(--mono)}
+  .pnode p{font-size:15px;line-height:1.3;color:var(--mute)}
+  .pnode:not(:last-child)::after{content:"↓";position:absolute;left:50%;bottom:-21px;transform:translateX(-50%);font-family:var(--mono);font-size:17px;color:var(--mute)}
+
+  /* two-pass flow (horizontal) */
+  .flow{display:flex;align-items:stretch;gap:0}
+  .flow .fn{flex:1;padding:14px 14px;text-align:center;opacity:.22;transition:opacity .45s,border-color .45s,box-shadow .45s;display:flex;flex-direction:column;gap:6px;justify-content:center;min-height:150px}
+  .flow .fn.on{opacity:1}
+  .flow .fn.cur{border-color:var(--y);box-shadow:0 0 30px rgba(255,194,14,.15)}
+  .flow .fn .ic{font-size:30px}
+  .flow .fn h3{font-family:var(--mono);font-size:17px}
+  .flow .fn p{font-size:15px;line-height:1.3;color:var(--mute)}
+  .flow .ar{width:44px;flex:none;display:grid;place-items:center;font-family:var(--mono);color:var(--mute);font-size:22px;opacity:.22;transition:opacity .45s}
+  .flow .ar.on{opacity:1;color:var(--y)}
+  .rowlab{font-family:var(--mono);font-size:15px;letter-spacing:.12em;color:var(--y);margin:0 0 10px 2px}
+  .flow .fn img{height:62px;object-fit:cover;border-radius:8px;border:1px solid var(--line);align-self:center;width:110px}
+
+  /* bit layout */
+  .bits{display:flex;gap:3px;flex-wrap:nowrap}
+  .bits span{width:22px;height:34px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:13px;font-weight:600;color:var(--bg)}
+  .bits .bR{background:var(--red)} .bits .bG{background:var(--green)} .bits .bB{background:var(--blue)} .bits .bA{background:#77757a} .bits .bX{background:#3a3a42;color:var(--mute)}
+  .bits .bI{background:var(--y)}
+
+  /* stencil grid */
+  .stCv{cursor:crosshair}
+  .fxBtns{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .fxBtns .btn{font-size:17px;padding:10px 8px;font-family:var(--mono)}
+  .wipe{position:absolute;inset:0}
+</style>
+</head>
+<body>
+<div id="stage">
+  <img id="logo" src="data:image/png;base64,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" alt="Neumont University">
+  <a id="brand" href="../" title="All slide decks" style="text-decoration:none">← <b>GAT350</b> &nbsp;·&nbsp; Framebuffer</a>
+
+  <!-- 1 title -->
+  <section class="slide" data-id="title">
+    <canvas class="bg" id="tiBg"></canvas>
+    <div class="vignette"></div>
+    <div class="content center">
+      <div class="eyebrow rise" style="--i:0">GAT350 · Computer Graphics</div>
+      <h1 class="rise" style="--i:1">Frame<span>buffer</span></h1>
+      <p class="lede rise" style="--i:2">Where the pixels go: color, depth and stencil buffers, render targets, render to texture and post-processing.</p>
+    </div>
+  </section>
+
+  <!-- 2 what -->
+  <section class="slide" data-id="what">
+    <div class="two" style="grid-template-columns:.9fr 1.1fr;gap:50px">
+      <div class="stack" style="gap:22px">
+        <h2 class="rise" style="--i:0"><span class="n">FRAMEBUFFER</span>Where does a draw go?</h2>
+        <p class="rise" style="--i:1">A <b class="y">framebuffer</b> is the set of buffers a draw call writes into. In SDL3 GPU those buffers are <b>textures</b>, and each <b>render pass</b> says which textures to use.</p>
+        <div class="hcards rise" style="--i:2" id="whCards">
+          <div class="card hcard" data-k="swap"><div class="nm"><span>swapchain texture</span><span class="tag t-blue">WINDOW</span></div><p>Belongs to the window. What it holds is what the player sees.</p></div>
+          <div class="card hcard" data-k="rt"><div class="nm"><span>render target</span><span class="tag t-green">OFF-SCREEN</span></div><p>A texture you create. Never shown directly: draw into it, then use it like any other texture.</p></div>
+        </div>
+        <div class="hint rise" style="--i:3">click a destination</div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:620px"><svg id="whSvg" viewBox="0 0 760 620"></svg></div>
+    </div>
+  </section>
+
+  <!-- 3 buffers -->
+  <section class="slide" data-id="buffers">
+    <h2 class="rise" style="--i:0"><span class="n">ONE PIXEL, THREE BUFFERS</span>Color, depth and stencil</h2>
+    <div style="display:grid;grid-template-columns:1.1fr .9fr;gap:36px;margin-top:22px">
+      <div class="stage-box rise" style="--i:1;height:560px"><canvas id="bfCv" style="cursor:crosshair"></canvas><div class="cap" id="bfCap"></div></div>
+      <div class="stack rise" style="--i:2;gap:14px">
+        <div class="hcards" id="bfCards">
+          <div class="card hcard" data-k="color"><div class="nm"><span>COLOR · RGBA</span><span class="tag t-y">32 bits</span></div><p>8 bits each for red, green, blue, alpha (0–255). <code>R8G8B8A8_UNORM</code></p></div>
+          <div class="card hcard" data-k="depth"><div class="nm"><span>DEPTH</span><span class="tag t-y">32 bits</span></div><p>One float per pixel, 0.0 (near) to 1.0 (far). <code>D32_FLOAT</code></p></div>
+          <div class="card hcard" data-k="stencil"><div class="nm"><span>STENCIL</span><span class="tag t-y">8 bits</span></div><p>One integer per pixel, 0–255. A mask you write yourself.</p></div>
+        </div>
+        <div class="card readout" id="bfRead" style="min-height:118px"></div>
+        <div class="hint">pick a buffer · hover the picture</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 color buffer -->
+  <section class="slide" data-id="colorbuf">
+    <div class="two" style="grid-template-columns:.95fr 1.05fr">
+      <div class="stack">
+        <h2 class="rise" style="--i:0"><span class="n">COLOR BUFFER</span>A color for every pixel</h2>
+        <p class="rise" style="--i:1">The <b class="y">color buffer</b> stores the RGB color of every pixel. It usually stores <b>alpha</b> too, which is used to blend colors together.</p>
+        <p class="rise" style="--i:2">The display hardware reads it row by row and turns the numbers into light.</p>
+        <div class="callout rise" style="--i:3">The window’s color buffer is the <b>swapchain texture</b>. Ask SDL for its format with <code>SDL_GetGPUSwapchainTextureFormat()</code>. It is often <code>B8G8R8A8_UNORM</code>.</div>
+      </div>
+      <figure class="fig white rise" style="--i:2;height:460px"><img src="img/color-buffer.gif" alt="framebuffer memory read out through D/A converters to a display"></figure>
+    </div>
+  </section>
+
+  <!-- 5 color depth -->
+  <section class="slide" data-id="colordepth">
+    <div class="two" style="grid-template-columns:.85fr 1.15fr;gap:50px">
+      <div class="stack" style="gap:20px">
+        <h2 class="rise" style="--i:0"><span class="n">COLOR DEPTH</span>How many bits per color?</h2>
+        <p class="rise" style="--i:1;font-size:23px"><b class="y">Color depth</b> (bit depth) is how many bits store a color. Count it two ways:</p>
+        <ul class="bul rise" style="--i:2">
+          <li><b>bits per pixel</b> (bpp): all bits of one pixel</li>
+          <li><b>bits per component</b>: bits for each of R, G, B, A</li>
+        </ul>
+        <div class="ctl rise" style="--i:3"><span>bits / channel</span><input type="range" id="cdBits" min="1" max="8" step="1" value="8"><output id="cdBitsO"></output></div>
+        <div class="card readout rise" style="--i:4" id="cdRead"></div>
+        <div class="hint rise" style="--i:4">drag the slider and watch the bands</div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:620px"><canvas id="cdCv"></canvas></div>
+    </div>
+  </section>
+
+  <!-- 6 bpp table -->
+  <section class="slide" data-id="bpp">
+    <h2 class="rise" style="--i:0"><span class="n">BITS PER PIXEL</span>From 2 colors to millions</h2>
+    <div style="display:grid;grid-template-columns:1.05fr .95fr;gap:34px;margin-top:22px;align-items:start">
+      <div class="card rise" style="--i:1;padding:6px 12px"><table class="dt" id="bpTable">
+        <tr><th class="r">bpp</th><th class="r">colors</th><th>name</th></tr>
+        <tr><td class="r">1</td><td class="r">2</td><td>Monochrome</td></tr>
+        <tr><td class="r">2</td><td class="r">4</td><td>CGA</td></tr>
+        <tr><td class="r">4</td><td class="r">16</td><td>EGA</td></tr>
+        <tr><td class="r">8</td><td class="r">256</td><td>VGA</td></tr>
+        <tr><td class="r">16</td><td class="r">65,536</td><td>High Color <span class="sub">5-6-5</span></td></tr>
+        <tr><td class="r">24</td><td class="r">16,777,216</td><td>True Color <span class="sub">8-8-8</span></td></tr>
+        <tr><td class="r">32</td><td class="r">16,777,216</td><td>True Color + alpha <span class="sub">8-8-8-8</span></td></tr>
+        <tr><td class="r">48</td><td class="r">281 trillion</td><td>Deep Color <span class="sub">16-16-16</span></td></tr>
+      </table></div>
+      <div class="stack rise" style="--i:2;gap:16px">
+        <div class="stage-box" style="height:420px"><canvas id="bpCv"></canvas></div>
+        <div class="card tip" id="bpTip" style="min-height:120px"></div>
+        <div class="hint">→ adds the next row</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7 packing -->
+  <section class="slide" data-id="packing">
+    <h2 class="rise" style="--i:0"><span class="n">PACKING THE BITS</span>Same picture, fewer bits</h2>
+    <div style="display:grid;grid-template-columns:1.15fr .85fr;gap:36px;margin-top:22px">
+      <div class="stage-box rise" style="--i:1;height:560px"><canvas id="pkCv"></canvas><div class="cap" id="pkCap"></div></div>
+      <div class="stack rise" style="--i:2;gap:18px">
+        <div class="acts" id="pkMode">
+          <button class="btn sm mono" data-k="888">24-bpp (8,8,8)</button>
+          <button class="btn sm mono" data-k="565">16-bpp (5,6,5)</button>
+          <button class="btn sm mono" data-k="444">12-bpp (4,4,4)</button>
+          <button class="btn sm mono" data-k="332">8-bpp (3,3,2)</button>
+          <button class="btn sm mono" data-k="pal">8-bit palette</button>
+        </div>
+        <div class="card pad"><div class="k" style="margin-bottom:10px">bits of one pixel</div><div class="bits" id="pkBits"></div></div>
+        <div class="card tip" id="pkTip" style="min-height:200px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8 resolution -->
+  <section class="slide" data-id="resolution">
+    <h2 class="rise" style="--i:0"><span class="n">RESOLUTION</span>How many pixels?</h2>
+    <div style="display:grid;grid-template-columns:1.25fr .75fr;gap:32px;margin-top:22px">
+      <div class="stage-box rise" style="--i:1;height:560px"><svg id="rsSvg" viewBox="0 0 960 560"></svg></div>
+      <div class="stack rise" style="--i:2;gap:16px">
+        <div class="card readout" id="rsRead" style="min-height:300px"></div>
+        <div class="hint">hover a resolution</div>
+        <p class="muted" style="font-size:19px">Every pixel needs room in <b>every</b> buffer. More pixels means more memory and more fragment shader work each frame.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9 depth buffer -->
+  <section class="slide" data-id="depthbuf">
+    <div class="two" style="grid-template-columns:1fr 1fr">
+      <div class="stack">
+        <h2 class="rise" style="--i:0"><span class="n">DEPTH BUFFER</span>How far away is each pixel?</h2>
+        <p class="rise" style="--i:1">The <b class="y">depth buffer</b> (z-buffer) stores a depth value for every pixel: how far the surface drawn there is from the camera.</p>
+        <p class="rise" style="--i:2">Before a new fragment is written, its depth is compared with the stored depth. If it is <b>behind</b> what is already there, it is thrown away.</p>
+        <div class="callout rise" style="--i:3">This is <b>hidden surface removal</b>, done per pixel. Objects can be drawn in any order.</div>
+      </div>
+      <figure class="fig rise" style="--i:2;height:460px"><img src="img/depth-buffer.gif" alt="animation of a scene built up with its depth buffer"></figure>
+    </div>
+  </section>
+
+  <!-- 10 color vs depth -->
+  <section class="slide" data-id="wipe">
+    <h2 class="rise" style="--i:0"><span class="n">DEPTH BUFFER</span>The same frame, as depth</h2>
+    <div style="display:grid;grid-template-columns:1.45fr .55fr;gap:30px;margin-top:22px">
+      <div class="stage-box rise grabbable" style="--i:1;height:560px"><canvas id="wpCv"></canvas><div class="cap">color</div><div class="cap r">depth</div></div>
+      <div class="stack rise" style="--i:2;gap:16px">
+        <div class="card readout" id="wpRead"></div>
+        <p style="font-size:21px"><b style="color:#000;background:#eee;padding:0 6px;border-radius:4px">dark</b> = near, <b style="color:#000;background:#fff;padding:0 6px;border-radius:4px">white</b> = far.</p>
+        <p class="muted" style="font-size:19px">The gun is closest, so it is black. The far wall is almost 1.0.</p>
+        <div class="hint">drag the divider · hover for the depth value</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 11 depth in SDL3 -->
+  <section class="slide" data-id="depthcode">
+    <h2 class="rise" style="--i:0"><span class="n">SDL3 GPU · DEPTH TEST</span>Turning the depth test on</h2>
+    <div style="display:grid;grid-template-columns:1.2fr .8fr;gap:30px;margin-top:18px">
+      <pre class="src xs rise" style="--i:1" data-code="cDepth" id="dpCode"></pre>
+      <div class="stack rise" style="--i:2;gap:14px">
+        <div class="acts" id="dpMode"><button class="btn sm" data-k="off">depth test: off</button><button class="btn sm" data-k="on">depth test: on</button></div>
+        <figure class="fig" style="height:300px"><img id="dpImg" src="img/cube-depth.png" alt="a textured cube"></figure>
+        <div class="card tip" id="dpTip" style="min-height:170px;font-size:19px"></div>
+        <div class="hint">→ steps through the code</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 12 compare ops -->
+  <section class="slide" data-id="compare">
+    <h2 class="rise" style="--i:0"><span class="n">SDL_GPUCompareOp</span>When does a fragment pass?</h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:34px;margin-top:20px">
+      <div class="card rise" style="--i:1;padding:4px 12px"><table class="dt" id="coTable" style="font-size:16px"></table></div>
+      <div class="stack rise" style="--i:2;gap:14px">
+        <div class="stage-box" style="height:420px"><canvas id="coCv"></canvas><div class="cap" id="coCap"></div></div>
+        <div class="ctl" style="grid-template-columns:190px 1fr 70px"><span>yellow depth</span><input type="range" id="coD" min="0" max="100" value="50"><output id="coDO"></output></div>
+        <p class="muted" style="font-size:18px">The <b class="cB">blue</b> wall is drawn first: depth 0.1 on the left to 0.9 on the right. Then the <b class="y">yellow</b> disc is tested against it, pixel by pixel. Outside the wall, depth was cleared to 1.0.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 13 depth range -->
+  <section class="slide" data-id="range">
+    <h2 class="rise" style="--i:0"><span class="n">DEPTH RANGE</span>Near is 0.0, far is 1.0</h2>
+    <div style="display:grid;grid-template-columns:1.25fr .75fr;gap:32px;margin-top:20px">
+      <div class="stage-box rise grabbable" style="--i:1;height:580px"><canvas id="rgCv"></canvas></div>
+      <div class="stack rise" style="--i:2;gap:16px">
+        <div class="card readout" id="rgRead"></div>
+        <div class="ctl" style="grid-template-columns:130px 1fr 70px"><span>near plane</span><input type="range" id="rgN" min="1" max="40" value="5"><output id="rgNO"></output></div>
+        <p style="font-size:20px">Depth is <b class="y">not linear</b>. With perspective, most of the 0–1 range is used up close to the near plane.</p>
+        <p class="muted" style="font-size:18px">Far objects share very few depth values, so they can flicker (<b>z-fighting</b>). Pushing the near plane out helps the most.</p>
+        <div class="hint">drag the yellow object · move the near plane</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 14 painter's algorithm -->
+  <section class="slide" data-id="painter">
+    <div class="two" style="grid-template-columns:.9fr 1.1fr;gap:50px">
+      <div class="stack" style="gap:20px">
+        <h2 class="rise" style="--i:0"><span class="n">PAINTER’S ALGORITHM</span>Paint the back first</h2>
+        <p class="rise" style="--i:1" >Sort whole polygons by distance and draw them <b class="y">farthest to nearest</b>. Nearer paint covers what is behind it. No depth buffer needed.</p>
+        <ol class="num steps rise" style="--i:2" id="ptSteps">
+          <li>mountains (farthest)</li>
+          <li>meadow</li>
+          <li>trees (nearest)</li>
+          <li>but some shapes can’t be sorted…</li>
+        </ol>
+        <div class="callout keyIdea" id="ptKey">Still used today for <b>transparent</b> objects: draw opaque things with the depth buffer, then sort transparent ones back to front.</div>
+        <div class="hint rise" style="--i:3">→ paints the next layer</div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:600px;background:#fff"><canvas id="ptCv"></canvas><div class="cap" id="ptCap"></div></div>
+    </div>
+  </section>
+
+  <!-- 15 stencil buffer -->
+  <section class="slide" data-id="stencil">
+    <div class="two" style="grid-template-columns:.85fr 1.15fr;gap:46px">
+      <div class="stack" style="gap:18px">
+        <h2 class="rise" style="--i:0"><span class="n">STENCIL BUFFER</span>A mask you draw yourself</h2>
+        <p class="rise" style="--i:1;font-size:22px">The <b class="y">stencil buffer</b> holds one integer per pixel, usually 8 bits. You write values into it, then draw only where the value matches.</p>
+        <div class="acts rise" style="--i:2" id="stMode"><button class="btn sm" data-k="paint">1 · write 1s</button><button class="btn sm" data-k="erase">write 0s</button><button class="btn sm" data-k="draw">2 · draw where = 1</button></div>
+        <div class="acts rise" style="--i:2"><button class="btn sm" id="stClear">clear to 0</button><button class="btn sm" id="stShape">window shape</button></div>
+        <div class="card tip rise" style="--i:3;min-height:150px" id="stTip"></div>
+        <div class="hint rise" style="--i:4">paint on the grid, then draw the scene</div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:640px"><canvas id="stCv" class="stCv"></canvas><div class="cap" id="stCap"></div></div>
+    </div>
+  </section>
+
+  <!-- 16 stencil uses -->
+  <section class="slide" data-id="stuses">
+    <h2 class="rise" style="--i:0"><span class="n">STENCIL BUFFER</span>What it’s used for</h2>
+    <div style="display:grid;grid-template-columns:1.25fr .75fr;gap:22px;margin-top:22px;height:520px">
+      <figure class="fig rise" style="--i:1;height:520px"><img src="img/stencil-portals.gif" alt="windows that show a different scene inside each frame"><figcaption>portals: each frame shows a different scene</figcaption></figure>
+      <div style="display:grid;grid-template-rows:249px 249px;gap:22px">
+        <figure class="fig white rise" style="--i:2;height:249px"><img src="img/mirror-nostencil.png" alt="a cube's reflection poking out below the floor"><figcaption>mirror, no stencil</figcaption></figure>
+        <figure class="fig white rise" style="--i:3;height:249px"><img src="img/mirror-stencil.png" alt="a cube's reflection clipped to the floor"><figcaption>mirror, stencil = floor</figcaption></figure>
+      </div>
+    </div>
+    <p class="rise" style="--i:4;font-size:21px;margin-top:20px">Also: outlines around a selected object, shadow volumes, decals, and marking pixels for later passes (GTA V marks the player, cars and plants).</p>
+  </section>
+
+  <!-- 17 stencil in SDL3 -->
+  <section class="slide" data-id="stcode">
+    <h2 class="rise" style="--i:0"><span class="n">SDL3 GPU · STENCIL</span>Drawing through a window</h2>
+    <div style="display:grid;grid-template-columns:1.25fr .75fr;gap:26px;margin-top:16px">
+      <pre class="src xxs rise" style="--i:1" data-code="cStencil" id="scCode"></pre>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div class="stage-box" style="height:250px"><canvas id="scCv"></canvas><div class="cap top" id="scCap"></div></div>
+        <div class="card tip" id="scTip" style="min-height:230px;font-size:18px"></div>
+        <div class="hint">→ steps through the code</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 18 render targets -->
+  <section class="slide" data-id="targets">
+    <div class="two" style="grid-template-columns:.8fr 1.2fr;gap:44px">
+      <div class="stack" style="gap:18px">
+        <h2 class="rise" style="--i:0"><span class="n">RENDER TARGETS</span>A render pass picks its targets</h2>
+        <p class="rise" style="--i:1;font-size:22px">SDL3 GPU has no framebuffer object. You pass the target textures to <code>SDL_BeginGPURenderPass</code>. That list <b class="y">is</b> the framebuffer for that pass.</p>
+        <div class="acts rise" style="--i:2" id="tgMode"><button class="btn sm" data-k="swap">draw to the window</button><button class="btn sm" data-k="rt">draw to a render target</button></div>
+        <div class="card tip rise" style="--i:3;min-height:190px" id="tgTip"></div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:600px"><svg id="tgSvg" viewBox="0 0 820 600"></svg></div>
+    </div>
+  </section>
+
+  <!-- 19 two passes -->
+  <section class="slide" data-id="passes">
+    <h2 class="rise" style="--i:0"><span class="n">RENDER TO TEXTURE</span>Two passes in one frame</h2>
+    <div class="rise" style="--i:1;margin-top:30px">
+      <div class="rowlab">PASS 1 · INTO THE RENDER TARGET</div>
+      <div class="flow" id="psRow1">
+        <div class="card fn"><span class="ic">🧊</span><h3>scene</h3><p>models, camera</p></div><div class="ar">→</div>
+        <div class="card fn"><span class="ic">📐</span><h3>vertex shader</h3><p>transform</p></div><div class="ar">→</div>
+        <div class="card fn"><span class="ic">🎨</span><h3>fragment shader</h3><p>color each pixel</p></div><div class="ar">→</div>
+        <div class="card fn"><img src="img/doom-color.jpg" alt=""><h3>color texture</h3><p>+ depth texture</p></div>
+      </div>
+    </div>
+    <div class="rise" style="--i:2;margin-top:34px">
+      <div class="rowlab">PASS 2 · INTO THE SWAPCHAIN</div>
+      <div class="flow" id="psRow2">
+        <div class="card fn"><span class="ic">🖼️</span><h3>sample it</h3><p>bind the color texture</p></div><div class="ar">→</div>
+        <div class="card fn"><span class="ic">📐</span><h3>vertex shader</h3><p>a model, or one full-screen triangle</p></div><div class="ar">→</div>
+        <div class="card fn"><span class="ic">🎨</span><h3>fragment shader</h3><p>reads the texture</p></div><div class="ar">→</div>
+        <div class="card fn"><span class="ic">🖥️</span><h3>swapchain</h3><p>the window</p></div>
+      </div>
+    </div>
+    <div class="card tip rise" style="--i:3;margin-top:30px;min-height:100px" id="psTip"></div>
+  </section>
+
+  <!-- 20 create render target -->
+  <section class="slide" data-id="rtcreate">
+    <h2 class="rise" style="--i:0"><span class="n">SDL3 GPU · RENDER TARGET</span>Create the textures</h2>
+    <div style="display:grid;grid-template-columns:1.25fr .75fr;gap:28px;margin-top:18px">
+      <pre class="src xs rise" style="--i:1" data-code="cRtCreate" id="rcCode"></pre>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div class="pipe" id="rcPipe">
+          <div class="card pnode"><span class="ic">🎨</span><div><h3>color texture</h3><p>COLOR_TARGET | SAMPLER</p></div><span class="tag t-green">DRAW + READ</span></div>
+          <div class="card pnode"><span class="ic">🌫️</span><div><h3>depth texture</h3><p>DEPTH_STENCIL_TARGET</p></div><span class="tag t-blue">GPU ONLY</span></div>
+          <div class="card pnode"><span class="ic">🔧</span><div><h3>pipeline target_info</h3><p>formats must match</p></div><span class="tag t-y">MATCH</span></div>
+        </div>
+        <div class="card tip" id="rcTip" style="min-height:190px;font-size:19px"></div>
+        <div class="hint">→ steps through the code</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 21 render to texture code -->
+  <section class="slide" data-id="rtframe">
+    <h2 class="rise" style="--i:0"><span class="n">SDL3 GPU · EVERY FRAME</span>Render to texture, then use it</h2>
+    <div style="display:grid;grid-template-columns:1.25fr .75fr;gap:28px;margin-top:16px">
+      <pre class="src xxs rise" style="--i:1" data-code="cRtFrame" id="rfCode"></pre>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div class="pipe" id="rfPipe">
+          <div class="card pnode"><span class="ic">1️⃣</span><div><h3>pass 1</h3><p>clear + draw into the texture</p></div><span class="tag t-green">STORE</span></div>
+          <div class="card pnode"><span class="ic">🪟</span><div><h3>acquire swapchain</h3><p>the window’s texture</p></div><span class="tag t-blue">WINDOW</span></div>
+          <div class="card pnode"><span class="ic">2️⃣</span><div><h3>pass 2</h3><p>sample the texture, draw</p></div><span class="tag t-y">READ</span></div>
+          <div class="card pnode"><span class="ic">🚀</span><div><h3>submit</h3><p>GPU runs both passes</p></div><span class="tag t-green">GPU</span></div>
+        </div>
+        <div class="card tip" id="rfTip" style="min-height:150px;font-size:18px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 22 class sketch -->
+  <section class="slide" data-id="rtclass">
+    <h2 class="rise" style="--i:0"><span class="n">C++ · WRAP IT UP</span>A RenderTarget class</h2>
+    <div style="display:grid;grid-template-columns:1.2fr .8fr;gap:30px;margin-top:18px">
+      <div class="rise" style="--i:1">
+        <div class="codeHead"><span>RenderTarget.h</span><span class="tag t-y">sketch</span></div>
+        <pre class="src xs" data-code="cRtClass" id="clCode"></pre>
+      </div>
+      <div class="stack rise" style="--i:2;gap:16px">
+        <div class="card tip" id="clTip" style="min-height:250px"></div>
+        <div class="hint">hover a line of the class</div>
+        <div class="callout" style="font-size:18px">The SDL calls from the last two slides go <b>inside</b> <code>Create</code> and <code>Begin</code>. The rest of the engine only sees a texture.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 23 rtt demo -->
+  <section class="slide" data-id="rttdemo">
+    <div class="two" style="grid-template-columns:.75fr 1.25fr;gap:40px">
+      <div class="stack" style="gap:18px">
+        <h2 class="rise" style="--i:0"><span class="n">RENDER TO TEXTURE</span>A cube on a cube</h2>
+        <p class="rise" style="--i:1;font-size:22px">Pass 1 draws a spinning cube into a <b class="y">render target</b>. Pass 2 uses that texture on the faces of a second cube.</p>
+        <figure class="fig rise" style="--i:2;height:200px;width:200px"><canvas id="rdRT"></canvas><figcaption>render target</figcaption></figure>
+        <div class="acts rise" style="--i:3" id="rdSize"><span class="k" style="margin-right:6px">size</span><button class="btn sm mono" data-k="32">32²</button><button class="btn sm mono" data-k="128">128²</button><button class="btn sm mono" data-k="512">512²</button></div>
+        <div class="hint rise" style="--i:4">drag to orbit · try a small render target</div>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:660px"><canvas id="rdCv"></canvas><div class="cap" id="rdCap"></div></div>
+    </div>
+  </section>
+
+  <!-- 24 in games -->
+  <section class="slide" data-id="games">
+    <h2 class="rise" style="--i:0"><span class="n">RENDER TO TEXTURE</span>Screens inside the game</h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:24px;height:480px">
+      <figure class="fig cover rise" style="--i:1"><img src="img/mariokart-tv.jpg" alt="a racing track with a big TV screen showing the race"><figcaption>a second camera drawn into the big screen</figcaption></figure>
+      <figure class="fig cover rise" style="--i:2"><img src="img/madden-screen.png" alt="a stadium with a giant video board"><figcaption>the stadium video board</figcaption></figure>
+    </div>
+    <p class="rise" style="--i:3;font-size:22px;margin-top:22px">Any camera can draw into a render target: TVs, security cameras, rear-view mirrors, minimaps, portals, and the picture of a character in a menu.</p>
+  </section>
+
+  <!-- 25 post-processing concept -->
+  <section class="slide" data-id="post">
+    <div class="two" style="grid-template-columns:.78fr 1.22fr;gap:40px">
+      <div class="stack" style="gap:18px">
+        <h2 class="rise" style="--i:0"><span class="n">POST-PROCESSING</span>Filter the whole frame</h2>
+        <p class="rise" style="--i:1;font-size:21px">Don’t draw the scene to the window. Draw it into a <b class="y">render target</b>, then draw <b>one full-screen triangle</b> whose fragment shader reads that texture and changes every pixel.</p>
+        <div class="fxBtns rise" style="--i:2" id="poFx"></div>
+        <div class="card tip rise" style="--i:3;min-height:118px;font-size:18px" id="poTip"></div>
+        <div class="hint rise" style="--i:4">pick an effect · drag the divider</div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:660px;cursor:ew-resize"><canvas id="poCv"></canvas><div class="cap">original</div><div class="cap r" id="poCap"></div></div>
+    </div>
+  </section>
+
+  <!-- 26 post shader -->
+  <section class="slide" data-id="postcode">
+    <h2 class="rise" style="--i:0"><span class="n">HLSL · POST-PROCESS SHADER</span>One shader, many effects</h2>
+    <div style="display:grid;grid-template-columns:1.3fr .7fr;gap:24px;margin-top:14px">
+      <div class="rise" style="--i:1">
+        <div class="codeHead"><span>postprocess.frag.hlsl</span><span class="tag t-blue">SDL_shadercross</span></div>
+        <pre class="src xxs" data-code="hPost" id="pcCode"></pre>
+      </div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div class="stage-box" style="height:250px"><canvas id="pcCv"></canvas><div class="cap top" id="pcCap"></div></div>
+        <div class="fxBtns" id="pcFx" style="grid-template-columns:repeat(3,1fr)"></div>
+        <div class="card tip" id="pcTip" style="min-height:130px;font-size:17px;padding:14px 18px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 27 shadow mapping -->
+  <section class="slide" data-id="shadow">
+    <h2 class="rise" style="--i:0"><span class="n">NEXT · SHADOW MAPPING</span>A depth-only render target</h2>
+    <div style="display:grid;grid-template-columns:1.05fr .95fr;gap:36px;margin-top:22px">
+      <figure class="fig white rise" style="--i:1;height:400px"><img src="img/shadow-map.png" alt="a teapot lit by a spot light, and the depth map from the light"><figcaption>scene · depth from the light</figcaption></figure>
+      <div class="stack rise" style="--i:2;gap:16px">
+        <ol class="num">
+          <li><b>Pass 1:</b> render the scene from the <b class="y">light</b>, into a depth texture only. No color target.</li>
+          <li><b>Pass 2:</b> render from the camera. For each pixel, compare its distance to the light with the depth map.</li>
+          <li>Farther than the stored depth? Something is in front of it: <b class="y">shadow</b>.</li>
+        </ol>
+        <pre class="src xs" data-code="cShadow" id="shCode"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 28 recap -->
+  <section class="slide" data-id="recap">
+    <canvas class="bg" id="rcBg"></canvas>
+    <div class="vignette"></div>
+    <div class="content center" style="gap:30px">
+      <div class="eyebrow rise" style="--i:0">Recap</div>
+      <h2 class="rise" style="--i:1;font-size:80px">Every draw lands in a <span class="y">buffer</span>.</h2>
+      <div class="chips rise" style="--i:2" id="rcChips"></div>
+    </div>
+  </section>
+
+  <div id="chrome"><span class="sp"></span><button class="nbtn" id="prev" aria-label="Previous">←</button><span class="ver" style="font-size:12px;opacity:.6;margin-right:8px">updated Nov 29, 2:33 PM</span><span id="count"></span><button class="nbtn" id="next" aria-label="Next">→</button><button class="nbtn" id="fs" aria-label="Fullscreen" title="Fullscreen (F)">⤢</button></div>
+  <div id="progress"></div>
+  <div id="livewrap"><span id="liveauth"></span><div id="livebar"></div></div>
+  <div id="toast" role="status"></div>
+</div>
+
+<!-- code listings (plain text, highlighted by app.js) -->
+<script type="text/plain" id="cDepth">// 1. a depth texture, the same size as the window
+SDL_GPUTextureCreateInfo d{};
+d.type   = SDL_GPU_TEXTURETYPE_2D;
+d.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+d.usage  = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
+d.width  = width;
+d.height = height;
+d.layer_count_or_depth = 1;
+d.num_levels = 1;
+SDL_GPUTexture* depthTexture = SDL_CreateGPUTexture(device, &d);
+
+// 2. the pipeline: test and write depth
+SDL_GPUGraphicsPipelineCreateInfo p{};
+p.depth_stencil_state.enable_depth_test  = true;
+p.depth_stencil_state.enable_depth_write = true;
+p.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS;
+p.target_info.has_depth_stencil_target = true;
+p.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+
+// 3. every frame: clear depth to 1.0 (far) when the pass begins
+SDL_GPUDepthStencilTargetInfo depth{};
+depth.texture     = depthTexture;
+depth.clear_depth = 1.0f;
+depth.load_op     = SDL_GPU_LOADOP_CLEAR;
+depth.store_op    = SDL_GPU_STOREOP_DONT_CARE;
+SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, &color, 1, &depth);</script>
+<script type="text/plain" id="cStencil">// depth + stencil share one texture (check the format is supported)
+SDL_GPUTextureFormat dsFormat = SDL_GPU_TEXTUREFORMAT_D24_UNORM_S8_UINT;
+if (!SDL_GPUTextureSupportsFormat(device, dsFormat, SDL_GPU_TEXTURETYPE_2D,
+                                  SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET))
+    dsFormat = SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT;
+
+// mask pipeline: always pass, REPLACE the stencil with the reference (1)
+SDL_GPUStencilOpState write{};
+write.compare_op    = SDL_GPU_COMPAREOP_ALWAYS;
+write.pass_op       = SDL_GPU_STENCILOP_REPLACE;
+write.fail_op       = SDL_GPU_STENCILOP_KEEP;
+write.depth_fail_op = SDL_GPU_STENCILOP_KEEP;
+mask.depth_stencil_state.enable_stencil_test = true;
+mask.depth_stencil_state.front_stencil_state = write;
+mask.depth_stencil_state.back_stencil_state  = write;
+mask.depth_stencil_state.write_mask = 0xFF;
+maskTarget.blend_state.enable_color_write_mask = true;
+maskTarget.blend_state.color_write_mask = 0;          // stencil only, no color
+
+// scene pipeline: pass only where stencil == reference, never change it
+SDL_GPUStencilOpState test{};
+test.compare_op = SDL_GPU_COMPAREOP_EQUAL;
+test.pass_op = test.fail_op = test.depth_fail_op = SDL_GPU_STENCILOP_KEEP;
+scene.depth_stencil_state.enable_stencil_test = true;
+scene.depth_stencil_state.front_stencil_state = test;
+scene.depth_stencil_state.back_stencil_state  = test;
+scene.depth_stencil_state.compare_mask = 0xFF;
+
+// every frame
+depth.clear_stencil   = 0;
+depth.stencil_load_op = SDL_GPU_LOADOP_CLEAR;
+SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, &color, 1, &depth);
+SDL_SetGPUStencilReference(pass, 1);
+SDL_BindGPUGraphicsPipeline(pass, maskPipeline);    // draw the window shape
+SDL_BindGPUGraphicsPipeline(pass, scenePipeline);   // draw the scene</script>
+<script type="text/plain" id="cRtCreate">// color: we draw INTO it, then sample FROM it
+SDL_GPUTextureCreateInfo c{};
+c.type   = SDL_GPU_TEXTURETYPE_2D;
+c.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+c.usage  = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+c.width  = 512;
+c.height = 512;
+c.layer_count_or_depth = 1;
+c.num_levels = 1;
+SDL_GPUTexture* colorTexture = SDL_CreateGPUTexture(device, &c);
+
+// depth: same size, only the GPU needs it
+SDL_GPUTextureCreateInfo d = c;
+d.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+d.usage  = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
+SDL_GPUTexture* depthTexture = SDL_CreateGPUTexture(device, &d);
+
+// a pipeline that draws into it must use the same formats
+SDL_GPUColorTargetDescription target{};
+target.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+p.target_info.color_target_descriptions = &target;
+p.target_info.num_color_targets = 1;
+p.target_info.has_depth_stencil_target = true;
+p.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+SDL_GPUGraphicsPipeline* rtPipeline = SDL_CreateGPUGraphicsPipeline(device, &p);</script>
+<script type="text/plain" id="cRtFrame">SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device);
+
+// pass 1: draw the scene into the render target
+SDL_GPUColorTargetInfo rt{};
+rt.texture     = colorTexture;
+rt.clear_color = { 0.1f, 0.1f, 0.1f, 1.0f };
+rt.load_op     = SDL_GPU_LOADOP_CLEAR;
+rt.store_op    = SDL_GPU_STOREOP_STORE;        // keep it, pass 2 reads it
+SDL_GPUDepthStencilTargetInfo rtDepth{};
+rtDepth.texture     = depthTexture;
+rtDepth.clear_depth = 1.0f;
+rtDepth.load_op     = SDL_GPU_LOADOP_CLEAR;
+rtDepth.store_op    = SDL_GPU_STOREOP_DONT_CARE;
+SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, &rt, 1, &rtDepth);
+SDL_BindGPUGraphicsPipeline(pass, rtPipeline);
+// ... draw the spinning cube
+SDL_EndGPURenderPass(pass);
+
+// pass 2: draw to the window, using the texture
+SDL_GPUTexture* swapchain = nullptr;
+SDL_WaitAndAcquireGPUSwapchainTexture(cmd, window, &swapchain, nullptr, nullptr);
+if (swapchain)
+{
+    SDL_GPUColorTargetInfo screen{};
+    screen.texture  = swapchain;
+    screen.load_op  = SDL_GPU_LOADOP_CLEAR;
+    screen.store_op = SDL_GPU_STOREOP_STORE;
+    pass = SDL_BeginGPURenderPass(cmd, &screen, 1, &depth);
+    SDL_BindGPUGraphicsPipeline(pass, scenePipeline);
+    SDL_GPUTextureSamplerBinding binding{ colorTexture, sampler };
+    SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
+    // ... draw the cube that shows the texture
+    SDL_EndGPURenderPass(pass);
+}
+SDL_SubmitGPUCommandBuffer(cmd);</script>
+<script type="text/plain" id="cRtClass">class RenderTarget
+{
+public:
+    bool Create(SDL_GPUDevice* device, int width, int height, bool depth = true);
+    void Destroy();
+
+    // begin a render pass that clears and draws into this target
+    SDL_GPURenderPass* Begin(SDL_GPUCommandBuffer* cmd, SDL_FColor clear = { 0, 0, 0, 1 });
+
+    SDL_GPUTexture* GetTexture() const { return m_color; }
+    SDL_GPUTextureFormat GetFormat() const { return m_format; }
+    int GetWidth() const  { return m_width; }
+    int GetHeight() const { return m_height; }
+
+private:
+    SDL_GPUDevice*  m_device = nullptr;
+    SDL_GPUTexture* m_color  = nullptr;
+    SDL_GPUTexture* m_depth  = nullptr;
+    SDL_GPUTextureFormat m_format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    int m_width  = 0;
+    int m_height = 0;
+};
+
+// using it
+RenderTarget target;
+target.Create(device, 512, 512);
+
+SDL_GPURenderPass* pass = target.Begin(cmd);
+// ... draw
+SDL_EndGPURenderPass(pass);</script>
+<script type="text/plain" id="hPost">Texture2D<float4> Screen  : register(t0, space2);
+SamplerState      Sampler : register(s0, space2);
+cbuffer PostProcess : register(b0, space3)
+{
+    uint   Effects;          // one bit per effect
+    float  Time;
+    float2 Resolution;
+    float3 Tint;
+};
+static const uint GRAYSCALE = 1,  INVERT   = 2,  TINT      = 4,
+                  GRAIN     = 8,  SCANLINE = 16, VIGNETTE  = 32,
+                  POSTERIZE = 64, PIXELATE = 128, WAVE     = 256;
+float Random(float2 p)
+{
+    return frac(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453);
+}
+struct Input { float4 Position : SV_Position; float2 TexCoord : TEXCOORD0; };
+float4 main(Input input) : SV_Target0
+{
+    float2 uv = input.TexCoord;
+    if (Effects & WAVE)      uv.x += sin(uv.y * 40.0 + Time * 4.0) * 0.006;
+    if (Effects & PIXELATE)  uv = floor(uv * Resolution / 8.0) * 8.0 / Resolution;
+    float3 c = Screen.Sample(Sampler, uv).rgb;
+
+    if (Effects & GRAYSCALE) c = dot(c, float3(0.299, 0.587, 0.114));
+    if (Effects & INVERT)    c = 1.0 - c;
+    if (Effects & TINT)      c *= Tint;
+    if (Effects & POSTERIZE) c = floor(c * 4.0 + 0.5) / 4.0;
+    if (Effects & GRAIN)     c += (Random(input.Position.xy + Time) - 0.5) * 0.25;
+    if (Effects & SCANLINE)  c *= ((uint)input.Position.y % 3 == 0) ? 0.75 : 1.0;
+    if (Effects & VIGNETTE)  c *= smoothstep(0.85, 0.35, distance(input.TexCoord, 0.5));
+    return float4(c, 1.0);
+}</script>
+<script type="text/plain" id="cShadow">SDL_GPUTextureCreateInfo s{};
+s.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+s.usage  = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET
+         | SDL_GPU_TEXTUREUSAGE_SAMPLER;     // read it in pass 2
+// pass 1: no color targets, only depth
+SDL_BeginGPURenderPass(cmd, nullptr, 0, &shadowDepth);</script>
+<script>(() => {
+"use strict";
+const Y="#ffc20e", BLUE="#6ab8ff", GREEN="#5fd68a", RED="#ff5a4e", AMBER="#ff8a1f", PURPLE="#b18cff", INK="#f3f1ea", MUTE="#9b988f", LINE="#2e2e35";
+const stage=document.getElementById("stage");
+const slides=[...document.querySelectorAll(".slide")];
+const $=id=>document.getElementById(id);
+const NS="http://www.w3.org/2000/svg";
+const svgEl=(tag,attrs={},parent)=>{ const e=document.createElementNS(NS,tag); for(const k in attrs) e.setAttribute(k,attrs[k]); if(parent) parent.appendChild(e); return e; };
+const rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[(Math.random()*a.length)|0];
+const ease=t=>1-Math.pow(1-Math.min(1,Math.max(0,t)),3);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+// seeded random, so demos look the same every class
+function srand(seed){ let a=seed>>>0; return ()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+const gauss=r=>{ let u=0,v=0; while(!u) u=r(); while(!v) v=r(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); };
+const fmt=(v,d=2)=>{ const s=(+v).toFixed(d); return s.replace(/\.?0+$/,"")||"0"; };
+const comma=n=>Math.round(n).toLocaleString("en-US");
+let cur=-1;
+
+/* ---------- stage + canvas sizing ---------- */
+function fitStage(){
+  const s=Math.min(innerWidth/1600,innerHeight/900);
+  stage.style.transform=`translate(-50%,-50%) scale(${s})`;
+  document.querySelectorAll("canvas").forEach(fitCanvas);
+}
+function fitCanvas(c){
+  if(!c.offsetWidth) return;
+  const r=c.getBoundingClientRect(), dpr=devicePixelRatio||1;
+  const w=Math.max(1,Math.round(r.width*dpr)), h=Math.max(1,Math.round(r.height*dpr));
+  if(c.width!==w||c.height!==h){ c.width=w; c.height=h; }
+  c._k=c.width/c.offsetWidth;
+}
+function ctxOf(c){ const x=c.getContext("2d"); x.setTransform(c._k||1,0,0,c._k||1,0,0); return x; }
+// pointer position in an element's own (unscaled) pixels
+function localXY(e,el){ const r=el.getBoundingClientRect(), k=r.width/el.offsetWidth; return [(e.clientX-r.left)/k,(e.clientY-r.top)/k]; }
+function svgXY(e,svg){ const p=svg.createSVGPoint(); p.x=e.clientX; p.y=e.clientY; const q=p.matrixTransform(svg.getScreenCTM().inverse()); return [q.x,q.y]; }
+function tabs(el,cb){ el.querySelectorAll("button[data-k]").forEach(b=>b.onclick=()=>{ set(b.dataset.k); cb(b.dataset.k); }); function set(k){ el.querySelectorAll("button[data-k]").forEach(b=>b.classList.toggle("on",b.dataset.k===k)); } return set; }
+function slider(id,fmtf,cb){ const el=$(id), out=$(id+"O"); const upd=()=>{ if(out) out.textContent=fmtf(+el.value); cb&&cb(+el.value); }; el.addEventListener("input",upd); return { get:()=>+el.value, set:v=>{ el.value=v; upd(); } }; }
+const A={};
+
+/* shared canvas helpers */
+function label(x,t,px,py,col=MUTE,size=14,align="left",font="JetBrains Mono"){ x.fillStyle=col; x.font=`${size}px "${font}",monospace`; x.textAlign=align; x.fillText(t,px,py); x.textAlign="left"; }
+function dot(x,px,py,r,fill,stroke){ x.beginPath(); x.arc(px,py,r,0,7); if(fill){ x.fillStyle=fill; x.fill(); } if(stroke){ x.strokeStyle=stroke; x.lineWidth=2; x.stroke(); } }
+function img(src){ const im=new Image(); im.decoding="async"; im.src=src; return im; }
+function whenLoaded(im,cb){ if(im.complete&&im.naturalWidth) cb(); else im.addEventListener("load",cb,{once:true}); }
+function arrowSvg(g,x1,y1,x2,y2,col,w=4,dash){
+  const a=Math.atan2(y2-y1,x2-x1), h=16;
+  svgEl("line",{x1,y1,x2:x2-Math.cos(a)*h*.6,y2:y2-Math.sin(a)*h*.6,stroke:col,"stroke-width":w,"stroke-linecap":"round","stroke-dasharray":dash||""},g);
+  svgEl("path",{d:`M${x2},${y2} L${x2-Math.cos(a-.4)*h},${y2-Math.sin(a-.4)*h} L${x2-Math.cos(a+.4)*h},${y2-Math.sin(a+.4)*h}Z`,fill:col},g);
+}
+function textSvg(g,t,x,y,col=INK,size=20,anchor="start",weight=500){ const e=svgEl("text",{x,y,fill:col,"font-size":size,"font-family":"JetBrains Mono, monospace","text-anchor":anchor,"font-weight":weight},g); e.textContent=t; return e; }
+function arrow2d(x,x1,y1,x2,y2,col,w=3,head=12){ const a=Math.atan2(y2-y1,x2-x1); x.strokeStyle=col; x.fillStyle=col; x.lineWidth=w; x.lineCap="round";
+  x.beginPath(); x.moveTo(x1,y1); x.lineTo(x2-Math.cos(a)*head*.6,y2-Math.sin(a)*head*.6); x.stroke();
+  x.beginPath(); x.moveTo(x2,y2); x.lineTo(x2-Math.cos(a-.4)*head,y2-Math.sin(a-.4)*head); x.lineTo(x2-Math.cos(a+.4)*head,y2-Math.sin(a+.4)*head); x.closePath(); x.fill(); }
+const contain=(iw,ih,W,H)=>{ const s=Math.min(W/iw,H/ih); return {x:(W-iw*s)/2,y:(H-ih*s)/2,w:iw*s,h:ih*s}; };
+const cover=(iw,ih,W,H)=>{ const s=Math.max(W/iw,H/ih); return {x:(W-iw*s)/2,y:(H-ih*s)/2,w:iw*s,h:ih*s}; };
+// an image plus its pixels, so slides can read values under the mouse
+function imgData(src){ const o={im:img(src),d:null,w:0,h:0,ready:false};
+  whenLoaded(o.im,()=>{ o.w=o.im.naturalWidth; o.h=o.im.naturalHeight; const c=document.createElement("canvas"); c.width=o.w; c.height=o.h; const x=c.getContext("2d"); x.drawImage(o.im,0,0);
+    try{ o.d=x.getImageData(0,0,o.w,o.h).data; }catch(e){ o.d=null; } o.ready=true; });
+  return o; }
+function pixelAt(o,u,v){ if(!o.ready||!o.d) return null; const i=clamp(Math.floor(u*o.w),0,o.w-1), j=clamp(Math.floor(v*o.h),0,o.h-1), k=(j*o.w+i)*4; return [o.d[k],o.d[k+1],o.d[k+2],o.d[k+3],i,j]; }
+const DOOM_C=imgData("img/doom-color.jpg"), DOOM_D=imgData("img/doom-depth.png"), GTA_S=imgData("img/gta-stencil.jpg");
+const MONKEY=img("img/monkey-bpp.jpg");
+const PAINT=[img("img/painter-1.png"),img("img/painter-2.png"),img("img/painter-3.png")];
+
+/* ---------- code listings: highlight + line helpers ---------- */
+const KW=new Set("struct class public private return void const static if else for while true false nullptr cbuffer register in out bool int uint float float2 float3 float4 auto".split(" "));
+const TY=/^(Uint32|Texture2D|SamplerState|SDL_[A-Z][A-Za-z]*[a-z][A-Za-z]*|Input|Output|RenderTarget)$/;
+function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function highlight(src){
+  return src.split("\n").map(line=>{
+    let out="", m; const re=/(\/\/.*$)|("[^"]*")|(\b0x[0-9A-Fa-f]+\b|\b\d+(?:\.\d+)?f?\b)|([A-Za-z_][A-Za-z0-9_]*)|([^A-Za-z0-9_"\/]+|\/)/g;
+    while((m=re.exec(line))){
+      if(m[1]) out+=`<span class="c">${esc(m[1])}</span>`;
+      else if(m[2]) out+=`<span class="s">${esc(m[2])}</span>`;
+      else if(m[3]) out+=`<span class="nu">${m[3]}</span>`;
+      else if(m[4]){ const w=m[4], next=line.slice(re.lastIndex).trimStart()[0];
+        if(KW.has(w)) out+=`<span class="kw">${w}</span>`;
+        else if(/^(SV_\w+|TEXCOORD\d)$/.test(w)) out+=`<span class="sem">${w}</span>`;
+        else if(/^SDL_[A-Z0-9_]+$/.test(w)) out+=`<span class="k2">${w}</span>`;
+        else if(TY.test(w)) out+=`<span class="ty">${w}</span>`;
+        else if(next==="(") out+=`<span class="fn">${w}</span>`;
+        else out+=w; }
+      else out+=esc(m[5]);
+    }
+    return `<span class="ln">${out||" "}</span>`;
+  }).join("");
+}
+function setCode(pre,src){ pre.innerHTML=highlight(src); pre._lines=[...pre.querySelectorAll(".ln")]; }
+document.querySelectorAll("pre.src[data-code]").forEach(p=>setCode(p,$(p.dataset.code).textContent));
+// highlight line ranges [[a,b],...] (1-based); empty = no dimming
+function hlLines(pre,ranges){
+  pre.classList.toggle("dim",ranges.length>0);
+  pre._lines.forEach((l,i)=>l.classList.toggle("hl",ranges.some(([a,b])=>i+1>=a&&i+1<=b)));
+}
+// hover a line to explain it: tips = [[a,b,html],...], the smallest matching range wins
+function codeTips(pre,tipEl,tips,idle){
+  tipEl.innerHTML=idle;
+  pre._lines.forEach((l,i)=>{
+    const n=i+1, cands=tips.filter(t=>n>=t[0]&&n<=t[1]).sort((p,q)=>(p[1]-p[0])-(q[1]-q[0]));
+    if(!cands.length) return;
+    l.classList.add("hov");
+    l.addEventListener("mouseenter",()=>{ const t=cands[0]; hlLines(pre,[[t[0],t[1]]]); tipEl.innerHTML=t[2]; });
+  });
+  pre.addEventListener("mouseleave",()=>{ hlLines(pre,[]); tipEl.innerHTML=idle; });
+}
+// a step-through code slide: steps = [{lines:[[a,b]], tip:html}], optional pipe of nodes and an onStep callback
+function codeSteps(id,{pre,tip,pipe,steps,onStep}){
+  let k=0; const nodes=pipe?[...pipe.querySelectorAll(".pnode")]:[];
+  function show(){ const s=steps[k]; hlLines(pre,s.lines); tip.innerHTML=s.tip;
+    nodes.forEach((n,i)=>{ const on=s.node!=null?i===s.node:i===k; n.classList.toggle("on",on); n.classList.toggle("done",s.node!=null?i<s.node:i<k); });
+    if(onStep) onStep(k); }
+  A[id]={ enter(d){ k=d<0?steps.length-1:0; show(); },
+    step(){ if(k>=steps.length-1) return false; k++; show(); return true; },
+    back(){ if(k<=0) return false; k--; show(); return true; } };
+  return ()=>k;
+}
+
+/* ---------- tiny mat4 / vec3 library (column-major, like glm) ---------- */
+const V3={ sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]], dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
+  cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], norm:a=>{ const l=Math.hypot(...a)||1; return a.map(v=>v/l); } };
+const M4={
+  id:()=>new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]),
+  mul(a,b){ const o=new Float32Array(16); for(let c=0;c<4;c++) for(let r=0;r<4;r++){ let s=0; for(let k=0;k<4;k++) s+=a[k*4+r]*b[c*4+k]; o[c*4+r]=s; } return o; },
+  persp(fy,asp,n,f){ const t=1/Math.tan(fy/2), o=new Float32Array(16); o[0]=t/asp; o[5]=t; o[10]=(f+n)/(n-f); o[11]=-1; o[14]=2*f*n/(n-f); return o; },
+  lookAt(e,c,up){ const z=V3.norm(V3.sub(e,c)), x=V3.norm(V3.cross(up,z)), y=V3.cross(z,x);
+    return new Float32Array([x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0, -V3.dot(x,e),-V3.dot(y,e),-V3.dot(z,e),1]); },
+  T(x,y,z){ const o=M4.id(); o[12]=x; o[13]=y; o[14]=z; return o; },
+  S(x,y=x,z=x){ const o=M4.id(); o[0]=x; o[5]=y; o[10]=z; return o; },
+  RX(a){ const c=Math.cos(a), s=Math.sin(a), o=M4.id(); o[5]=c; o[6]=s; o[9]=-s; o[10]=c; return o; },
+  RY(a){ const c=Math.cos(a), s=Math.sin(a), o=M4.id(); o[0]=c; o[2]=-s; o[8]=s; o[10]=c; return o; },
+  chain:(...ms)=>ms.reduce((a,b)=>M4.mul(a,b))
+};
+
+/* ---------- one shared WebGL2 context, copied into each demo's 2D canvas ---------- */
+const GL=(()=>{
+  const cv=document.createElement("canvas");
+  const gl=cv.getContext("webgl2",{antialias:true,preserveDrawingBuffer:true,alpha:false});
+  if(!gl){ console.warn("WebGL2 not available"); return null; }
+  const SETTER={[gl.FLOAT]:"uniform1f",[gl.FLOAT_VEC2]:"uniform2fv",[gl.FLOAT_VEC3]:"uniform3fv",[gl.FLOAT_VEC4]:"uniform4fv",[gl.INT]:"uniform1i",[gl.BOOL]:"uniform1i",[gl.SAMPLER_2D]:"uniform1i"};
+  function program(vs,fs){
+    const p=gl.createProgram();
+    for(const [t,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){ const sh=gl.createShader(t); gl.shaderSource(sh,"#version 300 es\nprecision highp float;\nprecision highp int;\n"+s); gl.compileShader(sh);
+      if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); gl.attachShader(p,sh); }
+    gl.bindAttribLocation(p,0,"aPos"); gl.bindAttribLocation(p,1,"aUV"); gl.bindAttribLocation(p,2,"aNrm");
+    gl.linkProgram(p); if(!gl.getProgramParameter(p,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const U={}; for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){ const a=gl.getActiveUniform(p,i); U[a.name]={loc:gl.getUniformLocation(p,a.name),type:a.type}; }
+    return {p,U};
+  }
+  function use(pr,u){ gl.useProgram(pr.p); for(const k in u){ const e=pr.U[k]; if(!e) continue; const v=u[k];
+    if(e.type===gl.FLOAT_MAT4) gl.uniformMatrix4fv(e.loc,false,v); else gl[SETTER[e.type]](e.loc,typeof v==="boolean"?+v:v); } }
+  function mesh(d){
+    const vao=gl.createVertexArray(); gl.bindVertexArray(vao);
+    [[0,d.pos,3],[1,d.uv,2],[2,d.nrm,3]].forEach(([loc,arr,n])=>{ if(!arr) return; const b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(arr),gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc,n,gl.FLOAT,false,0,0); });
+    const ib=gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(d.idx),gl.STATIC_DRAW);
+    gl.bindVertexArray(null); return {vao,count:d.idx.length};
+  }
+  function draw(m){ gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_INT,0); }
+  const empty=gl.createVertexArray();
+  // one big triangle that covers the screen, made from the vertex id (no vertex buffer)
+  function fullscreen(){ gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES,0,3); }
+  function sampler(filter){ const s=gl.createSampler(); gl.samplerParameteri(s,gl.TEXTURE_MIN_FILTER,filter); gl.samplerParameteri(s,gl.TEXTURE_MAG_FILTER,filter===gl.LINEAR_MIPMAP_LINEAR?gl.LINEAR:filter);
+    for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]) gl.samplerParameteri(s,p,gl.CLAMP_TO_EDGE); return s; }
+  function texFrom(source){ const t=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,t); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source); gl.generateMipmap(gl.TEXTURE_2D); return t; }
+  function blankTex(rgba){ const t=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,t); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(rgba)); return t; }
+  function bind(unit,t,s){ gl.activeTexture(gl.TEXTURE0+unit); gl.bindTexture(gl.TEXTURE_2D,t); gl.bindSampler(unit,s||null); }
+  // a render target: a color texture we can sample + a depth buffer (like COLOR_TARGET | SAMPLER and D32)
+  function target(){ const o={fbo:gl.createFramebuffer(),tex:gl.createTexture(),depth:gl.createRenderbuffer(),w:0,h:0};
+    o.size=(w,h)=>{ if(o.w===w&&o.h===h) return; o.w=w; o.h=h;
+      gl.bindTexture(gl.TEXTURE_2D,o.tex); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+      gl.bindRenderbuffer(gl.RENDERBUFFER,o.depth); gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,w,h);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,o.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,o.tex,0);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,o.depth); gl.bindFramebuffer(gl.FRAMEBUFFER,null); };
+    return o; }
+  let cw=1, ch=1;
+  // begin a "render pass": bind the target (null = the screen), clear color + depth
+  function pass(t,clear){
+    if(t){ gl.bindFramebuffer(gl.FRAMEBUFFER,t.fbo); gl.viewport(0,0,t.w,t.h); } else { gl.bindFramebuffer(gl.FRAMEBUFFER,null); gl.viewport(0,0,cw,ch); }
+    gl.clearColor(clear[0],clear[1],clear[2],1); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.disable(gl.CULL_FACE); }
+  function render(targetCanvas,fn){
+    fitCanvas(targetCanvas); const w=targetCanvas.width, h=targetCanvas.height; if(w<2||h<2) return;
+    if(cv.width!==w||cv.height!==h){ cv.width=w; cv.height=h; } cw=w; ch=h;
+    fn(w,h);
+    const x=targetCanvas.getContext("2d"); x.setTransform(1,0,0,1,0,0); x.drawImage(cv,0,0);
+  }
+  return {gl,program,use,mesh,draw,fullscreen,sampler,texFrom,blankTex,bind,target,pass,render};
+})();
+
+/* meshes */
+function cubeData(){ const pos=[],uv=[],nrm=[],idx=[];
+  const F=[[[1,0,0],[0,0,-1],[0,1,0]],[[-1,0,0],[0,0,1],[0,1,0]],[[0,1,0],[1,0,0],[0,0,-1]],[[0,-1,0],[1,0,0],[0,0,1]],[[0,0,1],[1,0,0],[0,1,0]],[[0,0,-1],[-1,0,0],[0,1,0]]];
+  F.forEach(([n,u,v])=>{ const b=pos.length/3;
+    for(const [a,c] of [[-1,-1],[1,-1],[1,1],[-1,1]]){ pos.push(n[0]+u[0]*a+v[0]*c,n[1]+u[1]*a+v[1]*c,n[2]+u[2]*a+v[2]*c); uv.push((a+1)/2,(1-c)/2); nrm.push(...n); }
+    idx.push(b,b+1,b+2,b,b+2,b+3); });
+  return {pos,uv,nrm,idx}; }
+function planeData(){ return {pos:[-1,0,-1, 1,0,-1, 1,0,1, -1,0,1], uv:[0,0,1,0,1,1,0,1], nrm:[0,1,0,0,1,0,0,1,0,0,1,0], idx:[0,1,2,0,2,3]}; }
+function sphereData(R=1,la=20,lo=40){
+  const pos=[],uv=[],nrm=[],idx=[];
+  for(let i=0;i<=la;i++){ const th=i/la*Math.PI; for(let j=0;j<=lo;j++){ const ph=j/lo*Math.PI*2; const n=[Math.sin(th)*Math.sin(ph),Math.cos(th),Math.sin(th)*Math.cos(ph)];
+    pos.push(...n.map(v=>v*R)); nrm.push(...n); uv.push(j/lo,i/la); } }
+  for(let i=0;i<la;i++) for(let j=0;j<lo;j++){ const a=i*(lo+1)+j, b=a+lo+1; idx.push(a,b,a+1,a+1,b,b+1); }
+  return {pos,uv,nrm,idx};
+}
+// a texture for the inner cube of the render-to-texture demo
+function innerCanvas(){ const s=256, c=document.createElement("canvas"); c.width=c.height=s; const x=c.getContext("2d");
+  const g=x.createLinearGradient(0,0,s,s); g.addColorStop(0,"#ffc20e"); g.addColorStop(1,"#ff5a4e"); x.fillStyle=g; x.fillRect(0,0,s,s);
+  x.strokeStyle="rgba(18,18,20,.35)"; x.lineWidth=4; for(let i=0;i<=s;i+=32){ x.beginPath(); x.moveTo(i,0); x.lineTo(i,s); x.moveTo(0,i); x.lineTo(s,i); x.stroke(); }
+  x.fillStyle="#121214"; x.font="bold 88px Space Grotesk, sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText("350",s/2,s/2+4);
+  x.lineWidth=12; x.strokeStyle="#121214"; x.strokeRect(6,6,s-12,s-12); return c; }
+
+const MESH={}, TX={}, SM={}, P={};
+const SRC={
+  litV:`in vec3 aPos; in vec2 aUV; in vec3 aNrm; uniform mat4 uModel, uVP; out vec3 vN; out vec2 vUV;
+    void main(){ vec4 w=uModel*vec4(aPos,1.); vN=mat3(uModel)*aNrm; vUV=aUV; gl_Position=uVP*w; }`,
+  litF:`in vec3 vN; in vec2 vUV; uniform vec3 uColor, uLightDir; uniform sampler2D uTex; uniform int uUseTex, uFlip; uniform float uAmb, uUnlit; out vec4 o;
+    void main(){ vec2 uv=vUV; if(uFlip==1) uv.y=1.-uv.y;
+      vec3 c=uColor; if(uUseTex==1) c*=texture(uTex,uv).rgb;
+      float d=max(dot(normalize(vN),normalize(uLightDir)),0.);
+      o=vec4(mix(c*(uAmb+(1.-uAmb)*d),c,uUnlit),1.); }`,
+  fsV:`out vec2 vUV; void main(){ vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); vUV=p; gl_Position=vec4(p*2.-1.,0.,1.); }`,
+  copyF:`in vec2 vUV; uniform sampler2D uTex; out vec4 o; void main(){ o=texture(uTex,vUV); }`,
+  // the same effects, bit for bit, as postprocess.frag.hlsl on the slide
+  postF:`in vec2 vUV; uniform sampler2D uScene; uniform int uFx; uniform float uTime, uSplit, uPx; uniform vec2 uRes; uniform vec3 uTint; out vec4 o;
+    float rnd(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+    void main(){
+      if(uSplit>=0. && vUV.x<uSplit){ o=texture(uScene,vUV); return; }
+      vec2 uv=vUV;
+      if((uFx&256)!=0) uv.x+=sin(uv.y*40.+uTime*4.)*.006;
+      if((uFx&128)!=0) uv=(floor(uv*uRes/8.)+.5)*8./uRes;
+      vec3 c=texture(uScene,uv).rgb;
+      if((uFx&1)!=0) c=vec3(dot(c,vec3(.299,.587,.114)));
+      if((uFx&2)!=0) c=1.-c;
+      if((uFx&4)!=0) c*=uTint;
+      if((uFx&64)!=0) c=floor(c*4.+.5)/4.;
+      if((uFx&8)!=0) c+=(rnd(floor(gl_FragCoord.xy/uPx)+fract(uTime*7.31)*91.)-.5)*.25;
+      if((uFx&16)!=0) c*= mod(floor(gl_FragCoord.y/uPx),3.)<1. ? .75 : 1.;
+      if((uFx&32)!=0) c*=smoothstep(.85,.35,distance(vUV,vec2(.5)));
+      o=vec4(c,1.); }`
+};
+if(GL){
+  try{
+    P.lit=GL.program(SRC.litV,SRC.litF); P.copy=GL.program(SRC.fsV,SRC.copyF); P.post=GL.program(SRC.fsV,SRC.postF);
+    MESH.cube=GL.mesh(cubeData()); MESH.plane=GL.mesh(planeData()); MESH.sphere=GL.mesh(sphereData());
+    SM.mip=GL.sampler(GL.gl.LINEAR_MIPMAP_LINEAR); SM.lin=GL.sampler(GL.gl.LINEAR); SM.near=GL.sampler(GL.gl.NEAREST);
+    TX.white=GL.blankTex([255,255,255,255]); TX.inner=GL.texFrom(innerCanvas());
+  }catch(e){ console.error(e); }
+}
+function noGL(cv,msg="This demo needs WebGL2."){ const x=ctxOf(cv); x.fillStyle="#0d0d0f"; x.fillRect(0,0,cv.offsetWidth,cv.offsetHeight); label(x,msg,cv.offsetWidth/2,cv.offsetHeight/2,MUTE,18,"center"); }
+function orbit(el,st,{minP=-1.2,maxP=1.2,k=.008}={}){
+  let last=null;
+  el.addEventListener("pointerdown",e=>{ last=[e.clientX,e.clientY]; el.setPointerCapture(e.pointerId); });
+  el.addEventListener("pointermove",e=>{ if(!last) return; st.yaw+=(e.clientX-last[0])*k; st.pitch=clamp(st.pitch+(e.clientY-last[1])*k,minP,maxP); last=[e.clientX,e.clientY]; st.moved=true; });
+  el.addEventListener("pointerup",()=>last=null); el.addEventListener("pointercancel",()=>last=null);
+  return st;
+}
+function eyeOf(st,R){ return [Math.sin(st.yaw)*Math.cos(st.pitch)*R,-Math.sin(st.pitch)*R,Math.cos(st.yaw)*Math.cos(st.pitch)*R]; }
+
+/* the little world used by the post-processing demos (seeded, so it is the same every class) */
+const WORLD=(()=>{ const r=srand(350), list=[];
+  list.push({mesh:"plane",m:M4.S(14,1,14),c:[.36,.6,.28]});
+  for(let i=0;i<14;i++){ const a=r()*6.283, d=2.2+r()*6, x=Math.cos(a)*d, z=Math.sin(a)*d, s=.55+r()*.45;
+    list.push({mesh:"cube",m:M4.chain(M4.T(x,.45*s,z),M4.S(.12*s,.45*s,.12*s)),c:[.5,.32,.18]});
+    list.push({mesh:"sphere",m:M4.chain(M4.T(x,1.15*s,z),M4.S(.55*s,.6*s,.55*s)),c:[.2+r()*.15,.5+r()*.25,.18+r()*.1]}); }
+  for(let i=0;i<5;i++){ const a=r()*6.283, d=1.5+r()*5; list.push({mesh:"sphere",m:M4.chain(M4.T(Math.cos(a)*d,.05,Math.sin(a)*d),M4.S(.35+r()*.3,.22,.3+r()*.3)),c:[.55,.55,.58]}); }
+  list.push({mesh:"cube",m:M4.chain(M4.T(-1.4,.5,-.6),M4.RY(.5),M4.S(.7,.5,.55)),c:[.85,.3,.25]});
+  list.push({mesh:"cube",m:M4.chain(M4.T(1.3,.35,.9),M4.RY(-.3),M4.S(.35)),c:[.3,.5,.9]});
+  return list; })();
+function drawWorld(VP,t){
+  GL.bind(0,TX.white,SM.lin);
+  const u={uVP:VP,uLightDir:[.5,.9,.35],uAmb:.42,uUseTex:0,uTex:0,uUnlit:0,uFlip:0};
+  WORLD.forEach(o=>{ GL.use(P.lit,{...u,uModel:o.m,uColor:o.c}); GL.draw(MESH[o.mesh]); });
+  GL.use(P.lit,{...u,uModel:M4.chain(M4.T(0,.4+Math.abs(Math.sin(t*2.2))*1.2,0),M4.S(.4)),uColor:[1,.76,.05]}); GL.draw(MESH.sphere);
+}
+// render the world into a render target, then draw one full-screen triangle with the post shader
+const POST={rt:null};
+function postFrame(cv,fx,split,t){
+  if(!GL||!P.post){ noGL(cv); return; }
+  if(!POST.rt) POST.rt=GL.target();
+  GL.render(cv,(w,h)=>{
+    const rt=POST.rt; rt.size(w,h);
+    const a=t*.12, eye=[Math.sin(a)*9.5,3.4,Math.cos(a)*9.5];
+    const VP=M4.mul(M4.persp(.85,w/h,.1,80),M4.lookAt(eye,[0,.9,0],[0,1,0]));
+    GL.pass(rt,[.56,.76,.95]); drawWorld(VP,t);                     // pass 1: scene → render target
+    GL.pass(null,[0,0,0]); GL.bind(0,rt.tex,SM.lin);                 // pass 2: render target → screen
+    const k=cv._k||1;
+    GL.use(P.post,{uScene:0,uFx:fx,uTime:t,uSplit:split,uRes:[w/k,h/k],uPx:k,uTint:[1,.82,.55]}); GL.fullscreen();
+  });
+}
+const FX=[["grayscale",1],["invert",2],["tint",4],["grain",8],["scanline",16],["vignette",32],["posterize",64],["pixelate",128],["wave",256]];
+const FXTIP={
+  grayscale:`<span class="k">grayscale</span>Replace the color with its <b>brightness</b>. Green counts most, blue least: <code>dot(c, (0.299, 0.587, 0.114))</code>.`,
+  invert:`<span class="k">invert</span>Flip every channel: <code>1.0 − c</code>. Black becomes white, blue becomes orange.`,
+  tint:`<span class="k">tint</span>Multiply by a color. Here a warm <code>Tint</code> from the cbuffer. With grayscale it makes <b>sepia</b>.`,
+  grain:`<span class="k">grain</span>Add a little <b>random</b> noise per pixel that changes every frame, like film grain.`,
+  scanline:`<span class="k">scanline</span>Darken every third row of pixels, like an old <b>CRT</b> screen.`,
+  vignette:`<span class="k">vignette</span>Darken toward the corners, based on the <b>distance from the center</b> of the screen.`,
+  posterize:`<span class="k">posterize</span>Round each channel to a few levels. Smooth gradients turn into <b>bands</b>, like a poster.`,
+  pixelate:`<span class="k">pixelate</span>Snap the <b>UV</b> to an 8×8 block before sampling, so a block of pixels reads one texel.`,
+  wave:`<span class="k">wave</span>Shift the <b>UV</b> sideways with a sine wave that moves over time, like heat haze or water.`
+};
+
+/* ---------- title + recap: a framebuffer filling in, one scanline at a time ---------- */
+function pixelBg(id){ const cv=$(id); let t0=0;
+  const col=v=>{ const a=[18,18,20], b=[106,184,255], c=[255,194,14]; const m=v<.5?[a,b,v*2]:[b,c,(v-.5)*2]; return `rgb(${m[0].map((q,i)=>Math.round(lerp(q,m[1][i],m[2]))).join(",")})`; };
+  const f=(i,j,fr)=>{ const t=fr*.9; return .5+.5*Math.sin(i*.21+t)*Math.cos(j*.27-t*.7)*Math.sin((i+j)*.07+t*.4); };
+  return { enter(){ t0=performance.now(); },
+    tick(dt,now){ const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight, s=30, cols=Math.ceil(W/s), rows=Math.ceil(H/s);
+      const t=(now-t0)/1000*9, fr=Math.floor(t/rows), row=t%rows;
+      x.fillStyle="#121214"; x.fillRect(0,0,W,H);
+      for(let j=0;j<rows;j++){ const frame=j<row?fr+1:fr; for(let i=0;i<cols;i++){ x.fillStyle=col(f(i,j,frame)); x.globalAlpha=.55; x.fillRect(i*s+1,j*s+1,s-2,s-2); } }
+      x.globalAlpha=1; x.fillStyle="rgba(255,194,14,.75)"; x.fillRect(0,Math.floor(row)*s,W*((row%1)),s);
+    } }; }
+A.title=pixelBg("tiBg"); A.recap=pixelBg("rcBg");
+$("rcChips").innerHTML=["framebuffer","swapchain texture","render target","color buffer","bits per pixel","5-6-5","resolution","depth buffer","D32_FLOAT","compare_op","depth 0.0 – 1.0","z-fighting","painter’s algorithm","stencil buffer","REPLACE / EQUAL","SDL_SetGPUStencilReference","COLOR_TARGET | SAMPLER","render pass","STOREOP_STORE","render to texture","RenderTarget class","post-processing","full-screen triangle","effect bit flags","shadow map"]
+  .map(t=>`<span class="tag t-y">${t}</span>`).join("");
+
+/* ---------- what: swapchain vs render target ---------- */
+A.what=(()=>{ const svg=$("whSvg"); let k=null;
+  const cards=[...$("whCards").querySelectorAll(".hcard")];
+  cards.forEach(c=>c.onclick=()=>{ k=k===c.dataset.k?null:c.dataset.k; draw(); });
+  const box=(x,y,w,h,col,dash)=>svgEl("rect",{x,y,width:w,height:h,rx:14,fill:"#16161a",stroke:col,"stroke-width":2,"stroke-dasharray":dash||""},svg);
+  function draw(){ cards.forEach(c=>c.classList.toggle("on",c.dataset.k===k)); svg.innerHTML="";
+    const cs=k==="swap"?Y:k?"#3a3a44":MUTE, cr=k==="rt"?Y:k?"#3a3a44":MUTE;
+    box(24,250,210,120,INK); textSvg(svg,"SHADERS",129,302,INK,22,"middle",700); textSvg(svg,"vertex + fragment",129,332,MUTE,15,"middle");
+    box(400,30,340,250,k==="swap"?Y:LINE);
+    svgEl("image",{href:"img/doom-color.jpg",x:420,y:48,width:300,height:169,preserveAspectRatio:"xMidYMid slice"},svg);
+    textSvg(svg,"swapchain texture",420,246,k==="swap"?Y:INK,18,"start",600); textSvg(svg,"shown in the window",420,268,MUTE,14);
+    box(400,330,340,250,k==="rt"?Y:LINE,"8 6");
+    svgEl("image",{href:"img/doom-color.jpg",x:420,y:348,width:300,height:169,preserveAspectRatio:"xMidYMid slice",opacity:k==="rt"?1:.7},svg);
+    textSvg(svg,"render target",420,546,k==="rt"?Y:INK,18,"start",600); textSvg(svg,"your texture · never shown directly",420,568,MUTE,14);
+    arrowSvg(svg,236,290,392,170,cs,4); arrowSvg(svg,236,330,392,440,cr,4);
+    if(k==="swap"){ textSvg(svg,"present",300,215,Y,15,"middle"); }
+    if(k==="rt"){ svgEl("path",{d:"M400,560 C 250,615 120,560 126,384",fill:"none",stroke:Y,"stroke-width":3,"stroke-dasharray":"8 7"},svg);
+      arrowSvg(svg,126,400,126,374,Y,3); textSvg(svg,"sample it in a later pass",230,606,Y,15,"middle"); }
+  }
+  return { enter(){ k=null; draw(); } }; })();
+
+/* ---------- buffers: hover the same pixel in each buffer ---------- */
+A.buffers=(()=>{ const cv=$("bfCv"); let mode="color", hov=null;
+  const SRCI={color:DOOM_C,depth:DOOM_D,stencil:GTA_S};
+  const CAP={color:"DOOM (2016) · color buffer",depth:"the same frame · depth buffer",stencil:"GTA V · stencil buffer (values shown as gray)"};
+  const cards=[...$("bfCards").querySelectorAll(".hcard")];
+  cards.forEach(c=>c.onclick=()=>{ mode=c.dataset.k; sync(); });
+  function sync(){ cards.forEach(c=>c.classList.toggle("on",c.dataset.k===mode)); $("bfCap").textContent=CAP[mode]; read(null); }
+  cv.addEventListener("pointermove",e=>{ hov=localXY(e,cv); }); cv.addEventListener("pointerleave",()=>{ hov=null; read(null); });
+  function read(uv){ const R=$("bfRead");
+    if(!uv){ R.innerHTML=`<span class="k">${mode} buffer · hover a pixel</span><span class="muted">—</span><br>&nbsp;`; return; }
+    if(mode==="stencil"){ const p=pixelAt(GTA_S,uv[0],uv[1]); if(!p) return;
+      R.innerHTML=`<span class="k">stencil · pixel (${p[4]}, ${p[5]})</span>value <b>${p[0]}</b> <span class="muted">(0–255)</span><br><span class="muted">different values mark player, cars, plants…</span>`; return; }
+    const c=pixelAt(DOOM_C,uv[0],uv[1]), d=pixelAt(DOOM_D,uv[0],uv[1]); if(!c||!d) return;
+    const dv=d[0]/255;
+    R.innerHTML=`<span class="k">pixel (${c[4]}, ${c[5]}) in every buffer</span>color <span class="cR">${c[0]}</span>, <span class="cG">${c[1]}</span>, <span class="cB">${c[2]}</span>, ${c[3]} <span style="display:inline-block;width:20px;height:20px;border-radius:5px;vertical-align:-4px;border:1px solid #444;background:rgb(${c[0]},${c[1]},${c[2]})"></span><br>depth <b>${dv.toFixed(2)}</b> <span class="muted">${dv<.25?"near":dv>.85?"far":""}</span>`; }
+  return { enter(){ sync(); },
+    tick(){ const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight, o=SRCI[mode]; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H); if(!o.ready) return;
+      const r=contain(o.w,o.h,W,H); x.drawImage(o.im,r.x,r.y,r.w,r.h);
+      if(!hov) return; const u=(hov[0]-r.x)/r.w, v=(hov[1]-r.y)/r.h;
+      if(u<0||u>1||v<0||v>1){ read(null); return; }
+      read([u,v]); x.strokeStyle=Y; x.lineWidth=2; x.strokeRect(hov[0]-9,hov[1]-9,18,18); } }; })();
+
+/* ---------- color quantizing helpers ---------- */
+const qb=(v,bits)=>{ const L=(1<<bits)-1; return Math.round(v*L)/L; };
+function hue(h){ const k=n=>(n+h*6)%6, f=n=>1-Math.max(0,Math.min(k(n),4-k(n),1)); return [f(5),f(3),f(1)]; }
+function palQ(r,g,b){ const c=[r,g,b].map(v=>Math.round(v*5)/5), l=.299*r+.587*g+.114*b, gq=Math.round(l*39)/39;
+  const dc=(c[0]-r)**2+(c[1]-g)**2+(c[2]-b)**2, dg=(gq-r)**2+(gq-g)**2+(gq-b)**2; return dc<=dg?c:[gq,gq,gq]; }
+const QUANT={ "888":c=>c.map(v=>qb(v,8)), "565":c=>[qb(c[0],5),qb(c[1],6),qb(c[2],5)], "444":c=>c.map(v=>qb(v,4)), "332":c=>[qb(c[0],3),qb(c[1],3),qb(c[2],2)], pal:c=>palQ(...c), smooth:c=>c };
+// hue across, white at the top, black at the bottom; drawn at full device resolution so every band shows
+function spectrum(cv,q){ fitCanvas(cv); const w=cv.width, h=cv.height, x=cv.getContext("2d"), d=x.createImageData(w,h), p=d.data;
+  const rows=[]; for(let i=0;i<w;i++) rows.push(hue(i/w));
+  for(let j=0;j<h;j++){ const v=j/(h-1); for(let i=0;i<w;i++){ const hc=rows[i]; let c=v<.5?hc.map(q2=>lerp(1,q2,v*2)):hc.map(q2=>lerp(q2,0,(v-.5)*2)); c=q(c);
+    const k=(j*w+i)*4; p[k]=c[0]*255; p[k+1]=c[1]*255; p[k+2]=c[2]*255; p[k+3]=255; } }
+  x.putImageData(d,0,0); }
+
+/* ---------- color depth: bits per channel slider ---------- */
+A.colordepth=(()=>{ const cv=$("cdCv"); let bits=8, dirty=true;
+  slider("cdBits",v=>v,v=>{ bits=v; dirty=true; upd(); }).set(8);
+  function upd(){ const L=1<<bits; $("cdRead").innerHTML=`<span class="k">per channel</span>2<sup>${bits}</sup> = <b>${L}</b> levels<br><span class="k" style="margin-top:8px">per pixel</span>3 × ${bits} = <b>${bits*3} bpp</b> <span class="muted">(+ alpha)</span><br><span class="k" style="margin-top:8px">colors</span><b>${comma(L**3)}</b>`; }
+  function draw(){ fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+    const l=120, r=W-40, bh=76, gap=34, top=36;
+    const bars=[["red",u=>[u,0,0]],["green",u=>[0,u,0]],["blue",u=>[0,0,u]],["gray",u=>[u,u,u]],["hue",u=>hue(u)]];
+    bars.forEach(([nm,fn],bi)=>{ const y=top+bi*(bh+gap); label(x,nm,l-16,y+bh/2+5,INK,16,"right");
+      const n=Math.round(r-l); for(let i=0;i<n;i++){ const c=fn(i/(n-1)).map(v=>qb(v,bits)); x.fillStyle=`rgb(${c.map(v=>Math.round(v*255)).join(",")})`; x.fillRect(l+i,y,1.5,bh); }
+      x.strokeStyle=LINE; x.strokeRect(l,y,r-l,bh); });
+    label(x,`${bits} bit${bits>1?"s":""} per channel`,l,H-20,MUTE,15); dirty=false; }
+  return { enter(){ dirty=true; }, tick(){ if(dirty) draw(); } }; })();
+
+/* ---------- bits per pixel table ---------- */
+A.bpp=(()=>{ const rows=[...$("bpTable").querySelectorAll("tr")].slice(1), cv=$("bpCv"); let k=1;
+  const TIP=["",
+    `<span class="k">1 bpp</span>Each pixel is on or off. Two colors.`,
+    `<span class="k">2 bpp · CGA</span>4 colors from a fixed set. The famous cyan + magenta look.`,
+    `<span class="k">4 bpp · EGA</span>16 colors. Artists used dithering (patterns of dots) to fake more.`,
+    `<span class="k">8 bpp · VGA</span>256 colors, picked from a <b>palette</b>. The pixel stores an index into the table.`,
+    `<span class="k">16 bpp · High Color</span>5 bits red, <b>6 bits green</b>, 5 bits blue. Eyes see green best. <code>B5G6R5_UNORM</code>`,
+    `<span class="k">24 bpp · True Color</span>8 bits per channel, 256 levels each. Most people can’t see the steps.`,
+    `<span class="k">32 bpp</span>The same colors + 8 bits of <b>alpha</b>. The usual texture and swapchain format: <code>R8G8B8A8_UNORM</code>.`,
+    `<span class="k">48 bpp and up</span>16 bits per channel for HDR and editing. SDL3 GPU has <code>R16G16B16A16_FLOAT</code> (64 bpp with alpha).`];
+  function show(){ rows.forEach((r,i)=>{ r.classList.toggle("hide",i>=k); r.classList.toggle("on",i===k-1); }); $("bpTip").innerHTML=TIP[k]; draw(); }
+  function draw(){ fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+    if(k<=4){ if(!MONKEY.complete||!MONKEY.naturalWidth) return; const r=contain(MONKEY.naturalWidth,MONKEY.naturalHeight,W,H); x.drawImage(MONKEY,r.x,r.y,r.w,r.h);
+      const qx=r.x+((k-1)%2)*r.w/2, qy=r.y+Math.floor((k-1)/2)*r.h/2;
+      x.fillStyle="rgba(13,13,15,.55)"; x.fillRect(r.x,r.y,r.w,r.h); x.drawImage(MONKEY,(k-1)%2*MONKEY.naturalWidth/2,Math.floor((k-1)/2)*MONKEY.naturalHeight/2,MONKEY.naturalWidth/2,MONKEY.naturalHeight/2,qx,qy,r.w/2,r.h/2);
+      x.strokeStyle=Y; x.lineWidth=3; x.strokeRect(qx+1.5,qy+1.5,r.w/2-3,r.h/2-3); return; }
+    spectrum(cv,QUANT[{5:"565",6:"888",7:"888",8:"smooth"}[k]]);
+    const x2=ctxOf(cv); x2.fillStyle="rgba(13,13,15,.8)"; x2.fillRect(10,H-42,250,32); label(x2,{5:"16 bpp (5,6,5)",6:"24 bpp (8,8,8)",7:"32 bpp (8,8,8,8)",8:"48 bpp (16,16,16)"}[k],20,H-20,INK,15); }
+  whenLoaded(MONKEY,()=>{ if(slides[cur]&&slides[cur].dataset.id==="bpp") draw(); });
+  return { enter(d){ k=d<0?8:1; show(); }, step(){ if(k>=8) return false; k++; show(); return true; }, back(){ if(k<=1) return false; k--; show(); return true; } }; })();
+
+/* ---------- packing: quantize a spectrum ---------- */
+A.packing=(()=>{ const cv=$("pkCv"); let mode="888", dirty=true;
+  const B=(c,n)=>Array(n).fill(c);
+  const INFO={
+    "888":{bits:[...B("R",8),...B("G",8),...B("B",8)],cap:"24 bits · 16.7 million colors",tip:`<span class="k">8 + 8 + 8</span>256 levels per channel. No visible bands. With 8 more bits of alpha this is <code>SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM</code>.`},
+    "565":{bits:[...B("R",5),...B("G",6),...B("B",5)],cap:"16 bits · 65,536 colors",tip:`<span class="k">5 + 6 + 5</span>Fits in 16 bits. Green gets the extra bit because our eyes are most sensitive to green. <code>SDL_GPU_TEXTUREFORMAT_B5G6R5_UNORM</code>`},
+    "444":{bits:[...B("R",4),...B("G",4),...B("B",4)],cap:"12 bits · 4,096 colors",tip:`<span class="k">4 + 4 + 4</span>16 levels per channel. Bands are easy to see. Usually stored with 4 bits of alpha: <code>SDL_GPU_TEXTUREFORMAT_B4G4R4A4_UNORM</code>`},
+    "332":{bits:[...B("R",3),...B("G",3),...B("B",2)],cap:"8 bits · 256 colors",tip:`<span class="k">3 + 3 + 2</span>One byte per pixel with fixed colors. Blue gets only 4 levels. Old hardware only, no SDL3 GPU format.`},
+    "pal":{bits:B("I",8),cap:"8-bit index · 256 colors from a table",tip:`<span class="k">8-bit palette</span>The pixel stores an <b>index</b> (0–255) into a table of 256 colors. Pick the table well and the image looks better than 3-3-2. This table: a 6×6×6 color cube + 40 grays.`}};
+  tabs($("pkMode"),k=>{ mode=k; sync(); })("888");
+  function sync(){ const I=INFO[mode]; $("pkBits").innerHTML=I.bits.map(b=>`<span class="b${b}">${b}</span>`).join(""); $("pkTip").innerHTML=I.tip; $("pkCap").textContent=I.cap; dirty=true; }
+  sync();
+  return { enter(){ dirty=true; }, tick(){ if(dirty){ spectrum(cv,QUANT[mode]); dirty=false; } } }; })();
+
+/* ---------- resolution ---------- */
+A.resolution=(()=>{ const svg=$("rsSvg"); let pickR=null;
+  const R=[["4K UHD",3840,2160,RED],["1600p",2560,1600,"#2bb3d9"],["1440p · QHD",2560,1440,BLUE],["1200p",1920,1200,"#8a6cf0"],["1080p · Full HD",1920,1080,PURPLE],["720p · HD",1280,720,GREEN],["480p · SD",640,480,"#b9b6ad"]];
+  const s=960/3840;
+  function draw(){ svg.innerHTML="";
+    R.forEach((r,i)=>{ const w=r[1]*s, h=r[2]*s, on=pickR===i;
+      const g=svgEl("g",{style:"cursor:pointer"},svg);
+      svgEl("rect",{x:0,y:10,width:w,height:h,fill:r[3],"fill-opacity":on?.5:.16,stroke:on?Y:r[3],"stroke-width":on?3:1.5},g);
+      textSvg(g,r[0],8,10+h-9,on?Y:INK,15,"start",600);
+      g.addEventListener("pointerenter",()=>{ pickR=i; draw(); read(); }); });
+  }
+  function read(){ const El=$("rsRead"); if(pickR==null){ El.innerHTML=`<span class="k">hover a resolution</span><span class="muted">—</span>`; return; }
+    const r=R[pickR], px=r[1]*r[2], mb=px*4/1048576;
+    El.innerHTML=`<span class="k">${r[0]}</span><b>${r[1]} × ${r[2]}</b><br>${comma(px)} pixels<span class="k" style="margin-top:12px">memory</span>color RGBA8 · <b>${mb.toFixed(1)} MB</b><br>depth D32 · <b>${mb.toFixed(1)} MB</b><span class="k" style="margin-top:12px">at 60 fps</span><b>${(px*60/1e6).toFixed(0)} million</b> pixels per second<br><span class="muted">(each drawn once, no overdraw)</span>`; }
+  return { enter(){ pickR=4; draw(); read(); } }; })();
+
+/* ---------- color vs depth wipe ---------- */
+A.wipe=(()=>{ const cv=$("wpCv"); let split=.5, hov=null, drag=false;
+  cv.addEventListener("pointerdown",e=>{ drag=true; cv.setPointerCapture(e.pointerId); move(e); });
+  cv.addEventListener("pointermove",e=>{ hov=localXY(e,cv); if(drag) move(e); });
+  cv.addEventListener("pointerup",()=>drag=false); cv.addEventListener("pointerleave",()=>hov=null);
+  function move(e){ const [mx]=localXY(e,cv); split=clamp(mx/cv.offsetWidth,0,1); }
+  return { enter(){ split=.5; },
+    tick(){ const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H); if(!DOOM_C.ready||!DOOM_D.ready) return;
+      const r=cover(DOOM_C.w,DOOM_C.h,W,H), sx=W*split;
+      x.save(); x.beginPath(); x.rect(0,0,sx,H); x.clip(); x.drawImage(DOOM_C.im,r.x,r.y,r.w,r.h); x.restore();
+      x.save(); x.beginPath(); x.rect(sx,0,W-sx,H); x.clip(); x.drawImage(DOOM_D.im,r.x,r.y,r.w,r.h); x.restore();
+      x.fillStyle=Y; x.fillRect(sx-1.5,0,3,H); dot(x,sx,H/2,14,Y); label(x,"⇔",sx,H/2+6,"#121214",17,"center");
+      let txt=`<span class="k">depth under the mouse</span><span class="muted">—</span>`;
+      if(hov){ const u=(hov[0]-r.x)/r.w, v=(hov[1]-r.y)/r.h, d=pixelAt(DOOM_D,u,v), c=pixelAt(DOOM_C,u,v);
+        if(d&&c){ const dv=d[0]/255; txt=`<span class="k">pixel (${d[4]}, ${d[5]})</span>depth <b>${dv.toFixed(2)}</b><br><span class="muted">${dv<.2?"very near":dv<.6?"middle":dv<.9?"far":"very far"}</span><br>color <span style="display:inline-block;width:20px;height:20px;border-radius:5px;vertical-align:-4px;background:rgb(${c[0]},${c[1]},${c[2]})"></span>`;
+          x.strokeStyle=Y; x.lineWidth=2; x.strokeRect(hov[0]-9,hov[1]-9,18,18); } }
+      $("wpRead").innerHTML=txt; } }; })();
+
+/* ---------- depth test code ---------- */
+(()=>{ const imgEl=$("dpImg");
+  const setM=tabs($("dpMode"),k=>{ imgEl.src=k==="on"?"img/cube-depth.png":"img/cube-nodepth.png"; });
+  setM("on");
+  codeSteps("depthcode",{pre:$("dpCode"),tip:$("dpTip"),steps:[
+    {lines:[[1,10]],tip:`<span class="k">1 · a depth texture</span>One float per pixel: <code>D32_FLOAT</code>. Usage is <code>DEPTH_STENCIL_TARGET</code>. Make it the same size as the window, and remake it when the window resizes.`},
+    {lines:[[12,18]],tip:`<span class="k">2 · the pipeline</span>Depth settings live in the <b>pipeline</b>. <code>enable_depth_write = false</code> tests without writing, which is good for transparent objects and skyboxes.`},
+    {lines:[[20,26]],tip:`<span class="k">3 · every frame</span>Clear depth to <b>1.0</b> (farthest) when the pass begins, so the first fragment at every pixel passes. Pass the depth target as the last argument.`}]});
+})();
+
+/* ---------- compare ops ---------- */
+A.compare=(()=>{ const cv=$("coCv"); let op=1, dz=.5, dirty=true;
+  const OPS=[["NEVER","never",()=>false,"never passes"],["LESS","<",(a,b)=>a<b,"incoming &lt; stored"],["EQUAL","=",(a,b)=>Math.abs(a-b)<.004,"incoming = stored"],["LESS_OR_EQUAL","≤",(a,b)=>a<=b,"incoming ≤ stored"],
+    ["GREATER",">",(a,b)=>a>b,"incoming &gt; stored"],["NOT_EQUAL","≠",(a,b)=>Math.abs(a-b)>=.004,"incoming ≠ stored"],["GREATER_OR_EQUAL","≥",(a,b)=>a>=b,"incoming ≥ stored"],["ALWAYS","always",()=>true,"always passes"]];
+  const tb=$("coTable"); tb.innerHTML=`<tr><th>SDL_GPU_COMPAREOP_…</th><th>passes if</th></tr>`+OPS.map((o,i)=>`<tr class="pick" data-i="${i}"><td>${o[0]}${i===1?' <span class="tag t-y" style="font-size:12px">usual</span>':""}</td><td>${o[3]}</td></tr>`).join("");
+  const trs=[...tb.querySelectorAll("tr.pick")]; trs.forEach(tr=>tr.onclick=()=>{ op=+tr.dataset.i; sync(); });
+  slider("coD",v=>(v/100).toFixed(2),v=>{ dz=v/100; dirty=true; }).set(50);
+  function sync(){ trs.forEach((t,i)=>t.classList.toggle("on",i===op)); dirty=true; }
+  function draw(){ fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight, b=4; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+    const wx0=W*.08, wx1=W*.92, wy0=H*.16, wy1=H*.84, cx=W*.5, cy=H*.5, rr=H*.3, f=OPS[op][2];
+    for(let py=b/2;py<H;py+=b) for(let px=b/2;px<W;px+=b){
+      let st=1, col=null; const inWall=px>=wx0&&px<=wx1&&py>=wy0&&py<=wy1;
+      if(inWall){ st=.1+.8*(px-wx0)/(wx1-wx0); const v=1-st; col=`rgb(${Math.round(15+v*95)},${Math.round(45+v*140)},${Math.round(95+v*160)})`; }
+      if(Math.hypot(px-cx,py-cy)<=rr && f(dz,st)) col=`rgb(255,${Math.round(194-dz*60)},${Math.round(14+dz*30)})`;
+      if(col){ x.fillStyle=col; x.fillRect(px-b/2,py-b/2,b+.6,b+.6); } }
+    x.setLineDash([6,6]); x.strokeStyle="rgba(255,194,14,.6)"; x.lineWidth=2; x.beginPath(); x.arc(cx,cy,rr,0,7); x.stroke(); x.setLineDash([]);
+    label(x,"0.1",wx0+4,wy0-8,BLUE,14); label(x,"0.9",wx1-4,wy0-8,BLUE,14,"right"); label(x,"stored depth →",W/2,wy0-8,MUTE,14,"center");
+    $("coCap").textContent=op===0||op===7?`${OPS[op][0]}: ${OPS[op][1]}`:`yellow passes where ${dz.toFixed(2)} ${OPS[op][1]} stored`;
+    dirty=false; }
+  return { enter(){ op=1; sync(); }, tick(){ if(dirty) draw(); } }; })();
+
+/* ---------- depth range: 0 near, 1 far ---------- */
+A.range=(()=>{ const cv=$("rgCv"); let n=5, z=30, drag=false; const f=100;
+  slider("rgN",v=>v,v=>{ n=v; z=Math.max(z,n); });
+  const depth=zz=>f/(f-n)*(1-n/zz);
+  let geo=null;
+  cv.addEventListener("pointerdown",e=>{ drag=true; cv.setPointerCapture(e.pointerId); move(e); });
+  cv.addEventListener("pointermove",e=>{ if(drag) move(e); }); cv.addEventListener("pointerup",()=>drag=false);
+  function move(e){ if(!geo) return; const [mx]=localXY(e,cv); z=clamp(geo.inv(mx),n,f); }
+  return { enter(){ n=5; $("rgN").value=5; $("rgNO").textContent=5; z=30; },
+    tick(){ const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const l=90, r=W-50, X=zz=>l+zz/f*(r-l); geo={inv:mx=>(mx-l)/(r-l)*f};
+      // side view
+      const ay=150, sp=.9;
+      label(x,"SIDE VIEW",20,30,MUTE,13);
+      x.fillStyle="rgba(106,184,255,.06)"; x.beginPath(); x.moveTo(X(n),ay-(X(n)-l)*sp*.4-8); x.lineTo(X(f),ay-110); x.lineTo(X(f),ay+110); x.lineTo(X(n),ay+(X(n)-l)*sp*.4+8); x.closePath(); x.fill();
+      x.strokeStyle="#3a3a44"; x.lineWidth=1.5; x.beginPath(); x.moveTo(l,ay); x.lineTo(X(f),ay-110); x.moveTo(l,ay); x.lineTo(X(f),ay+110); x.stroke();
+      dot(x,l,ay,9,INK); label(x,"camera",l,ay+32,INK,13,"center");
+      [[n,"near",GREEN],[f,"far",RED]].forEach(([zz,t,c])=>{ const px=X(zz), hh=zz===f?110:(px-l)*sp*.4+8; x.strokeStyle=c; x.lineWidth=3; x.beginPath(); x.moveTo(px,ay-hh); x.lineTo(px,ay+hh); x.stroke(); label(x,t,px,ay-hh-10,c,14,"center"); });
+      // where depth = 0.1, 0.2 ... lands along the view axis
+      for(let k=1;k<10;k++){ const d=k/10, zz=n/(1-d*(f-n)/f), px=X(zz); x.strokeStyle="rgba(255,194,14,.45)"; x.lineWidth=1.5; x.beginPath(); x.moveTo(px,ay-7); x.lineTo(px,ay+7); x.stroke();
+        if(k===5) label(x,"0.5",px,ay+24,Y,12,"center"); }
+      const oz=X(z); x.fillStyle=Y; x.fillRect(oz-10,ay-28,20,56);
+      // plot
+      const py0=H-50, py1=300, PY=d=>py0-d*(py0-py1);
+      x.strokeStyle=MUTE; x.lineWidth=1.5; x.beginPath(); x.moveTo(l,py1-10); x.lineTo(l,py0); x.lineTo(r,py0); x.stroke();
+      label(x,"depth",l,py1-22,MUTE,13,"center"); label(x,"1.0",l-12,PY(1)+5,MUTE,13,"right"); label(x,"0.0",l-12,PY(0)+5,MUTE,13,"right"); label(x,"distance from the camera →",r,py0+30,MUTE,13,"right");
+      x.setLineDash([5,6]); x.strokeStyle="#55545c"; x.beginPath(); x.moveTo(X(n),PY(0)); x.lineTo(X(f),PY(1)); x.stroke(); x.setLineDash([]);
+      label(x,"if it were linear",X(f)-8,PY(.84),"#77757a",12,"right");
+      x.strokeStyle=Y; x.lineWidth=3; x.beginPath(); for(let zz=n;zz<=f;zz+=.25){ const px=X(zz), yy=PY(depth(zz)); zz===n?x.moveTo(px,yy):x.lineTo(px,yy); } x.stroke();
+      const dz=depth(z); x.setLineDash([4,5]); x.strokeStyle="rgba(255,194,14,.6)"; x.lineWidth=1.5; x.beginPath(); x.moveTo(oz,ay+30); x.lineTo(oz,PY(dz)); x.lineTo(l,PY(dz)); x.stroke(); x.setLineDash([]); dot(x,oz,PY(dz),7,Y);
+      const half=2*n*f/(f+n);
+      $("rgRead").innerHTML=`<span class="k">object</span>distance <b>${z.toFixed(1)}</b> <span class="muted">(near ${n}, far ${f})</span><br>depth <b>${dz.toFixed(3)}</b><span class="k" style="margin-top:10px">half the depth range is used up by</span>distance <b>${half.toFixed(1)}</b> <span class="muted">of ${f}</span>`; } }; })();
+
+/* ---------- painter's algorithm ---------- */
+A.painter=(()=>{ const cv=$("ptCv"); let k=0;
+  const lis=[...$("ptSteps").querySelectorAll("li")];
+  const CAP=["an empty frame","1 · farthest first","2 · then nearer","3 · nearest last","A over B, B over C, C over A: no order works"];
+  function show(){ lis.forEach((li,i)=>{ li.classList.toggle("on",i===k-1); li.classList.toggle("done",i<k-1); }); $("ptKey").classList.toggle("on",k>=4); $("ptCap").textContent=CAP[k]; draw(); }
+  function bars(x,W,H){ const cx=W/2, cy=H/2+10, cols=["#e3b341","#5b9bd5","#d9534f"], names=["A","B","C"];
+    const P=i=>{ const a=i*2*Math.PI/3, c=Math.cos(a), s=Math.sin(a); return [[-200,-104],[150,-104],[150,-36],[-200,-36]].map(([u,v])=>[cx+u*c-v*s,cy+u*s+v*c]); };
+    const path=i=>{ const p=P(i); x.beginPath(); x.moveTo(...p[0]); p.slice(1).forEach(q=>x.lineTo(...q)); x.closePath(); };
+    const paint=i=>{ path(i); x.fillStyle=cols[i]; x.fill(); x.strokeStyle="#333"; x.lineWidth=2; x.stroke(); };
+    [0,1,2].forEach(paint);
+    x.save(); x.beginPath(); x.arc(cx-121,cy-70,80,0,7); x.clip(); paint(0); x.restore();   // put A back on top of C where they cross
+    [0,1,2].forEach(i=>{ const a=i*2*Math.PI/3, u=-160, v=-70; label(x,names[i],cx+u*Math.cos(a)-v*Math.sin(a),cy+u*Math.sin(a)+v*Math.cos(a)+8,"#121214",24,"center"); }); }
+  function draw(){ fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#fff"; x.fillRect(0,0,W,H);
+    if(k===0){ label(x,"far → near",W/2,H/2,"#999",22,"center"); return; }
+    if(k>=4){ bars(x,W,H); return; }
+    const im=PAINT[k-1]; if(!im.complete||!im.naturalWidth) return; const r=contain(im.naturalWidth,im.naturalHeight,W-40,H-60); x.imageSmoothingQuality="high"; x.drawImage(im,r.x+20,r.y+10,r.w,r.h); }
+  PAINT.forEach(im=>whenLoaded(im,()=>{ if(slides[cur]&&slides[cur].dataset.id==="painter") draw(); }));
+  return { enter(d){ k=d<0?4:0; show(); }, step(){ if(k>=4) return false; k++; show(); return true; }, back(){ if(k<=0) return false; k--; show(); return true; } }; })();
+
+/* ---------- stencil buffer: paint a mask, draw through it ---------- */
+function stencilWindow(C,R){ const S=new Uint8Array(C*R);
+  for(let j=0;j<R;j++) for(let i=0;i<C;i++){ const x=(i+.5)/C, y=(j+.5)/R, cx=.5, hw=.26, ay=.42, top=.14, bot=.88;
+    let inside=(y>=ay&&y<=bot&&Math.abs(x-cx)<=hw)||(y<ay&&Math.hypot((x-cx)/hw,(y-ay)/(ay-top))<=1);
+    if(inside&&(Math.abs(x-cx)<.016||Math.abs(y-.62)<.018)) inside=false; S[j*C+i]=inside?1:0; }
+  return S; }
+A.stencil=(()=>{ const cv=$("stCv"), C=40, R=32; let S=new Uint8Array(C*R), mode="paint", down=false, dirty=true;
+  const TIP={paint:`<span class="k">pass 1 · write the mask</span>Draw with stencil op <b>REPLACE</b>: every pixel you touch gets the reference value <b>1</b>. Nothing shows up in the color buffer yet.`,
+    erase:`<span class="k">write 0s</span>Same idea with reference value <b>0</b>. Clearing the stencil buffer sets every pixel back to 0.`,
+    draw:`<span class="k">pass 2 · test the mask</span>Draw the scene with compare op <b>EQUAL</b> and reference 1. Fragments over a 0 are thrown away, so the picture only shows through the 1s.`};
+  const setM=tabs($("stMode"),k=>{ mode=k; $("stTip").innerHTML=TIP[k]; dirty=true; });
+  $("stClear").onclick=()=>{ S.fill(0); dirty=true; }; $("stShape").onclick=()=>{ S=stencilWindow(C,R); dirty=true; };
+  function paintAt(e){ if(mode==="draw") return; const [mx,my]=localXY(e,cv), i=Math.floor(mx/cv.offsetWidth*C), j=Math.floor(my/cv.offsetHeight*R);
+    for(let dj=-1;dj<=1;dj++) for(let di=-1;di<=1;di++){ const a=i+di, b=j+dj; if(a>=0&&a<C&&b>=0&&b<R) S[b*C+a]=mode==="paint"?1:0; } dirty=true; }
+  cv.addEventListener("pointerdown",e=>{ down=true; cv.setPointerCapture(e.pointerId); paintAt(e); });
+  cv.addEventListener("pointermove",e=>{ if(down) paintAt(e); }); cv.addEventListener("pointerup",()=>down=false);
+  function draw(){ fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight, cw=W/C, ch=H/R; x.fillStyle="#000"; x.fillRect(0,0,W,H);
+    if(mode==="draw"&&DOOM_C.ready){ x.save(); x.beginPath(); for(let j=0;j<R;j++) for(let i=0;i<C;i++) if(S[j*C+i]) x.rect(i*cw,j*ch,cw+.5,ch+.5); x.clip(); const r=cover(DOOM_C.w,DOOM_C.h,W,H); x.drawImage(DOOM_C.im,r.x,r.y,r.w,r.h); x.restore(); }
+    x.font=`11px "JetBrains Mono",monospace`; x.textAlign="center";
+    for(let j=0;j<R;j++) for(let i=0;i<C;i++){ const v=S[j*C+i];
+      if(mode!=="draw"){ if(v){ x.fillStyle="#e8e6df"; x.fillRect(i*cw+.5,j*ch+.5,cw-1,ch-1); } x.fillStyle=v?"#121214":"#55534d"; x.fillText(v,i*cw+cw/2,j*ch+ch/2+4); }
+      else if(!v){ x.fillStyle="#2a2a2e"; x.fillText("0",i*cw+cw/2,j*ch+ch/2+4); } }
+    x.textAlign="left"; let n=0; S.forEach(v=>n+=v);
+    $("stCap").textContent=mode==="draw"?`scene drawn where stencil = 1 · ${n} of ${C*R} pixels`:`stencil buffer · ${n} pixels = 1`; dirty=false; }
+  return { enter(){ S=new Uint8Array(C*R); setM("paint"); mode="paint"; $("stTip").innerHTML=TIP.paint; dirty=true; }, tick(){ if(dirty) draw(); } }; })();
+
+/* ---------- stencil code: drawing through a window ---------- */
+(()=>{ const cv=$("scCv"), C=48, R=26, S=stencilWindow(C,R); let k=0;
+  const CAP=["depth-stencil texture · stencil cleared to 0","mask pipeline · writes 1, no color","scene pipeline · EQUAL 1","the frame: the scene through the window"];
+  function draw(){ fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight, cw=W/C, ch=H/R; x.fillStyle="#000"; x.fillRect(0,0,W,H);
+    if(k>=2&&DOOM_C.ready){ x.save(); x.beginPath(); for(let j=0;j<R;j++) for(let i=0;i<C;i++) if(S[j*C+i]) x.rect(i*cw,j*ch,cw+.5,ch+.5); x.clip(); const r=cover(DOOM_C.w,DOOM_C.h,W,H); x.globalAlpha=k===2?.55:1; x.drawImage(DOOM_C.im,r.x,r.y,r.w,r.h); x.restore(); x.globalAlpha=1; }
+    if(k<3){ x.font=`9px "JetBrains Mono",monospace`; x.textAlign="center";
+      for(let j=0;j<R;j++) for(let i=0;i<C;i++){ const v=k>=1?S[j*C+i]:0; if(v&&k===1){ x.fillStyle="rgba(232,230,223,.9)"; x.fillRect(i*cw+.5,j*ch+.5,cw-1,ch-1); } x.fillStyle=v&&k===1?"#121214":v?"rgba(255,255,255,.6)":"#3c3a36"; x.fillText(v,i*cw+cw/2,j*ch+ch/2+3); }
+      x.textAlign="left"; }
+    $("scCap").textContent=CAP[k]; }
+  codeSteps("stcode",{pre:$("scCode"),tip:$("scTip"),onStep:s=>{ k=s; draw(); },steps:[
+    {lines:[[1,5]],tip:`<span class="k">1 · depth + stencil format</span>The stencil lives in the <b>same texture</b> as depth: 24 bits of depth + 8 bits of stencil. Not every GPU supports <code>D24_UNORM_S8_UINT</code>, so check and fall back.`},
+    {lines:[[7,18]],tip:`<span class="k">2 · the mask pipeline</span>The test <b>always</b> passes and <b>REPLACE</b> writes the reference value into the stencil. A color write mask of 0 keeps the shape out of the color buffer.`},
+    {lines:[[20,27]],tip:`<span class="k">3 · the scene pipeline</span>The test passes only where stencil <b>EQUAL</b> the reference. <b>KEEP</b> leaves the stencil as it is.`},
+    {lines:[[29,35]],tip:`<span class="k">4 · every frame</span>Clear the stencil to 0 when the pass begins, set the reference to <b>1</b>, draw the mask first, then the scene.`}]});
+  DOOM_C.im.addEventListener("load",()=>{ if(slides[cur]&&slides[cur].dataset.id==="stcode") draw(); });
+})();
+
+/* ---------- render targets ---------- */
+A.targets=(()=>{ const svg=$("tgSvg"); let mode="swap";
+  const TIP={swap:`<span class="k">drawing to the window</span>Color target 0 is the <b>swapchain texture</b> you get from <code>SDL_WaitAndAcquireGPUSwapchainTexture</code>. When the command buffer is submitted, it is shown in the window.`,
+    rt:`<span class="k">drawing to a render target</span>Color target 0 is <b>your</b> texture. It was created with <code>COLOR_TARGET | SAMPLER</code> usage, so a later pass can bind it and sample it like any image.`};
+  const setM=tabs($("tgMode"),k=>{ mode=k; draw(); });
+  const box=(x,y,w,h,col,dash)=>svgEl("rect",{x,y,width:w,height:h,rx:14,fill:"#16161a",stroke:col,"stroke-width":2,"stroke-dasharray":dash||""},svg);
+  function draw(){ svg.innerHTML=""; $("tgTip").innerHTML=TIP[mode]; const rt=mode==="rt";
+    box(24,160,290,290,BLUE); svgEl("rect",{x:24,y:160,width:290,height:52,rx:14,fill:"rgba(106,184,255,.18)"},svg);
+    textSvg(svg,"SDL_BeginGPURenderPass",169,193,BLUE,17,"middle",700);
+    [[285,"color target 0","SDL_GPUColorTargetInfo"],[390,"depth-stencil target","SDL_GPUDepthStencilTargetInfo"]].forEach(([y,t,s2])=>{ textSvg(svg,t,44,y-22,INK,15); textSvg(svg,s2,44,y+26,MUTE,12); svgEl("circle",{cx:290,cy:y,r:9,fill:"#16161a",stroke:INK,"stroke-width":2},svg); });
+    box(470,40,320,250,rt?GREEN:Y,rt?"8 6":"");
+    svgEl("image",{href:"img/doom-color.jpg",x:490,y:58,width:280,height:158,preserveAspectRatio:"xMidYMid slice"},svg);
+    textSvg(svg,rt?"colorTexture":"swapchain texture",490,246,rt?GREEN:Y,18,"start",600);
+    textSvg(svg,rt?"COLOR_TARGET | SAMPLER":"shown in the window",490,270,MUTE,13);
+    box(470,330,320,250,PURPLE);
+    svgEl("image",{href:"img/doom-depth.png",x:490,y:348,width:280,height:158,preserveAspectRatio:"xMidYMid slice"},svg);
+    textSvg(svg,"depthTexture",490,536,PURPLE,18,"start",600); textSvg(svg,"D32_FLOAT · DEPTH_STENCIL_TARGET",490,560,MUTE,13);
+    arrowSvg(svg,300,285,462,170,rt?GREEN:Y,3); arrowSvg(svg,300,390,462,455,PURPLE,3);
+    if(rt){ svgEl("path",{d:"M470,120 C 380,80 230,70 150,150",fill:"none",stroke:GREEN,"stroke-width":3,"stroke-dasharray":"8 7"},svg); arrowSvg(svg,160,138,148,154,GREEN,3); textSvg(svg,"bind + sample next pass",250,78,GREEN,14,"middle"); }
+  }
+  return { enter(){ setM("swap"); mode="swap"; draw(); } }; })();
+
+/* ---------- two passes ---------- */
+A.passes=(()=>{ let k=0;
+  const r1=[...$("psRow1").children], r2=[...$("psRow2").children];
+  const nodes=[...r1.filter(e=>e.classList.contains("fn")),...r2.filter(e=>e.classList.contains("fn"))];
+  const TIP=[`<span class="k">pass 1</span>The scene: the same models and camera as always.`,
+    `<span class="k">pass 1</span>The vertex shader transforms the vertices, nothing new.`,
+    `<span class="k">pass 1</span>The fragment shader colors the pixels, nothing new.`,
+    `<span class="k">pass 1</span>But the pixels land in <b>our color texture</b> (and our depth texture), not the window. <code>store_op = STORE</code> keeps them.`,
+    `<span class="k">pass 2</span>Bind that color texture to a sampler slot, like any image from a file.`,
+    `<span class="k">pass 2</span>Draw something that shows it: a cube (render to texture) or <b>one triangle that covers the screen</b> (post-processing).`,
+    `<span class="k">pass 2</span>The fragment shader samples the texture. It can change the colors on the way.`,
+    `<span class="k">pass 2</span>This pass draws into the <b>swapchain texture</b>, so the result is shown in the window.`];
+  function show(){ nodes.forEach((n,i)=>{ n.classList.toggle("on",i<=k); n.classList.toggle("cur",i===k); });
+    [r1,r2].forEach((row,ri)=>row.filter(e=>e.classList.contains("ar")).forEach((a,ai)=>a.classList.toggle("on",ri*4+ai+1<=k)));
+    $("psTip").innerHTML=TIP[k]; }
+  return { enter(d){ k=d<0?7:0; show(); }, step(){ if(k>=7) return false; k++; show(); return true; }, back(){ if(k<=0) return false; k--; show(); return true; } }; })();
+
+/* ---------- render target code ---------- */
+codeSteps("rtcreate",{pre:$("rcCode"),tip:$("rcTip"),pipe:$("rcPipe"),steps:[
+  {lines:[[1,10]],tip:`<span class="k">1 · the color texture</span>Two usage flags: <code>COLOR_TARGET</code> so a render pass can draw into it, and <code>SAMPLER</code> so a shader can read it later. 512×512 here; for post-processing, use the window size.`},
+  {lines:[[12,16]],tip:`<span class="k">2 · the depth texture</span>Copy the description, change the format and usage. Without it, pass 1 has no depth test and the cube draws inside out.`},
+  {lines:[[18,25]],tip:`<span class="k">3 · the pipeline</span>A pipeline is built for <b>specific target formats</b>. The one that draws into the render target must say <code>R8G8B8A8_UNORM</code>; the one for the window uses <code>SDL_GetGPUSwapchainTextureFormat()</code>.`}]});
+codeSteps("rtframe",{pre:$("rfCode"),tip:$("rfTip"),pipe:$("rfPipe"),steps:[
+  {lines:[[1,17]],tip:`<span class="k">pass 1</span>The color target is <b>our texture</b>. <code>STOREOP_STORE</code> keeps the pixels after the pass, because pass 2 needs them. Depth isn’t needed after, so <code>DONT_CARE</code>.`},
+  {lines:[[19,23]],tip:`<span class="k">acquire the window</span>Get the swapchain texture. It can be <code>nullptr</code> (for example, the window is minimized), so check before drawing.`},
+  {lines:[[24,34]],tip:`<span class="k">pass 2</span>A new render pass into the swapchain. Bind <code>colorTexture</code> with a sampler and draw: the texture shows up on the model.`},
+  {lines:[[35,35]],tip:`<span class="k">submit</span>One command buffer, two passes. The GPU runs them in order, so pass 2 always sees what pass 1 drew this frame.`}]});
+
+/* ---------- class sketch ---------- */
+codeTips($("clCode"),$("clTip"),[
+  [1,22,`<span class="k">RenderTarget</span>Owns the textures for one off-screen framebuffer.`],
+  [4,4,`<span class="k">Create</span>Makes the color texture (<code>COLOR_TARGET | SAMPLER</code>) and, if asked, a <code>D32_FLOAT</code> depth texture of the same size. Returns false if SDL fails.`],
+  [5,5,`<span class="k">Destroy</span><code>SDL_ReleaseGPUTexture</code> on both textures. Call it, then <code>Create</code> again, when the window is resized.`],
+  [7,8,`<span class="k">Begin</span>Fills in <code>SDL_GPUColorTargetInfo</code> (clear, store) and <code>SDL_GPUDepthStencilTargetInfo</code>, then calls <code>SDL_BeginGPURenderPass</code>. The caller draws and ends the pass.`],
+  [10,10,`<span class="k">GetTexture</span>Bind this in a later pass with <code>SDL_BindGPUFragmentSamplers</code>.`],
+  [11,11,`<span class="k">GetFormat</span>A pipeline that draws into this target needs this format in its <code>target_info</code>.`],
+  [12,13,`<span class="k">size</span>Use it for the viewport and the camera’s aspect ratio, and as <code>Resolution</code> in the post-process shader.`],
+  [15,21,`<span class="k">members</span>Keep the device so <code>Destroy</code> can release the textures.`],
+  [24,30,`<span class="k">using it</span>Create once. Every frame: <code>Begin</code>, draw, <code>SDL_EndGPURenderPass</code>, then sample <code>target.GetTexture()</code>.`]],
+  `<span class="k">RenderTarget</span>Hover a line. This is a sketch: rename things to match your engine.`);
+
+/* ---------- render to texture demo ---------- */
+A.rttdemo=(()=>{ const cv=$("rdCv"), st=orbit(cv,{yaw:.6,pitch:-.35}); let size=128, t=0, rt=null;
+  tabs($("rdSize"),k=>{ size=+k; })("128");
+  return { enter(){ size=128; tabs($("rdSize"),k=>{ size=+k; })("128"); },
+    tick(dt){ t+=dt/1000; if(!GL||!P.lit){ noGL(cv); return; } if(!rt) rt=GL.target();
+      if(!st.moved) st.yaw+=dt*.0002;
+      GL.render(cv,(w,h)=>{
+        rt.size(size,size);
+        // pass 1: the inner cube, into the render target
+        GL.pass(rt,[.1,.11,.16]); GL.bind(0,TX.inner,SM.mip);
+        const VPi=M4.mul(M4.persp(.8,1,.1,50),M4.lookAt([0,0,4.6],[0,0,0],[0,1,0]));
+        GL.use(P.lit,{uModel:M4.chain(M4.RY(t*.9),M4.RX(t*.6)),uVP:VPi,uColor:[1,1,1],uLightDir:[.4,.8,.9],uAmb:.55,uUseTex:1,uTex:0,uUnlit:0,uFlip:0}); GL.draw(MESH.cube);
+        // pass 2: the outer cube, textured with the render target
+        GL.pass(null,[.051,.051,.059]); GL.bind(0,rt.tex,SM.lin);
+        const VP=M4.mul(M4.persp(.8,w/h,.1,50),M4.lookAt(eyeOf(st,5.2),[0,0,0],[0,1,0]));
+        GL.use(P.lit,{uModel:M4.S(1.2),uVP:VP,uColor:[1,1,1],uLightDir:[.5,.9,.6],uAmb:.55,uUseTex:1,uTex:0,uUnlit:.35,uFlip:1}); GL.draw(MESH.cube);
+      });
+      GL.render($("rdRT"),()=>{ GL.pass(null,[0,0,0]); GL.bind(0,rt.tex,SM.near); GL.use(P.copy,{uTex:0}); GL.fullscreen(); });
+      $("rdCap").textContent=`render target ${size} × ${size}`; } }; })();
+
+/* ---------- post-processing: pick one effect, drag the split ---------- */
+A.post=(()=>{ const cv=$("poCv"), box=$("poFx"); let fx=1, split=.5, drag=false, t=0;
+  box.innerHTML=FX.map(([n,b])=>`<button class="btn" data-b="${b}" data-n="${n}">${n}</button>`).join("");
+  const btns=[...box.children]; btns.forEach(b=>b.onclick=()=>{ fx=+b.dataset.b; sync(); });
+  function sync(){ btns.forEach(b=>b.classList.toggle("on",+b.dataset.b===fx)); const n=FX.find(f=>f[1]===fx)[0]; $("poTip").innerHTML=FXTIP[n]; $("poCap").textContent=n; }
+  cv.addEventListener("pointerdown",e=>{ drag=true; cv.setPointerCapture(e.pointerId); move(e); });
+  cv.addEventListener("pointermove",e=>{ if(drag) move(e); }); cv.addEventListener("pointerup",()=>drag=false);
+  function move(e){ const [mx]=localXY(e,cv); split=clamp(mx/cv.offsetWidth,0,1); }
+  return { enter(){ split=.5; sync(); },
+    tick(dt){ t+=dt/1000; postFrame(cv,fx,split,t); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight, sx=W*split;
+      x.fillStyle=Y; x.fillRect(sx-1.5,0,3,H); dot(x,sx,H/2,14,Y); label(x,"⇔",sx,H/2+6,"#121214",17,"center"); } }; })();
+
+/* ---------- post-process shader: stack effects with bit flags ---------- */
+A.postcode=(()=>{ const cv=$("pcCv"), box=$("pcFx"), pre=$("pcCode"); let fx=1|32, t=0;
+  const LN={grayscale:25,invert:26,tint:27,grain:29,scanline:30,vignette:31,posterize:28,pixelate:22,wave:21};
+  box.innerHTML=FX.map(([n,b])=>`<button class="btn sm" data-b="${b}" data-n="${n}">${n}</button>`).join("");
+  const btns=[...box.children];
+  btns.forEach(b=>b.onclick=()=>{ fx^=+b.dataset.b; sync(b.dataset.n); });
+  const IDLE=`<span class="k">C++ side</span>Fill the cbuffer each frame with <code>SDL_PushGPUFragmentUniformData(cmd, 0, &amp;post, sizeof(post))</code>, then draw the full-screen triangle: <code>SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0)</code>.`;
+  function sync(last){ btns.forEach(b=>b.classList.toggle("on",!!(fx&+b.dataset.b)));
+    const on=FX.filter(f=>fx&f[1]); hlLines(pre,on.length?[[3,12],...on.map(f=>[LN[f[0]],LN[f[0]]])]:[]);
+    $("pcTip").innerHTML=last&&(fx&FX.find(f=>f[0]===last)[1])?FXTIP[last]:IDLE;
+    $("pcCap").textContent=`Effects = ${on.length?on.map(f=>f[0].toUpperCase()).join(" | ")+" = "+fx:"0"}`; }
+  return { enter(){ fx=1|32; sync(); }, tick(dt){ t+=dt/1000; postFrame(cv,fx,-1,t); } }; })();
+
+/* ---------- navigation ---------- */
+const countEl=$("count"), prog=$("progress");
+/* ---------- live class sync: instructor drives, students follow ---------- */
+// a backend "adapter" plugs in here: claude artifacts (below) or firebase (live.js on the web site)
+// adapter = { role:"presenter"|"student", get(), set(state), subscribe(cb) -> unsub, followers?(cb) -> unsub }
+const Live={role:"solo",ad:null,state:null,locked:false,writing:false,want:null,written:null,room:false,followers:0,unsub:[]};
+const liveBar=document.getElementById("livebar"), toastEl=document.getElementById("toast");
+function toast(msg){ toastEl.textContent=msg; toastEl.classList.add("on"); clearTimeout(toast.t); toast.t=setTimeout(()=>toastEl.classList.remove("on"),2200); }
+function liveCap(){ return Live.role==="student"&&Live.state&&Live.state.locked ? Live.state.slide : Infinity; }
+function clampSlide(v){ v=Math.floor(+v); return Number.isFinite(v)?Math.max(0,Math.min(slides.length-1,v)):0; }
+function renderLive(){
+  if(Live.role==="presenter"){
+    liveBar.innerHTML=`<button class="lv ${Live.locked?"on":""}" id="lvBtn" title="Lock students to your slide"><span class="dot"></span>${Live.locked?"Class follows you":"Class can roam"}</button>`+(Live.room?`<span class="lvc">${Live.followers} student${Live.followers===1?"":"s"} watching</span>`:"");
+    document.getElementById("lvBtn").onclick=toggleLock;
+  } else if(Live.role==="student"&&Live.state&&Live.state.locked){
+    liveBar.innerHTML=`<span class="lv on"><span class="dot"></span>Following your instructor</span>`;
+  } else liveBar.innerHTML="";
+  document.getElementById("next").disabled = cur>=liveCap();
+}
+async function pushLive(){
+  if(Live.role!=="presenter"||!Live.ad) return;
+  Live.want={slide:cur,locked:Live.locked};
+  if(Live.writing) return; Live.writing=true;
+  try{ while(Live.want && JSON.stringify(Live.want)!==JSON.stringify(Live.written)){ const w=Live.want; await Live.ad.set(w); Live.written=w; } }
+  catch(e){ console.warn("live sync write failed",e); toast("Couldn’t sync the class. Check your connection."); }
+  Live.writing=false;
+}
+function toggleLock(){ Live.locked=!Live.locked; renderLive(); pushLive(); toast(Live.locked?"Students now follow your slides":"Students can move freely"); }
+function onLiveState(d){
+  const prev=Live.state;
+  Live.state=d?{slide:clampSlide(d.slide),locked:d.locked===true}:null;
+  const s=Live.state;
+  if(s&&s.locked&&(!prev||!prev.locked||prev.slide!==s.slide||cur>s.slide)) go(s.slide);
+  renderLive();
+}
+async function attachLive(ad){
+  Live.unsub.forEach(u=>{ try{ u&&u(); }catch(e){} }); Live.unsub=[];
+  Live.ad=ad; Live.role=ad?ad.role:"solo"; Live.state=null; Live.written=null; Live.room=false;
+  if(!ad){ renderLive(); return; }
+  if(ad.role==="presenter"){
+    try{ const d=await ad.get(); if(d){ Live.locked=d.locked===true; Live.written={slide:clampSlide(d.slide),locked:Live.locked}; if(Live.locked) go(clampSlide(d.slide)); } else Live.locked=false; }catch(e){}
+  } else Live.unsub.push(ad.subscribe(onLiveState));
+  if(ad.followers){ try{ Live.unsub.push(ad.followers(n=>{ Live.room=true; Live.followers=n; renderLive(); })); }catch(e){} }
+  renderLive();
+}
+// backend 1: claude artifact capabilities (db + room + user)
+async function claudeAdapter(){
+  const C=window.claude; if(!C||typeof C.use!=="function") return;
+  let user=null, db=null, room=null;
+  try{ [user,db,room]=await Promise.all([C.use("user"),C.use("db"),C.use("room")]); }catch(e){ return; }
+  if(!db) return;
+  let pres=false; try{ pres=!!user&&(!!(await user.isOwner())||!!(await user.canEdit())); }catch(e){}
+  const ref=db.doc("live/state");
+  attachLive({
+    role:pres?"presenter":"student",
+    get:async()=>{ const s=await ref.get(); return s.exists?s.data():null; },
+    set:w=>ref.set(w),
+    subscribe:cb=>ref.onSnapshot(s=>cb(s.exists?s.data():null),e=>console.warn("live sync stopped",e)),
+    followers:room?cb=>{ if(!pres) room.presence({following:true}).catch(()=>{}); return room.onPeers(ch=>cb(ch.peers.filter(p=>!p.isMe&&p.presence&&p.presence.following).length)); }:null,
+  });
+}
+// backend 2 (web site): live.js calls window.Deck.attachLive(...)
+window.Deck={attachLive,toast,current:()=>cur,count:slides.length};
+
+
+function go(i,fromHash){
+  i=Math.max(0,Math.min(slides.length-1,i));
+  const capS=liveCap(); if(i>capS){ if(cur>=capS) toast("Waiting for your instructor…"); i=capS; }
+  if(i===cur) return;
+  const dir=i>cur?1:-1;
+  if(cur>=0) slides[cur].classList.remove("active");
+  cur=i; const s=slides[cur]; s.classList.add("active");
+  s.querySelectorAll("canvas").forEach(fitCanvas);
+  const a=A[s.dataset.id]; if(a&&a.enter) a.enter(dir);
+  countEl.textContent=`${cur+1} / ${slides.length}`; prog.style.width=((cur+1)/slides.length*100)+"%";
+  if(!fromHash){ try{ history.replaceState(null,"","#s"+(cur+1)); }catch(e){} }
+  if(Live.role==="presenter"&&Live.locked) pushLive();
+  if(Live.role!=="solo") renderLive();
+}
+function fromHash(){ const m=/^#s(\d+)$/.exec(location.hash); go(m?+m[1]-1:0,true); }
+addEventListener("hashchange",fromHash);
+function advance(){ const a=A[slides[cur].dataset.id]; if(a&&a.step&&a.step()) return; go(cur+1); }
+function retreat(){ const a=A[slides[cur].dataset.id]; if(a&&a.back&&a.back()) return; go(cur-1); }
+$("prev").onclick=retreat; $("next").onclick=advance;
+function toggleFS(){ try{ if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(()=>{}); }catch(e){} }
+$("fs").onclick=toggleFS;
+addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT") return;
+  const k=e.key;
+  if(["ArrowRight","PageDown"].includes(k)||(k===" "&&e.target.tagName!=="BUTTON")){ advance(); e.preventDefault(); }
+  else if(["ArrowLeft","PageUp"].includes(k)){ retreat(); e.preventDefault(); }
+  else if(k==="Home") go(0); else if(k==="End") go(slides.length-1);
+  else if(k==="f"||k==="F") toggleFS();
+});
+let sx=null; stage.addEventListener("touchstart",e=>{ if(e.target.closest("input,button,svg,canvas,table,.grabbable,pre")) return; sx=e.touches[0].clientX; },{passive:true});
+stage.addEventListener("touchend",e=>{ if(sx===null) return; const dx=e.changedTouches[0].clientX-sx; if(Math.abs(dx)>60) (dx<0?advance:retreat)(); sx=null; });
+addEventListener("resize",fitStage);
+fitStage(); fromHash(); claudeAdapter();
+let last=performance.now();
+function loop(now){ const dt=Math.min(100,now-last); last=now; const s=slides[cur], a=s&&A[s.dataset.id]; if(a&&a.tick){ try{ a.tick(dt,now); }catch(err){ console.error(err); } } requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+})();
+</script>
+<script type="module" src="../live.js"></script>
+</body>
+</html>

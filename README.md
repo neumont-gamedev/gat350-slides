@@ -45,9 +45,10 @@ costs one read per connected student, so a class of 30 uses roughly 1,000–2,00
 | Deck | Source pptx | State |
 | --- | --- | --- |
 | `gat350-texture-mapping` | `GAT350 - Texture Mapping.pptx` | Done, 39 slides, live |
-| `gat350-normal-mapping` | `GAT350 - Normal Mapping.pptx` | Built, 18 slides, not pushed yet |
+| `gat350-normal-mapping` | `GAT350 - Normal Mapping.pptx` | Done, 18 slides, pushed |
+| `gat350-framebuffer` | `GAT350 - Framebuffer.pptx` | Built, 28 slides, not pushed yet |
 
-Not converted yet (all in the Presentations folder): Computer Displays, Framebuffer, Graphics
+Not converted yet (all in the Presentations folder): Computer Displays, Graphics
 Introduction, Introduction to OpenGL, Lighting, OpenGL Vertex Buffer, Rasterization,
 Ray Tracing, Shaders, Shadow Mapping, Transformation.
 

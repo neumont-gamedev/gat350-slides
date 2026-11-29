@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GAT350 · Framebuffer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#121214; --panel:#1c1c20; --panel2:#24242a; --line:#2e2e35;
+    --ink:#f3f1ea; --mute:#9b988f; --y:#ffc20e; --amber:#ff8a1f; --red:#ff5a4e; --green:#5fd68a; --blue:#6ab8ff; --purple:#b18cff;
+    --sans:"Space Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
+    --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#000;overflow:hidden;color:var(--ink);font-family:var(--sans)}
+  #stage{position:absolute;left:50%;top:50%;width:1600px;height:900px;background:var(--bg);overflow:hidden}
+
+  .slide{position:absolute;inset:0;padding:100px 110px 90px;opacity:0;visibility:hidden;transform:scale(1.015);
+    transition:opacity .6s ease,transform .8s cubic-bezier(.2,.7,.2,1),visibility 0s .6s}
+  .slide.active{opacity:1;visibility:visible;transform:none;transition:opacity .6s ease,transform .8s cubic-bezier(.2,.7,.2,1),visibility 0s}
+  .rise{opacity:0;transform:translateY(26px);transition:opacity .7s ease,transform .8s cubic-bezier(.2,.7,.2,1)}
+  .slide.active .rise{opacity:1;transform:none;transition-delay:calc(var(--i,0) * 110ms + 150ms)}
+
+  .bg{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .vignette{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(18,18,20,.5) 0%,rgba(18,18,20,.88) 60%,var(--bg) 100%);pointer-events:none}
+  .content{position:relative;z-index:1;height:100%}
+  .center{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+
+  .eyebrow{font-family:var(--mono);font-size:20px;letter-spacing:.18em;text-transform:uppercase;color:var(--y)}
+  h1{font-size:118px;line-height:.98;font-weight:700;letter-spacing:-.03em;margin:22px 0 34px}
+  h1 span,h2 span.y{color:var(--y)}
+  h2{font-size:56px;font-weight:700;letter-spacing:-.02em;line-height:1.06}
+  h2 .n{font-family:var(--mono);font-size:21px;color:var(--y);font-weight:600;display:block;letter-spacing:.12em;margin-bottom:12px}
+  h3{font-size:26px}
+  .lede{font-size:31px;line-height:1.4;color:#d6d3cb;max-width:1100px}
+  p{font-size:25px;line-height:1.45;color:#d6d3cb}
+  b,strong{color:var(--ink)}
+  .y{color:var(--y)} .mono{font-family:var(--mono)} .muted{color:var(--mute)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px}
+  .pad{padding:22px 24px}
+
+  .bul{list-style:none;display:flex;flex-direction:column;gap:14px;margin-top:6px}
+  .bul li{font-size:24px;line-height:1.4;color:#d6d3cb;position:relative;padding-left:26px}
+  .bul li::before{content:"";position:absolute;left:0;top:.5em;width:11px;height:11px;background:var(--y);border-radius:3px}
+  .num{list-style:none;counter-reset:n;display:flex;flex-direction:column;gap:14px}
+  .num li{counter-increment:n;font-size:23px;line-height:1.4;color:#d6d3cb;position:relative;padding-left:44px;transition:color .3s,opacity .3s}
+  .num li::before{content:counter(n);position:absolute;left:0;top:.18em;font-family:var(--mono);font-size:16px;line-height:1.4;color:var(--bg);background:var(--y);border-radius:6px;padding:0 9px}
+  .num.steps li{opacity:.35}
+  .num.steps li.on{opacity:1;color:var(--ink)}
+  .num.steps li.done{opacity:.75}
+
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:64px;height:100%;align-items:center}
+  .two.wide-r{grid-template-columns:.85fr 1.15fr}
+  .stack{display:flex;flex-direction:column;gap:26px}
+  .stage-box{position:relative;height:620px;border-radius:20px;overflow:hidden;border:1px solid var(--line);background:#0d0d0f}
+  .stage-box canvas,.stage-box svg{position:absolute;inset:0;width:100%;height:100%}
+  .cap{position:absolute;left:18px;bottom:14px;font-family:var(--mono);font-size:15px;color:var(--mute);background:rgba(13,13,15,.8);padding:6px 10px;border-radius:8px;z-index:2;pointer-events:none}
+  .cap.top{top:14px;bottom:auto}
+  .cap.r{left:auto;right:18px}
+  .callout{border-left:4px solid var(--y);padding:14px 20px;background:rgba(255,194,14,.07);border-radius:0 12px 12px 0;font-size:22px;line-height:1.45;color:#e5e2da}
+  .callout.red{border-color:var(--red);background:rgba(255,90,78,.07)}
+  .keyIdea{opacity:0;transform:translateY(12px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.7,.2,1)}
+  .keyIdea.on{opacity:1;transform:none}
+  .btn{background:var(--panel2);border:1px solid var(--line);color:var(--ink);font:500 19px var(--sans);padding:10px 20px;border-radius:10px;cursor:pointer}
+  .btn:hover{border-color:var(--y);color:var(--y)}
+  .btn.on{background:var(--y);color:var(--bg);border-color:var(--y)}
+  .btn:disabled{opacity:.35;cursor:not-allowed;text-decoration:line-through}
+  .btn.sm{font-size:16px;padding:8px 14px}
+  .btn.mono{font-family:var(--mono);font-size:15px}
+  .acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .tag{display:inline-block;font-family:var(--mono);font-size:15px;padding:4px 10px;border-radius:6px;font-weight:600;letter-spacing:.04em}
+  .t-red{background:rgba(255,90,78,.15);color:var(--red)} .t-green{background:rgba(95,214,138,.15);color:var(--green)} .t-blue{background:rgba(106,184,255,.15);color:var(--blue)} .t-y{background:rgba(255,194,14,.15);color:var(--y)}
+  .hint{font-family:var(--mono);font-size:15px;color:var(--mute)}
+  .hint::before{content:"› ";color:var(--y)}
+  code,.code{font-family:var(--mono);color:var(--y);font-size:.9em}
+  .k{font-family:var(--mono);font-size:14px;letter-spacing:.1em;color:var(--mute);text-transform:uppercase}
+
+  /* chrome */
+  #chrome{position:absolute;left:0;right:0;bottom:0;height:56px;display:flex;align-items:center;gap:18px;padding:0 32px;z-index:10;font-family:var(--mono);font-size:16px;color:var(--mute);pointer-events:none}
+  #chrome button{pointer-events:auto}
+  #chrome .sp{flex:1}
+  #brand{position:absolute;left:32px;top:28px;z-index:10;font-family:var(--mono);font-size:15px;letter-spacing:.14em;color:var(--mute);text-transform:uppercase}
+  #brand b{color:var(--y);font-weight:600}
+  #logo{position:absolute;right:32px;top:22px;height:44px;z-index:10;pointer-events:none;filter:drop-shadow(0 2px 8px rgba(0,0,0,.5))}
+  #progress{position:absolute;left:0;bottom:0;height:4px;background:var(--y);transition:width .5s cubic-bezier(.2,.7,.2,1);z-index:11}
+  .nbtn{background:transparent;border:1px solid var(--line);color:var(--ink);font:inherit;width:40px;height:34px;border-radius:8px;cursor:pointer}
+  .nbtn:hover{border-color:var(--y);color:var(--y)}
+
+  /* live class sync */
+  #livewrap{position:absolute;left:32px;bottom:11px;z-index:12;display:flex;gap:12px;align-items:center;font-family:var(--mono);font-size:15px}
+  #livebar,#liveauth{display:flex;gap:12px;align-items:center}
+  #liveauth:empty,#livebar:empty{display:none}
+  .lv{display:inline-flex;align-items:center;gap:9px;background:var(--panel);border:1px solid var(--line);color:var(--mute);border-radius:999px;padding:6px 14px;font:inherit}
+  button.lv{cursor:pointer} button.lv:hover{border-color:var(--y)}
+  .lv.on{border-color:var(--y);color:var(--y)}
+  .lv .dot{width:9px;height:9px;border-radius:50%;background:#55534d}
+  .lv.on .dot{background:var(--red);box-shadow:0 0 0 0 rgba(255,90,78,.6);animation:lvp 1.6s infinite}
+  @keyframes lvp{70%{box-shadow:0 0 0 8px rgba(255,90,78,0)}100%{box-shadow:0 0 0 0 rgba(255,90,78,0)}}
+  .lvc{color:var(--mute)}
+  .nbtn:disabled{opacity:.25;cursor:not-allowed;border-color:var(--line);color:var(--ink)}
+  #toast{position:absolute;left:50%;bottom:76px;z-index:20;transform:translate(-50%,16px);opacity:0;pointer-events:none;background:var(--panel2);border:1px solid var(--y);color:var(--ink);font-size:20px;padding:12px 22px;border-radius:12px;transition:opacity .3s,transform .3s;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+  #toast.on{opacity:1;transform:translate(-50%,0)}
+  /* ---------- framebuffer deck ---------- */
+  pre.src{font-family:var(--mono);font-size:17px;line-height:1.5;color:#d6d3cb;background:#0d0d0f;border:1px solid var(--line);border-radius:14px;padding:14px 0;white-space:pre;overflow:hidden;position:relative}
+  pre.src .ln{display:block;padding:0 18px;transition:background .25s,opacity .3s;border-left:3px solid transparent}
+  pre.src.dim .ln{opacity:.38}
+  pre.src .ln.hl{background:rgba(255,194,14,.10);border-left-color:var(--y);opacity:1}
+  pre.src .ln.hov{cursor:default}
+  pre.src .ln.hov:hover{background:rgba(255,255,255,.05)}
+  pre.src .kw{color:var(--blue)} pre.src .ty{color:var(--purple)} pre.src .fn{color:var(--green)} pre.src .s{color:var(--amber)} pre.src .c{color:#6f6c66;font-style:italic} pre.src .nu{color:var(--amber)} pre.src .k2{color:var(--y)} pre.src .sem{color:var(--red)}
+  pre.src.sm{font-size:15px;line-height:1.42} pre.src.xs{font-size:14px;line-height:1.3} pre.src.xxs{font-size:13px;line-height:1.28}
+  .codeHead{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:14px;color:var(--mute);letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}
+  .codeHead .tag{text-transform:none}
+  .tip{min-height:120px;padding:18px 22px;font-size:20px;line-height:1.45;color:#d6d3cb}
+  .tip b{color:var(--y)}
+  .tip .k{display:block;margin-bottom:6px}
+  figure.fig{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#0d0d0f;margin:0}
+  figure.fig img,figure.fig canvas{display:block;width:100%;height:100%;object-fit:contain}
+  figure.fig.cover img{object-fit:cover}
+  figure.fig.white{background:#fff}
+  figure.fig figcaption{position:absolute;left:10px;bottom:10px;font-family:var(--mono);font-size:14px;padding:5px 10px;border-radius:8px;background:rgba(13,13,15,.85);color:var(--mute)}
+  .ctl{display:grid;grid-template-columns:150px 1fr 80px;gap:14px;align-items:center;font-family:var(--mono);font-size:17px;color:var(--mute)}
+  .ctl output{color:var(--y);text-align:right}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:8px;border-radius:4px;background:#2a2a30;outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:var(--y);cursor:pointer;box-shadow:0 0 12px rgba(255,194,14,.5)}
+  input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;background:var(--y);cursor:pointer}
+  .readout{font-family:var(--mono);font-size:18px;line-height:1.6;color:#d6d3cb;padding:16px 20px}
+  .readout b{color:var(--y);font-weight:600}
+  .readout .k{display:block;margin-bottom:4px}
+  .grabbable{cursor:grab} .grabbable:active{cursor:grabbing}
+  .cR{color:var(--red)} .cG{color:var(--green)} .cB{color:var(--blue)} .cP{color:var(--purple)}
+  .chips{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;max-width:1250px}
+  .chips .tag{font-size:20px;padding:8px 16px}
+
+  /* tables */
+  table.dt{border-collapse:separate;border-spacing:0;font-family:var(--mono);font-size:17px;width:100%}
+  table.dt th,table.dt td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--line);transition:background .25s,color .25s,opacity .4s}
+  table.dt th{color:var(--mute);font-weight:600;font-size:13px;letter-spacing:.08em;text-transform:uppercase;border-bottom:2px solid var(--line)}
+  table.dt td{color:var(--ink)}
+  table.dt td.r,table.dt th.r{text-align:right}
+  table.dt tr.pick{cursor:pointer}
+  table.dt tr.pick:hover td{background:rgba(255,255,255,.04)}
+  table.dt tr.on td{background:rgba(255,194,14,.12);color:var(--y)}
+  table.dt tr.hide td{opacity:0}
+  table.dt td .sub{font-family:var(--sans);font-size:15px;color:var(--mute)}
+
+  /* hover/select cards */
+  .hcards{display:grid;gap:14px}
+  .hcard{padding:14px 18px;cursor:pointer;transition:border-color .25s,background .25s,transform .25s;display:flex;flex-direction:column;gap:6px}
+  .hcard:hover,.hcard.on{border-color:var(--y);background:rgba(255,194,14,.06)}
+    .hcard .nm{font-family:var(--mono);font-size:18px;color:var(--y);font-weight:600;display:flex;justify-content:space-between}
+  .hcard p{font-size:17px;line-height:1.4;color:#c9c6be}
+
+  /* step pipeline (vertical) */
+  .pipe{display:flex;flex-direction:column;gap:20px}
+  .pnode{position:relative;padding:10px 16px;display:grid;grid-template-columns:40px 1fr auto;gap:12px;align-items:center;opacity:.3;transition:opacity .4s,border-color .4s,box-shadow .4s}
+  .pnode.on{opacity:1;border-color:var(--y);box-shadow:0 0 30px rgba(255,194,14,.15)}
+  .pnode.done{opacity:.85}
+  .pnode .ic{font-size:26px;line-height:1}
+  .pnode h3{font-size:18px;font-family:var(--mono)}
+  .pnode p{font-size:15px;line-height:1.3;color:var(--mute)}
+  .pnode:not(:last-child)::after{content:"↓";position:absolute;left:50%;bottom:-21px;transform:translateX(-50%);font-family:var(--mono);font-size:17px;color:var(--mute)}
+
+  /* two-pass flow (horizontal) */
+  .flow{display:flex;align-items:stretch;gap:0}
+  .flow .fn{flex:1;padding:14px 14px;text-align:center;opacity:.22;transition:opacity .45s,border-color .45s,box-shadow .45s;display:flex;flex-direction:column;gap:6px;justify-content:center;min-height:150px}
+  .flow .fn.on{opacity:1}
+  .flow .fn.cur{border-color:var(--y);box-shadow:0 0 30px rgba(255,194,14,.15)}
+  .flow .fn .ic{font-size:30px}
+  .flow .fn h3{font-family:var(--mono);font-size:17px}
+  .flow .fn p{font-size:15px;line-height:1.3;color:var(--mute)}
+  .flow .ar{width:44px;flex:none;display:grid;place-items:center;font-family:var(--mono);color:var(--mute);font-size:22px;opacity:.22;transition:opacity .45s}
+  .flow .ar.on{opacity:1;color:var(--y)}
+  .rowlab{font-family:var(--mono);font-size:15px;letter-spacing:.12em;color:var(--y);margin:0 0 10px 2px}
+  .flow .fn img{height:62px;object-fit:cover;border-radius:8px;border:1px solid var(--line);align-self:center;width:110px}
+
+  /* bit layout */
+  .bits{display:flex;gap:3px;flex-wrap:nowrap}
+  .bits span{width:22px;height:34px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:13px;font-weight:600;color:var(--bg)}
+  .bits .bR{background:var(--red)} .bits .bG{background:var(--green)} .bits .bB{background:var(--blue)} .bits .bA{background:#77757a} .bits .bX{background:#3a3a42;color:var(--mute)}
+  .bits .bI{background:var(--y)}
+
+  /* stencil grid */
+  .stCv{cursor:crosshair}
+  .fxBtns{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .fxBtns .btn{font-size:17px;padding:10px 8px;font-family:var(--mono)}
+  .wipe{position:absolute;inset:0}
+</style>
+</head>
+<body>
+<div id="stage">
+  <img id="logo" src="{{LOGO}}" alt="Neumont University">
+  <div id="brand"><b>GAT350</b> &nbsp;·&nbsp; Framebuffer</div>
+
+  <!-- 1 title -->
+  <section class="slide" data-id="title">
+    <canvas class="bg" id="tiBg"></canvas>
+    <div class="vignette"></div>
+    <div class="content center">
+      <div class="eyebrow rise" style="--i:0">GAT350 · Computer Graphics</div>
+      <h1 class="rise" style="--i:1">Frame<span>buffer</span></h1>
+      <p class="lede rise" style="--i:2">Where the pixels go: color, depth and stencil buffers, render targets, render to texture and post-processing.</p>
+    </div>
+  </section>
+
+  <!-- 2 what -->
+  <section class="slide" data-id="what">
+    <div class="two" style="grid-template-columns:.9fr 1.1fr;gap:50px">
+      <div class="stack" style="gap:22px">
+        <h2 class="rise" style="--i:0"><span class="n">FRAMEBUFFER</span>Where does a draw go?</h2>
+        <p class="rise" style="--i:1">A <b class="y">framebuffer</b> is the set of buffers a draw call writes into. In SDL3 GPU those buffers are <b>textures</b>, and each <b>render pass</b> says which textures to use.</p>
+        <div class="hcards rise" style="--i:2" id="whCards">
+          <div class="card hcard" data-k="swap"><div class="nm"><span>swapchain texture</span><span class="tag t-blue">WINDOW</span></div><p>Belongs to the window. What it holds is what the player sees.</p></div>
+          <div class="card hcard" data-k="rt"><div class="nm"><span>render target</span><span class="tag t-green">OFF-SCREEN</span></div><p>A texture you create. Never shown directly: draw into it, then use it like any other texture.</p></div>
+        </div>
+        <div class="hint rise" style="--i:3">click a destination</div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:620px"><svg id="whSvg" viewBox="0 0 760 620"></svg></div>
+    </div>
+  </section>
+
+  <!-- 3 buffers -->
+  <section class="slide" data-id="buffers">
+    <h2 class="rise" style="--i:0"><span class="n">ONE PIXEL, THREE BUFFERS</span>Color, depth and stencil</h2>
+    <div style="display:grid;grid-template-columns:1.1fr .9fr;gap:36px;margin-top:22px">
+      <div class="stage-box rise" style="--i:1;height:560px"><canvas id="bfCv" style="cursor:crosshair"></canvas><div class="cap" id="bfCap"></div></div>
+      <div class="stack rise" style="--i:2;gap:14px">
+        <div class="hcards" id="bfCards">
+          <div class="card hcard" data-k="color"><div class="nm"><span>COLOR · RGBA</span><span class="tag t-y">32 bits</span></div><p>8 bits each for red, green, blue, alpha (0–255). <code>R8G8B8A8_UNORM</code></p></div>
+          <div class="card hcard" data-k="depth"><div class="nm"><span>DEPTH</span><span class="tag t-y">32 bits</span></div><p>One float per pixel, 0.0 (near) to 1.0 (far). <code>D32_FLOAT</code></p></div>
+          <div class="card hcard" data-k="stencil"><div class="nm"><span>STENCIL</span><span class="tag t-y">8 bits</span></div><p>One integer per pixel, 0–255. A mask you write yourself.</p></div>
+        </div>
+        <div class="card readout" id="bfRead" style="min-height:118px"></div>
+        <div class="hint">pick a buffer · hover the picture</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 color buffer -->
+  <section class="slide" data-id="colorbuf">
+    <div class="two" style="grid-template-columns:.95fr 1.05fr">
+      <div class="stack">
+        <h2 class="rise" style="--i:0"><span class="n">COLOR BUFFER</span>A color for every pixel</h2>
+        <p class="rise" style="--i:1">The <b class="y">color buffer</b> stores the RGB color of every pixel. It usually stores <b>alpha</b> too, which is used to blend colors together.</p>
+        <p class="rise" style="--i:2">The display hardware reads it row by row and turns the numbers into light.</p>
+        <div class="callout rise" style="--i:3">The window’s color buffer is the <b>swapchain texture</b>. Ask SDL for its format with <code>SDL_GetGPUSwapchainTextureFormat()</code>. It is often <code>B8G8R8A8_UNORM</code>.</div>
+      </div>
+      <figure class="fig white rise" style="--i:2;height:460px"><img src="{{IMG:color-buffer.gif}}" alt="framebuffer memory read out through D/A converters to a display"></figure>
+    </div>
+  </section>
+
+  <!-- 5 color depth -->
+  <section class="slide" data-id="colordepth">
+    <div class="two" style="grid-template-columns:.85fr 1.15fr;gap:50px">
+      <div class="stack" style="gap:20px">
+        <h2 class="rise" style="--i:0"><span class="n">COLOR DEPTH</span>How many bits per color?</h2>
+        <p class="rise" style="--i:1;font-size:23px"><b class="y">Color depth</b> (bit depth) is how many bits store a color. Count it two ways:</p>
+        <ul class="bul rise" style="--i:2">
+          <li><b>bits per pixel</b> (bpp): all bits of one pixel</li>
+          <li><b>bits per component</b>: bits for each of R, G, B, A</li>
+        </ul>
+        <div class="ctl rise" style="--i:3"><span>bits / channel</span><input type="range" id="cdBits" min="1" max="8" step="1" value="8"><output id="cdBitsO"></output></div>
+        <div class="card readout rise" style="--i:4" id="cdRead"></div>
+        <div class="hint rise" style="--i:4">drag the slider and watch the bands</div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:620px"><canvas id="cdCv"></canvas></div>
+    </div>
+  </section>
+
+  <!-- 6 bpp table -->
+  <section class="slide" data-id="bpp">
+    <h2 class="rise" style="--i:0"><span class="n">BITS PER PIXEL</span>From 2 colors to millions</h2>
+    <div style="display:grid;grid-template-columns:1.05fr .95fr;gap:34px;margin-top:22px;align-items:start">
+      <div class="card rise" style="--i:1;padding:6px 12px"><table class="dt" id="bpTable">
+        <tr><th class="r">bpp</th><th class="r">colors</th><th>name</th></tr>
+        <tr><td class="r">1</td><td class="r">2</td><td>Monochrome</td></tr>
+        <tr><td class="r">2</td><td class="r">4</td><td>CGA</td></tr>
+        <tr><td class="r">4</td><td class="r">16</td><td>EGA</td></tr>
+        <tr><td class="r">8</td><td class="r">256</td><td>VGA</td></tr>
+        <tr><td class="r">16</td><td class="r">65,536</td><td>High Color <span class="sub">5-6-5</span></td></tr>
+        <tr><td class="r">24</td><td class="r">16,777,216</td><td>True Color <span class="sub">8-8-8</span></td></tr>
+        <tr><td class="r">32</td><td class="r">16,777,216</td><td>True Color + alpha <span class="sub">8-8-8-8</span></td></tr>
+        <tr><td class="r">48</td><td class="r">281 trillion</td><td>Deep Color <span class="sub">16-16-16</span></td></tr>
+      </table></div>
+      <div class="stack rise" style="--i:2;gap:16px">
+        <div class="stage-box" style="height:420px"><canvas id="bpCv"></canvas></div>
+        <div class="card tip" id="bpTip" style="min-height:120px"></div>
+        <div class="hint">→ adds the next row</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7 packing -->
+  <section class="slide" data-id="packing">
+    <h2 class="rise" style="--i:0"><span class="n">PACKING THE BITS</span>Same picture, fewer bits</h2>
+    <div style="display:grid;grid-template-columns:1.15fr .85fr;gap:36px;margin-top:22px">
+      <div class="stage-box rise" style="--i:1;height:560px"><canvas id="pkCv"></canvas><div class="cap" id="pkCap"></div></div>
+      <div class="stack rise" style="--i:2;gap:18px">
+        <div class="acts" id="pkMode">
+          <button class="btn sm mono" data-k="888">24-bpp (8,8,8)</button>
+          <button class="btn sm mono" data-k="565">16-bpp (5,6,5)</button>
+          <button class="btn sm mono" data-k="444">12-bpp (4,4,4)</button>
+          <button class="btn sm mono" data-k="332">8-bpp (3,3,2)</button>
+          <button class="btn sm mono" data-k="pal">8-bit palette</button>
+        </div>
+        <div class="card pad"><div class="k" style="margin-bottom:10px">bits of one pixel</div><div class="bits" id="pkBits"></div></div>
+        <div class="card tip" id="pkTip" style="min-height:200px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8 resolution -->
+  <section class="slide" data-id="resolution">
+    <h2 class="rise" style="--i:0"><span class="n">RESOLUTION</span>How many pixels?</h2>
+    <div style="display:grid;grid-template-columns:1.25fr .75fr;gap:32px;margin-top:22px">
+      <div class="stage-box rise" style="--i:1;height:560px"><svg id="rsSvg" viewBox="0 0 960 560"></svg></div>
+      <div class="stack rise" style="--i:2;gap:16px">
+        <div class="card readout" id="rsRead" style="min-height:300px"></div>
+        <div class="hint">hover a resolution</div>
+        <p class="muted" style="font-size:19px">Every pixel needs room in <b>every</b> buffer. More pixels means more memory and more fragment shader work each frame.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9 depth buffer -->
+  <section class="slide" data-id="depthbuf">
+    <div class="two" style="grid-template-columns:1fr 1fr">
+      <div class="stack">
+        <h2 class="rise" style="--i:0"><span class="n">DEPTH BUFFER</span>How far away is each pixel?</h2>
+        <p class="rise" style="--i:1">The <b class="y">depth buffer</b> (z-buffer) stores a depth value for every pixel: how far the surface drawn there is from the camera.</p>
+        <p class="rise" style="--i:2">Before a new fragment is written, its depth is compared with the stored depth. If it is <b>behind</b> what is already there, it is thrown away.</p>
+        <div class="callout rise" style="--i:3">This is <b>hidden surface removal</b>, done per pixel. Objects can be drawn in any order.</div>
+      </div>
+      <figure class="fig rise" style="--i:2;height:460px"><img src="{{IMG:depth-buffer.gif}}" alt="animation of a scene built up with its depth buffer"></figure>
+    </div>
+  </section>
+
+  <!-- 10 color vs depth -->
+  <section class="slide" data-id="wipe">
+    <h2 class="rise" style="--i:0"><span class="n">DEPTH BUFFER</span>The same frame, as depth</h2>
+    <div style="display:grid;grid-template-columns:1.45fr .55fr;gap:30px;margin-top:22px">
+      <div class="stage-box rise grabbable" style="--i:1;height:560px"><canvas id="wpCv"></canvas><div class="cap">color</div><div class="cap r">depth</div></div>
+      <div class="stack rise" style="--i:2;gap:16px">
+        <div class="card readout" id="wpRead"></div>
+        <p style="font-size:21px"><b style="color:#000;background:#eee;padding:0 6px;border-radius:4px">dark</b> = near, <b style="color:#000;background:#fff;padding:0 6px;border-radius:4px">white</b> = far.</p>
+        <p class="muted" style="font-size:19px">The gun is closest, so it is black. The far wall is almost 1.0.</p>
+        <div class="hint">drag the divider · hover for the depth value</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 11 depth in SDL3 -->
+  <section class="slide" data-id="depthcode">
+    <h2 class="rise" style="--i:0"><span class="n">SDL3 GPU · DEPTH TEST</span>Turning the depth test on</h2>
+    <div style="display:grid;grid-template-columns:1.2fr .8fr;gap:30px;margin-top:18px">
+      <pre class="src xs rise" style="--i:1" data-code="cDepth" id="dpCode"></pre>
+      <div class="stack rise" style="--i:2;gap:14px">
+        <div class="acts" id="dpMode"><button class="btn sm" data-k="off">depth test: off</button><button class="btn sm" data-k="on">depth test: on</button></div>
+        <figure class="fig" style="height:300px"><img id="dpImg" src="{{IMG:cube-depth.png}}" alt="a textured cube"></figure>
+        <div class="card tip" id="dpTip" style="min-height:170px;font-size:19px"></div>
+        <div class="hint">→ steps through the code</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 12 compare ops -->
+  <section class="slide" data-id="compare">
+    <h2 class="rise" style="--i:0"><span class="n">SDL_GPUCompareOp</span>When does a fragment pass?</h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:34px;margin-top:20px">
+      <div class="card rise" style="--i:1;padding:4px 12px"><table class="dt" id="coTable" style="font-size:16px"></table></div>
+      <div class="stack rise" style="--i:2;gap:14px">
+        <div class="stage-box" style="height:420px"><canvas id="coCv"></canvas><div class="cap" id="coCap"></div></div>
+        <div class="ctl" style="grid-template-columns:190px 1fr 70px"><span>yellow depth</span><input type="range" id="coD" min="0" max="100" value="50"><output id="coDO"></output></div>
+        <p class="muted" style="font-size:18px">The <b class="cB">blue</b> wall is drawn first: depth 0.1 on the left to 0.9 on the right. Then the <b class="y">yellow</b> disc is tested against it, pixel by pixel. Outside the wall, depth was cleared to 1.0.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 13 depth range -->
+  <section class="slide" data-id="range">
+    <h2 class="rise" style="--i:0"><span class="n">DEPTH RANGE</span>Near is 0.0, far is 1.0</h2>
+    <div style="display:grid;grid-template-columns:1.25fr .75fr;gap:32px;margin-top:20px">
+      <div class="stage-box rise grabbable" style="--i:1;height:580px"><canvas id="rgCv"></canvas></div>
+      <div class="stack rise" style="--i:2;gap:16px">
+        <div class="card readout" id="rgRead"></div>
+        <div class="ctl" style="grid-template-columns:130px 1fr 70px"><span>near plane</span><input type="range" id="rgN" min="1" max="40" value="5"><output id="rgNO"></output></div>
+        <p style="font-size:20px">Depth is <b class="y">not linear</b>. With perspective, most of the 0–1 range is used up close to the near plane.</p>
+        <p class="muted" style="font-size:18px">Far objects share very few depth values, so they can flicker (<b>z-fighting</b>). Pushing the near plane out helps the most.</p>
+        <div class="hint">drag the yellow object · move the near plane</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 14 painter's algorithm -->
+  <section class="slide" data-id="painter">
+    <div class="two" style="grid-template-columns:.9fr 1.1fr;gap:50px">
+      <div class="stack" style="gap:20px">
+        <h2 class="rise" style="--i:0"><span class="n">PAINTER’S ALGORITHM</span>Paint the back first</h2>
+        <p class="rise" style="--i:1" >Sort whole polygons by distance and draw them <b class="y">farthest to nearest</b>. Nearer paint covers what is behind it. No depth buffer needed.</p>
+        <ol class="num steps rise" style="--i:2" id="ptSteps">
+          <li>mountains (farthest)</li>
+          <li>meadow</li>
+          <li>trees (nearest)</li>
+          <li>but some shapes can’t be sorted…</li>
+        </ol>
+        <div class="callout keyIdea" id="ptKey">Still used today for <b>transparent</b> objects: draw opaque things with the depth buffer, then sort transparent ones back to front.</div>
+        <div class="hint rise" style="--i:3">→ paints the next layer</div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:600px;background:#fff"><canvas id="ptCv"></canvas><div class="cap" id="ptCap"></div></div>
+    </div>
+  </section>
+
+  <!-- 15 stencil buffer -->
+  <section class="slide" data-id="stencil">
+    <div class="two" style="grid-template-columns:.85fr 1.15fr;gap:46px">
+      <div class="stack" style="gap:18px">
+        <h2 class="rise" style="--i:0"><span class="n">STENCIL BUFFER</span>A mask you draw yourself</h2>
+        <p class="rise" style="--i:1;font-size:22px">The <b class="y">stencil buffer</b> holds one integer per pixel, usually 8 bits. You write values into it, then draw only where the value matches.</p>
+        <div class="acts rise" style="--i:2" id="stMode"><button class="btn sm" data-k="paint">1 · write 1s</button><button class="btn sm" data-k="erase">write 0s</button><button class="btn sm" data-k="draw">2 · draw where = 1</button></div>
+        <div class="acts rise" style="--i:2"><button class="btn sm" id="stClear">clear to 0</button><button class="btn sm" id="stShape">window shape</button></div>
+        <div class="card tip rise" style="--i:3;min-height:150px" id="stTip"></div>
+        <div class="hint rise" style="--i:4">paint on the grid, then draw the scene</div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:640px"><canvas id="stCv" class="stCv"></canvas><div class="cap" id="stCap"></div></div>
+    </div>
+  </section>
+
+  <!-- 16 stencil uses -->
+  <section class="slide" data-id="stuses">
+    <h2 class="rise" style="--i:0"><span class="n">STENCIL BUFFER</span>What it’s used for</h2>
+    <div style="display:grid;grid-template-columns:1.25fr .75fr;gap:22px;margin-top:22px;height:520px">
+      <figure class="fig rise" style="--i:1;height:520px"><img src="{{IMG:stencil-portals.gif}}" alt="windows that show a different scene inside each frame"><figcaption>portals: each frame shows a different scene</figcaption></figure>
+      <div style="display:grid;grid-template-rows:249px 249px;gap:22px">
+        <figure class="fig white rise" style="--i:2;height:249px"><img src="{{IMG:mirror-nostencil.png}}" alt="a cube's reflection poking out below the floor"><figcaption>mirror, no stencil</figcaption></figure>
+        <figure class="fig white rise" style="--i:3;height:249px"><img src="{{IMG:mirror-stencil.png}}" alt="a cube's reflection clipped to the floor"><figcaption>mirror, stencil = floor</figcaption></figure>
+      </div>
+    </div>
+    <p class="rise" style="--i:4;font-size:21px;margin-top:20px">Also: outlines around a selected object, shadow volumes, decals, and marking pixels for later passes (GTA V marks the player, cars and plants).</p>
+  </section>
+
+  <!-- 17 stencil in SDL3 -->
+  <section class="slide" data-id="stcode">
+    <h2 class="rise" style="--i:0"><span class="n">SDL3 GPU · STENCIL</span>Drawing through a window</h2>
+    <div style="display:grid;grid-template-columns:1.25fr .75fr;gap:26px;margin-top:16px">
+      <pre class="src xxs rise" style="--i:1" data-code="cStencil" id="scCode"></pre>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div class="stage-box" style="height:250px"><canvas id="scCv"></canvas><div class="cap top" id="scCap"></div></div>
+        <div class="card tip" id="scTip" style="min-height:230px;font-size:18px"></div>
+        <div class="hint">→ steps through the code</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 18 render targets -->
+  <section class="slide" data-id="targets">
+    <div class="two" style="grid-template-columns:.8fr 1.2fr;gap:44px">
+      <div class="stack" style="gap:18px">
+        <h2 class="rise" style="--i:0"><span class="n">RENDER TARGETS</span>A render pass picks its targets</h2>
+        <p class="rise" style="--i:1;font-size:22px">SDL3 GPU has no framebuffer object. You pass the target textures to <code>SDL_BeginGPURenderPass</code>. That list <b class="y">is</b> the framebuffer for that pass.</p>
+        <div class="acts rise" style="--i:2" id="tgMode"><button class="btn sm" data-k="swap">draw to the window</button><button class="btn sm" data-k="rt">draw to a render target</button></div>
+        <div class="card tip rise" style="--i:3;min-height:190px" id="tgTip"></div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:600px"><svg id="tgSvg" viewBox="0 0 820 600"></svg></div>
+    </div>
+  </section>
+
+  <!-- 19 two passes -->
+  <section class="slide" data-id="passes">
+    <h2 class="rise" style="--i:0"><span class="n">RENDER TO TEXTURE</span>Two passes in one frame</h2>
+    <div class="rise" style="--i:1;margin-top:30px">
+      <div class="rowlab">PASS 1 · INTO THE RENDER TARGET</div>
+      <div class="flow" id="psRow1">
+        <div class="card fn"><span class="ic">🧊</span><h3>scene</h3><p>models, camera</p></div><div class="ar">→</div>
+        <div class="card fn"><span class="ic">📐</span><h3>vertex shader</h3><p>transform</p></div><div class="ar">→</div>
+        <div class="card fn"><span class="ic">🎨</span><h3>fragment shader</h3><p>color each pixel</p></div><div class="ar">→</div>
+        <div class="card fn"><img src="{{IMG:doom-color.jpg}}" alt=""><h3>color texture</h3><p>+ depth texture</p></div>
+      </div>
+    </div>
+    <div class="rise" style="--i:2;margin-top:34px">
+      <div class="rowlab">PASS 2 · INTO THE SWAPCHAIN</div>
+      <div class="flow" id="psRow2">
+        <div class="card fn"><span class="ic">🖼️</span><h3>sample it</h3><p>bind the color texture</p></div><div class="ar">→</div>
+        <div class="card fn"><span class="ic">📐</span><h3>vertex shader</h3><p>a model, or one full-screen triangle</p></div><div class="ar">→</div>
+        <div class="card fn"><span class="ic">🎨</span><h3>fragment shader</h3><p>reads the texture</p></div><div class="ar">→</div>
+        <div class="card fn"><span class="ic">🖥️</span><h3>swapchain</h3><p>the window</p></div>
+      </div>
+    </div>
+    <div class="card tip rise" style="--i:3;margin-top:30px;min-height:100px" id="psTip"></div>
+  </section>
+
+  <!-- 20 create render target -->
+  <section class="slide" data-id="rtcreate">
+    <h2 class="rise" style="--i:0"><span class="n">SDL3 GPU · RENDER TARGET</span>Create the textures</h2>
+    <div style="display:grid;grid-template-columns:1.25fr .75fr;gap:28px;margin-top:18px">
+      <pre class="src xs rise" style="--i:1" data-code="cRtCreate" id="rcCode"></pre>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div class="pipe" id="rcPipe">
+          <div class="card pnode"><span class="ic">🎨</span><div><h3>color texture</h3><p>COLOR_TARGET | SAMPLER</p></div><span class="tag t-green">DRAW + READ</span></div>
+          <div class="card pnode"><span class="ic">🌫️</span><div><h3>depth texture</h3><p>DEPTH_STENCIL_TARGET</p></div><span class="tag t-blue">GPU ONLY</span></div>
+          <div class="card pnode"><span class="ic">🔧</span><div><h3>pipeline target_info</h3><p>formats must match</p></div><span class="tag t-y">MATCH</span></div>
+        </div>
+        <div class="card tip" id="rcTip" style="min-height:190px;font-size:19px"></div>
+        <div class="hint">→ steps through the code</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 21 render to texture code -->
+  <section class="slide" data-id="rtframe">
+    <h2 class="rise" style="--i:0"><span class="n">SDL3 GPU · EVERY FRAME</span>Render to texture, then use it</h2>
+    <div style="display:grid;grid-template-columns:1.25fr .75fr;gap:28px;margin-top:16px">
+      <pre class="src xxs rise" style="--i:1" data-code="cRtFrame" id="rfCode"></pre>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div class="pipe" id="rfPipe">
+          <div class="card pnode"><span class="ic">1️⃣</span><div><h3>pass 1</h3><p>clear + draw into the texture</p></div><span class="tag t-green">STORE</span></div>
+          <div class="card pnode"><span class="ic">🪟</span><div><h3>acquire swapchain</h3><p>the window’s texture</p></div><span class="tag t-blue">WINDOW</span></div>
+          <div class="card pnode"><span class="ic">2️⃣</span><div><h3>pass 2</h3><p>sample the texture, draw</p></div><span class="tag t-y">READ</span></div>
+          <div class="card pnode"><span class="ic">🚀</span><div><h3>submit</h3><p>GPU runs both passes</p></div><span class="tag t-green">GPU</span></div>
+        </div>
+        <div class="card tip" id="rfTip" style="min-height:150px;font-size:18px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 22 class sketch -->
+  <section class="slide" data-id="rtclass">
+    <h2 class="rise" style="--i:0"><span class="n">C++ · WRAP IT UP</span>A RenderTarget class</h2>
+    <div style="display:grid;grid-template-columns:1.2fr .8fr;gap:30px;margin-top:18px">
+      <div class="rise" style="--i:1">
+        <div class="codeHead"><span>RenderTarget.h</span><span class="tag t-y">sketch</span></div>
+        <pre class="src xs" data-code="cRtClass" id="clCode"></pre>
+      </div>
+      <div class="stack rise" style="--i:2;gap:16px">
+        <div class="card tip" id="clTip" style="min-height:250px"></div>
+        <div class="hint">hover a line of the class</div>
+        <div class="callout" style="font-size:18px">The SDL calls from the last two slides go <b>inside</b> <code>Create</code> and <code>Begin</code>. The rest of the engine only sees a texture.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 23 rtt demo -->
+  <section class="slide" data-id="rttdemo">
+    <div class="two" style="grid-template-columns:.75fr 1.25fr;gap:40px">
+      <div class="stack" style="gap:18px">
+        <h2 class="rise" style="--i:0"><span class="n">RENDER TO TEXTURE</span>A cube on a cube</h2>
+        <p class="rise" style="--i:1;font-size:22px">Pass 1 draws a spinning cube into a <b class="y">render target</b>. Pass 2 uses that texture on the faces of a second cube.</p>
+        <figure class="fig rise" style="--i:2;height:200px;width:200px"><canvas id="rdRT"></canvas><figcaption>render target</figcaption></figure>
+        <div class="acts rise" style="--i:3" id="rdSize"><span class="k" style="margin-right:6px">size</span><button class="btn sm mono" data-k="32">32²</button><button class="btn sm mono" data-k="128">128²</button><button class="btn sm mono" data-k="512">512²</button></div>
+        <div class="hint rise" style="--i:4">drag to orbit · try a small render target</div>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:660px"><canvas id="rdCv"></canvas><div class="cap" id="rdCap"></div></div>
+    </div>
+  </section>
+
+  <!-- 24 in games -->
+  <section class="slide" data-id="games">
+    <h2 class="rise" style="--i:0"><span class="n">RENDER TO TEXTURE</span>Screens inside the game</h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:24px;height:480px">
+      <figure class="fig cover rise" style="--i:1"><img src="{{IMG:mariokart-tv.jpg}}" alt="a racing track with a big TV screen showing the race"><figcaption>a second camera drawn into the big screen</figcaption></figure>
+      <figure class="fig cover rise" style="--i:2"><img src="{{IMG:madden-screen.png}}" alt="a stadium with a giant video board"><figcaption>the stadium video board</figcaption></figure>
+    </div>
+    <p class="rise" style="--i:3;font-size:22px;margin-top:22px">Any camera can draw into a render target: TVs, security cameras, rear-view mirrors, minimaps, portals, and the picture of a character in a menu.</p>
+  </section>
+
+  <!-- 25 post-processing concept -->
+  <section class="slide" data-id="post">
+    <div class="two" style="grid-template-columns:.78fr 1.22fr;gap:40px">
+      <div class="stack" style="gap:18px">
+        <h2 class="rise" style="--i:0"><span class="n">POST-PROCESSING</span>Filter the whole frame</h2>
+        <p class="rise" style="--i:1;font-size:21px">Don’t draw the scene to the window. Draw it into a <b class="y">render target</b>, then draw <b>one full-screen triangle</b> whose fragment shader reads that texture and changes every pixel.</p>
+        <div class="fxBtns rise" style="--i:2" id="poFx"></div>
+        <div class="card tip rise" style="--i:3;min-height:118px;font-size:18px" id="poTip"></div>
+        <div class="hint rise" style="--i:4">pick an effect · drag the divider</div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:660px;cursor:ew-resize"><canvas id="poCv"></canvas><div class="cap">original</div><div class="cap r" id="poCap"></div></div>
+    </div>
+  </section>
+
+  <!-- 26 post shader -->
+  <section class="slide" data-id="postcode">
+    <h2 class="rise" style="--i:0"><span class="n">HLSL · POST-PROCESS SHADER</span>One shader, many effects</h2>
+    <div style="display:grid;grid-template-columns:1.3fr .7fr;gap:24px;margin-top:14px">
+      <div class="rise" style="--i:1">
+        <div class="codeHead"><span>postprocess.frag.hlsl</span><span class="tag t-blue">SDL_shadercross</span></div>
+        <pre class="src xxs" data-code="hPost" id="pcCode"></pre>
+      </div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div class="stage-box" style="height:250px"><canvas id="pcCv"></canvas><div class="cap top" id="pcCap"></div></div>
+        <div class="fxBtns" id="pcFx" style="grid-template-columns:repeat(3,1fr)"></div>
+        <div class="card tip" id="pcTip" style="min-height:130px;font-size:17px;padding:14px 18px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 27 shadow mapping -->
+  <section class="slide" data-id="shadow">
+    <h2 class="rise" style="--i:0"><span class="n">NEXT · SHADOW MAPPING</span>A depth-only render target</h2>
+    <div style="display:grid;grid-template-columns:1.05fr .95fr;gap:36px;margin-top:22px">
+      <figure class="fig white rise" style="--i:1;height:400px"><img src="{{IMG:shadow-map.png}}" alt="a teapot lit by a spot light, and the depth map from the light"><figcaption>scene · depth from the light</figcaption></figure>
+      <div class="stack rise" style="--i:2;gap:16px">
+        <ol class="num">
+          <li><b>Pass 1:</b> render the scene from the <b class="y">light</b>, into a depth texture only. No color target.</li>
+          <li><b>Pass 2:</b> render from the camera. For each pixel, compare its distance to the light with the depth map.</li>
+          <li>Farther than the stored depth? Something is in front of it: <b class="y">shadow</b>.</li>
+        </ol>
+        <pre class="src xs" data-code="cShadow" id="shCode"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 28 recap -->
+  <section class="slide" data-id="recap">
+    <canvas class="bg" id="rcBg"></canvas>
+    <div class="vignette"></div>
+    <div class="content center" style="gap:30px">
+      <div class="eyebrow rise" style="--i:0">Recap</div>
+      <h2 class="rise" style="--i:1;font-size:80px">Every draw lands in a <span class="y">buffer</span>.</h2>
+      <div class="chips rise" style="--i:2" id="rcChips"></div>
+    </div>
+  </section>
+
+  <div id="chrome"><span class="sp"></span><button class="nbtn" id="prev" aria-label="Previous">←</button><span id="count"></span><button class="nbtn" id="next" aria-label="Next">→</button><button class="nbtn" id="fs" aria-label="Fullscreen" title="Fullscreen (F)">⤢</button></div>
+  <div id="progress"></div>
+  <div id="livewrap"><span id="liveauth"></span><div id="livebar"></div></div>
+  <div id="toast" role="status"></div>
+</div>
+
+<!-- code listings (plain text, highlighted by app.js) -->
+<script type="text/plain" id="cDepth">// 1. a depth texture, the same size as the window
+SDL_GPUTextureCreateInfo d{};
+d.type   = SDL_GPU_TEXTURETYPE_2D;
+d.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+d.usage  = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
+d.width  = width;
+d.height = height;
+d.layer_count_or_depth = 1;
+d.num_levels = 1;
+SDL_GPUTexture* depthTexture = SDL_CreateGPUTexture(device, &d);
+
+// 2. the pipeline: test and write depth
+SDL_GPUGraphicsPipelineCreateInfo p{};
+p.depth_stencil_state.enable_depth_test  = true;
+p.depth_stencil_state.enable_depth_write = true;
+p.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS;
+p.target_info.has_depth_stencil_target = true;
+p.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+
+// 3. every frame: clear depth to 1.0 (far) when the pass begins
+SDL_GPUDepthStencilTargetInfo depth{};
+depth.texture     = depthTexture;
+depth.clear_depth = 1.0f;
+depth.load_op     = SDL_GPU_LOADOP_CLEAR;
+depth.store_op    = SDL_GPU_STOREOP_DONT_CARE;
+SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, &color, 1, &depth);</script>
+<script type="text/plain" id="cStencil">// depth + stencil share one texture (check the format is supported)
+SDL_GPUTextureFormat dsFormat = SDL_GPU_TEXTUREFORMAT_D24_UNORM_S8_UINT;
+if (!SDL_GPUTextureSupportsFormat(device, dsFormat, SDL_GPU_TEXTURETYPE_2D,
+                                  SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET))
+    dsFormat = SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT;
+
+// mask pipeline: always pass, REPLACE the stencil with the reference (1)
+SDL_GPUStencilOpState write{};
+write.compare_op    = SDL_GPU_COMPAREOP_ALWAYS;
+write.pass_op       = SDL_GPU_STENCILOP_REPLACE;
+write.fail_op       = SDL_GPU_STENCILOP_KEEP;
+write.depth_fail_op = SDL_GPU_STENCILOP_KEEP;
+mask.depth_stencil_state.enable_stencil_test = true;
+mask.depth_stencil_state.front_stencil_state = write;
+mask.depth_stencil_state.back_stencil_state  = write;
+mask.depth_stencil_state.write_mask = 0xFF;
+maskTarget.blend_state.enable_color_write_mask = true;
+maskTarget.blend_state.color_write_mask = 0;          // stencil only, no color
+
+// scene pipeline: pass only where stencil == reference, never change it
+SDL_GPUStencilOpState test{};
+test.compare_op = SDL_GPU_COMPAREOP_EQUAL;
+test.pass_op = test.fail_op = test.depth_fail_op = SDL_GPU_STENCILOP_KEEP;
+scene.depth_stencil_state.enable_stencil_test = true;
+scene.depth_stencil_state.front_stencil_state = test;
+scene.depth_stencil_state.back_stencil_state  = test;
+scene.depth_stencil_state.compare_mask = 0xFF;
+
+// every frame
+depth.clear_stencil   = 0;
+depth.stencil_load_op = SDL_GPU_LOADOP_CLEAR;
+SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, &color, 1, &depth);
+SDL_SetGPUStencilReference(pass, 1);
+SDL_BindGPUGraphicsPipeline(pass, maskPipeline);    // draw the window shape
+SDL_BindGPUGraphicsPipeline(pass, scenePipeline);   // draw the scene</script>
+<script type="text/plain" id="cRtCreate">// color: we draw INTO it, then sample FROM it
+SDL_GPUTextureCreateInfo c{};
+c.type   = SDL_GPU_TEXTURETYPE_2D;
+c.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+c.usage  = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+c.width  = 512;
+c.height = 512;
+c.layer_count_or_depth = 1;
+c.num_levels = 1;
+SDL_GPUTexture* colorTexture = SDL_CreateGPUTexture(device, &c);
+
+// depth: same size, only the GPU needs it
+SDL_GPUTextureCreateInfo d = c;
+d.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+d.usage  = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
+SDL_GPUTexture* depthTexture = SDL_CreateGPUTexture(device, &d);
+
+// a pipeline that draws into it must use the same formats
+SDL_GPUColorTargetDescription target{};
+target.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+p.target_info.color_target_descriptions = &target;
+p.target_info.num_color_targets = 1;
+p.target_info.has_depth_stencil_target = true;
+p.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+SDL_GPUGraphicsPipeline* rtPipeline = SDL_CreateGPUGraphicsPipeline(device, &p);</script>
+<script type="text/plain" id="cRtFrame">SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device);
+
+// pass 1: draw the scene into the render target
+SDL_GPUColorTargetInfo rt{};
+rt.texture     = colorTexture;
+rt.clear_color = { 0.1f, 0.1f, 0.1f, 1.0f };
+rt.load_op     = SDL_GPU_LOADOP_CLEAR;
+rt.store_op    = SDL_GPU_STOREOP_STORE;        // keep it, pass 2 reads it
+SDL_GPUDepthStencilTargetInfo rtDepth{};
+rtDepth.texture     = depthTexture;
+rtDepth.clear_depth = 1.0f;
+rtDepth.load_op     = SDL_GPU_LOADOP_CLEAR;
+rtDepth.store_op    = SDL_GPU_STOREOP_DONT_CARE;
+SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, &rt, 1, &rtDepth);
+SDL_BindGPUGraphicsPipeline(pass, rtPipeline);
+// ... draw the spinning cube
+SDL_EndGPURenderPass(pass);
+
+// pass 2: draw to the window, using the texture
+SDL_GPUTexture* swapchain = nullptr;
+SDL_WaitAndAcquireGPUSwapchainTexture(cmd, window, &swapchain, nullptr, nullptr);
+if (swapchain)
+{
+    SDL_GPUColorTargetInfo screen{};
+    screen.texture  = swapchain;
+    screen.load_op  = SDL_GPU_LOADOP_CLEAR;
+    screen.store_op = SDL_GPU_STOREOP_STORE;
+    pass = SDL_BeginGPURenderPass(cmd, &screen, 1, &depth);
+    SDL_BindGPUGraphicsPipeline(pass, scenePipeline);
+    SDL_GPUTextureSamplerBinding binding{ colorTexture, sampler };
+    SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
+    // ... draw the cube that shows the texture
+    SDL_EndGPURenderPass(pass);
+}
+SDL_SubmitGPUCommandBuffer(cmd);</script>
+<script type="text/plain" id="cRtClass">class RenderTarget
+{
+public:
+    bool Create(SDL_GPUDevice* device, int width, int height, bool depth = true);
+    void Destroy();
+
+    // begin a render pass that clears and draws into this target
+    SDL_GPURenderPass* Begin(SDL_GPUCommandBuffer* cmd, SDL_FColor clear = { 0, 0, 0, 1 });
+
+    SDL_GPUTexture* GetTexture() const { return m_color; }
+    SDL_GPUTextureFormat GetFormat() const { return m_format; }
+    int GetWidth() const  { return m_width; }
+    int GetHeight() const { return m_height; }
+
+private:
+    SDL_GPUDevice*  m_device = nullptr;
+    SDL_GPUTexture* m_color  = nullptr;
+    SDL_GPUTexture* m_depth  = nullptr;
+    SDL_GPUTextureFormat m_format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    int m_width  = 0;
+    int m_height = 0;
+};
+
+// using it
+RenderTarget target;
+target.Create(device, 512, 512);
+
+SDL_GPURenderPass* pass = target.Begin(cmd);
+// ... draw
+SDL_EndGPURenderPass(pass);</script>
+<script type="text/plain" id="hPost">Texture2D<float4> Screen  : register(t0, space2);
+SamplerState      Sampler : register(s0, space2);
+cbuffer PostProcess : register(b0, space3)
+{
+    uint   Effects;          // one bit per effect
+    float  Time;
+    float2 Resolution;
+    float3 Tint;
+};
+static const uint GRAYSCALE = 1,  INVERT   = 2,  TINT      = 4,
+                  GRAIN     = 8,  SCANLINE = 16, VIGNETTE  = 32,
+                  POSTERIZE = 64, PIXELATE = 128, WAVE     = 256;
+float Random(float2 p)
+{
+    return frac(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453);
+}
+struct Input { float4 Position : SV_Position; float2 TexCoord : TEXCOORD0; };
+float4 main(Input input) : SV_Target0
+{
+    float2 uv = input.TexCoord;
+    if (Effects & WAVE)      uv.x += sin(uv.y * 40.0 + Time * 4.0) * 0.006;
+    if (Effects & PIXELATE)  uv = floor(uv * Resolution / 8.0) * 8.0 / Resolution;
+    float3 c = Screen.Sample(Sampler, uv).rgb;
+
+    if (Effects & GRAYSCALE) c = dot(c, float3(0.299, 0.587, 0.114));
+    if (Effects & INVERT)    c = 1.0 - c;
+    if (Effects & TINT)      c *= Tint;
+    if (Effects & POSTERIZE) c = floor(c * 4.0 + 0.5) / 4.0;
+    if (Effects & GRAIN)     c += (Random(input.Position.xy + Time) - 0.5) * 0.25;
+    if (Effects & SCANLINE)  c *= ((uint)input.Position.y % 3 == 0) ? 0.75 : 1.0;
+    if (Effects & VIGNETTE)  c *= smoothstep(0.85, 0.35, distance(input.TexCoord, 0.5));
+    return float4(c, 1.0);
+}</script>
+<script type="text/plain" id="cShadow">SDL_GPUTextureCreateInfo s{};
+s.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+s.usage  = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET
+         | SDL_GPU_TEXTUREUSAGE_SAMPLER;     // read it in pass 2
+// pass 1: no color targets, only depth
+SDL_BeginGPURenderPass(cmd, nullptr, 0, &shadowDepth);</script>
+<script>{{APP}}</script>
+</body>
+</html>
