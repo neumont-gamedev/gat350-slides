@@ -622,15 +622,22 @@ codeTips($("rvMain"),$("rvTip"),[
   [10,10,"<b>viewProjection</b> is projection × view, multiplied once per frame on the CPU, so each vertex needs only one <code>mul</code>."]
 ],IDLE); }
 
+{ const IDLE="<span class='k'>refraction.vert.hlsl</span>The same shader as reflection with <b>one line changed</b>. Hover a line. The fragment shader is still the skybox’s: sample the cubemap with the <b>texcoord</b> direction.";
+const rrMain=$("rrMain");
 codeTips($("rrCode"),$("rrTip"),[
-  [1,8,"<span class='k'>b0 · space1</span>The same matrices and camera position as the reflection shader, plus one new value."],
-  [7,7,"<span class='k'>IOR</span>The material’s index of refraction: 1.33 for water, 1.52 for glass, 2.42 for diamond. Push it with the other vertex uniforms."],
-  [12,12,"Vertex position in <b>world space</b>."],
-  [13,13,"Normal in world space, exactly as in the reflection shader."],
-  [14,14,"The incident vector <b>i</b>: from the camera to this vertex."],
-  [16,17,"<span class='k'>the one changed line</span><b>refract</b> bends i through the surface instead of bouncing it. Its third argument is the <b class='y'>ratio</b> n₁ / n₂: from air (1.0) into the material, so <code>1.0 / IOR</code>. The result is the direction to look up in the cubemap."],
-  [18,18,"The normal MVP transform for the position."]
-],"<span class='k'>refraction.vert.hlsl</span>Same as reflection, with one line changed. Hover a line. The fragment shader is still the skybox’s: sample the cubemap with TexCoord.");
+  [1,11,"<span class='k'>uniforms</span>The same <b>object</b> and <b>frame</b> uniforms as the reflection shader."],
+  [13,18,"<span class='k'>Input</span>Same layout as every other shader. <b>normal</b> must be declared here: <code>main</code> reads <code>input.normal</code>."],
+  [20,24,"<span class='k'>Output</span><b>texcoord</b> is the float3 direction to look up in the cubemap."]
+],IDLE);
+codeTips(rrMain,$("rrTip"),[
+  [5,5,"Vertex position in <b>world space</b>."],
+  [6,6,"Normal in world space with the <b>normal matrix</b>, exactly as in the reflection shader."],
+  [7,7,"The incident vector <b>i</b>: from the camera to this vertex."],
+  [9,9,"<span class='k'>the one changed line</span><b>refract</b> bends i through the surface instead of bouncing it. The third argument is the <b class='y'>ratio</b> n₁ / n₂: from air (1.0) into water (1.33), so <code>1.0 / 1.33</code>. Glass is 1.52, diamond 2.42. To vary it per material, add an <code>ior</code> to <code>Object</code>."],
+  [10,10,"<b>viewProjection</b> takes the world position to clip space, as before."]
+],IDLE);
+// keep the changed line marked while nothing is hovered
+const mark=()=>hlLines(rrMain,[[9,9]]); mark(); rrMain.addEventListener("mouseleave",mark); $("rrCode").addEventListener("mouseleave",mark); }
 
 /* ---------- filtering: nearest vs linear, see which texels each pixel reads ---------- */
 (() => {

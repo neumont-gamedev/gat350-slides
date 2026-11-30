@@ -835,11 +835,12 @@
   <!-- 33 refraction shader -->
   <section class="slide" data-id="refrshader">
     <h2 class="rise" style="--i:0"><span class="n">HLSL · VERTEX SHADER</span>Refraction shader</h2>
-    <div style="display:grid;grid-template-columns:1.3fr .7fr;gap:28px;margin-top:22px">
-      <pre class="src sm rise" style="--i:1" data-code="hRefrV" id="rrCode"></pre>
+    <div style="display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:24px;margin-top:22px">
+      <pre class="src xxs rise" style="--i:1" data-code="hReflV" id="rrCode"></pre>
       <div class="stack rise" style="--i:2;gap:14px">
-        <div class="card tip" id="rrTip" style="min-height:230px"></div>
-        <div class="hint">hover the code</div>
+        <pre class="src xxs" data-code="hRefrMain" id="rrMain"></pre>
+        <div class="card tip" id="rrTip" style="min-height:190px;font-size:19px"></div>
+        <div class="hint">hover the code · the highlighted line is the only change</div>
       </div>
     </div>
   </section>
@@ -1092,24 +1093,17 @@ struct Output
 
     return output;
 }</script>
-<script type="text/plain" id="hRefrV">cbuffer Matrices : register(b0, space1)
-{
-    float4x4 Model;
-    float4x4 View;
-    float4x4 Projection;
-    float3   CameraPosition;
-    float    IOR;              // 1.33 water, 1.52 glass
-};
-Output main(Input input)
+<script type="text/plain" id="hRefrMain">Output main(Input input)
 {
     Output output;
-    float3 position = mul(Model, float4(input.Position, 1.0)).xyz;
-    float3 normal   = normalize(mul((float3x3)Model, input.Normal));
-    float3 viewDir  = normalize(position - CameraPosition);
 
-    // bend into the material instead of bouncing off
-    output.TexCoord = refract(viewDir, normal, 1.0 / IOR);
-    output.Position = mul(Projection, mul(View, float4(position, 1.0)));
+    float3 worldPosition = mul(object.model, float4(input.position, 1.0)).xyz;
+    float3 worldNormal = normalize(mul((float3x3) object.normalMatrix, input.normal));
+    float3 viewDirection = normalize(worldPosition - frame.cameraPosition);
+
+    output.texcoord = refract(viewDirection, worldNormal, 1.0 / 1.33);
+    output.position = mul(frame.viewProjection, float4(worldPosition, 1.0f));
+
     return output;
 }</script>
 <script>
