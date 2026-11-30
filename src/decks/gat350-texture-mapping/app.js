@@ -606,16 +606,21 @@ codeTips($("sfCode"),$("svTip"),[
   [1,2,"<b>TextureCube</b> in slot 0: the six-layer cube texture and its sampler."],
   [4,7,"Sample the cubemap with the interpolated <b>direction</b>. It doesn’t need to be normalized."]
 ],"Hover a line of the vertex shader.");
+{ const IDLE="<span class='k'>reflection.vert.hlsl</span>Hover a line. The fragment shader is the same as the skybox’s: sample the cubemap with the <b>texcoord</b> direction.";
 codeTips($("rvCode"),$("rvTip"),[
-  [1,7,"<span class='k'>b0 · space1</span>Model, view and projection matrices, plus the camera position."],
-  [6,6,"<span class='k'>no inverse()</span>GLSL used <code>inverse(view)[3]</code> to find the camera. HLSL has no <code>inverse()</code>, so pass <b>CameraPosition</b> as a uniform."],
-  [10,11,"<span class='k'>TEXCOORD2</span>Attribute <b>location 2</b> is the normal, matching the vertex buffer layout (position 0, UV 1, normal 2)."],
-  [16,16,"Vertex position in <b>world space</b>."],
-  [17,17,"Normal in world space. <code>(float3x3)Model</code> is fine for uniform scale; use the inverse-transpose for non-uniform scale."],
-  [18,18,"The incident vector <b>i</b>: from the camera to this vertex."],
-  [20,20,"<b>reflect</b> bounces i off the normal. The result is the direction to look up in the cubemap. (<code>Output</code> is the same struct as the skybox shader.)"],
-  [21,21,"The normal MVP transform for the position."]
-],"<span class='k'>reflection.vert.hlsl</span>Hover a line. The fragment shader is the same as the skybox’s: sample the cubemap with TexCoord.");
+  [1,1,"<span class='k'>uniforms.hlsli</span>Shared by every shader: the <b>Object</b> and <b>Frame</b> structs and the slot macros (<code>OBJECT_SLOT</code>, <code>FRAME_SLOT</code>, <code>VERTEX_UNIFORM_SPACE</code> = space1)."],
+  [3,6,"<span class='k'>per object</span><b>object.model</b> and <b>object.normalMatrix</b>, pushed before each draw."],
+  [8,11,"<span class='k'>per frame</span><b>frame.viewProjection</b> and <b>frame.cameraPosition</b>, pushed once per frame. HLSL has no <code>inverse()</code>, so the camera position comes in as a uniform."],
+  [13,18,"<span class='k'>Input</span>TEXCOORD0–2 match the vertex buffer layout: position 0, UV 1, normal 2. The UV isn’t used here, but the layout stays the same for every shader."],
+  [20,24,"<span class='k'>Output</span><b>texcoord is a float3</b>: a direction to look up in the cubemap, not a 2D UV. <b>position</b> is the clip-space position (<code>SV_Position</code>)."]
+],IDLE);
+codeTips($("rvMain"),$("rvTip"),[
+  [5,5,"Vertex position in <b>world space</b>."],
+  [6,6,"Normal in world space with the <b>normal matrix</b> (inverse-transpose of the model matrix), so it stays correct under non-uniform scale. <code>(float3x3)</code> drops the translation."],
+  [7,7,"The incident vector <b>i</b>: from the camera to this vertex."],
+  [9,9,"<b>reflect</b> bounces i off the normal. The result is the direction to look up in the cubemap."],
+  [10,10,"<b>viewProjection</b> is projection × view, multiplied once per frame on the CPU, so each vertex needs only one <code>mul</code>."]
+],IDLE); }
 
 codeTips($("rrCode"),$("rrTip"),[
   [1,8,"<span class='k'>b0 · space1</span>The same matrices and camera position as the reflection shader, plus one new value."],
