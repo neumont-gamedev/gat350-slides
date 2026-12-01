@@ -47,7 +47,7 @@ costs one read per connected student, so a class of 30 uses roughly 1,000–2,00
 | `gat350-texture-mapping` | `GAT350 - Texture Mapping.pptx` | Done, 39 slides, live |
 | `gat350-normal-mapping` | `GAT350 - Normal Mapping.pptx` | Done, 18 slides, pushed |
 | `gat350-framebuffer` | `GAT350 - Framebuffer.pptx` | Done, 28 slides, live |
-| `gat350-ray-tracing` | `GAT350 - Ray Tracing.pptx` | Intro built (pptx slides 1–20 → 15 slides), not pushed yet. Rendering equation (pptx slide 20) saved for a later section; pptx slides 21–126 not converted yet |
+| `gat350-ray-tracing` | `GAT350 - Ray Tracing.pptx` | Intro live (pptx slides 1–20 → 16 slides, incl. an added shadow-ray slide). Rendering equation (pptx slide 20) saved for a later section; pptx slides 21–126 not converted yet |
 
 Not converted yet (all in the Presentations folder): Computer Displays, Graphics
 Introduction, Introduction to OpenGL, Lighting, OpenGL Vertex Buffer, Rasterization,

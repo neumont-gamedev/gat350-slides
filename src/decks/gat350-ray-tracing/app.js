@@ -401,6 +401,94 @@ A.perpixel=(()=>{ const sv=$("ppScene"), iv=$("ppImg"), NX=32, NY=20; let img=nu
         read=`<span class="k">pixel (${cur%NX}, ${Math.floor(cur/NX)})</span>ray direction (${r.d.map(v=>fmt(v,2)).join(", ")}) → hits <b>${nm}</b>${r.h.obj?` at t = ${r.h.t.toFixed(2)}`:""} <span style="display:inline-block;width:18px;height:18px;border-radius:4px;vertical-align:-3px;margin-left:8px;background:${rgb(r.col)}"></span>`; }
       if(cur!==last){ $("ppRead").innerHTML=read; last=cur; } } }; })();
 
+/* ---------- shadow rays: can the hit point see the light? (2D) ---------- */
+A.shadow=(()=>{ const cv=$("shCv"); let mode="one", aim=null, drag=-1, lastR="", lastC="", S=null;
+  const LP=[[.62,.18],[.14,.24]];                       // lights, as fractions of the canvas
+  const LC=[[1,.82,.45],[.55,.72,1]], LCS=[Y,BLUE], LN=["yellow light","blue light"];
+  const AMB=.22, AREA=70, NS=9, FLOOR=[.8,.78,.72];
+  const CODE={pt:["color = ambient * albedo","for each light","    L   = normalize(light.pos - p)","    ray = Ray(p + n * ε, L)      // ε: don't hit p itself","    if hit(ray, maxT: distance to light)","        continue                 // blocked: skip this light","    color += albedo * max(dot(n,L),0) * light.color"],
+    area:["color = ambient * albedo","visible = 0","for i in 0 ..< N                 // N shadow rays","    q   = point i on the light","    ray = Ray(p + n * ε, normalize(q - p))","    if !hit(ray, maxT: |q - p|)","        visible += 1","color += albedo * max(dot(n,L),0) * light * visible/N"]};
+  const TIP={one:"<b>Blocked doesn’t mean “darken by some amount.”</b> The light’s diffuse (and specular) is simply <b>never added</b>. Only the ambient term is left, so shadows are dark but not black.",
+    two:"Each light gets its <b>own</b> shadow ray. Blocked from yellow but not blue? Only blue light is added: two shadows on the floor, each tinted by the <b>other</b> light.",
+    area:"Real lights have size. Send <b>N shadow rays</b> to points across the light and scale by the <b>fraction that get through</b>. Partly blocked points make the soft edge: the <b>penumbra</b>."};
+  const setM=tabs($("shMode"),k=>{ mode=k; sync(); });
+  function sync(){ $("shTip").innerHTML=TIP[mode]; lastC=""; lastR=""; }
+  const active=()=>mode==="two"?[0,1]:[0];
+  function scene(W,H){ const fl=H-80; return {W,H,fl,eye:[46,60],
+    objs:[{k:"c",c:[W*.47,fl-62],r:62,col:[.92,.3,.25],name:"red ball",css:RED},{k:"b",x0:W*.66,x1:W*.74,y0:fl-150,y1:fl,col:[.3,.5,.95],name:"blue box",css:BLUE}],
+    lights:LP.map(p=>[p[0]*W,p[1]*H])}; }
+  // nearest hit along o + t·d with t < maxT (floor, ball, box)
+  function cast(o,d,maxT=Infinity){ let best={t:maxT,obj:null};
+    if(d[1]>0){ const t=(S.fl-o[1])/d[1]; if(t>1e-3&&t<best.t) best={t,n:[0,-1],obj:"floor"}; }
+    for(const ob of S.objs){
+      if(ob.k==="c"){ const ox=o[0]-ob.c[0], oy=o[1]-ob.c[1], b=ox*d[0]+oy*d[1], q=b*b-(ox*ox+oy*oy-ob.r*ob.r); if(q<0) continue; let t=-b-Math.sqrt(q); if(t<=1e-3) t=-b+Math.sqrt(q);
+        if(t>1e-3&&t<best.t){ const p=[o[0]+d[0]*t,o[1]+d[1]*t]; best={t,n:[(p[0]-ob.c[0])/ob.r,(p[1]-ob.c[1])/ob.r],obj:ob}; } }
+      else { const ax=(ob.x0-o[0])/d[0], bx=(ob.x1-o[0])/d[0], ay=(ob.y0-o[1])/d[1], by=(ob.y1-o[1])/d[1];
+        const nx=Math.min(ax,bx), ny=Math.min(ay,by), tn=Math.max(nx,ny), tf=Math.min(Math.max(ax,bx),Math.max(ay,by));
+        if(tf>=tn&&tn>1e-3&&tn<best.t) best={t:tn,n:nx>ny?[-Math.sign(d[0]),0]:[0,-Math.sign(d[1])],obj:ob}; } }
+    return best; }
+  function samples(i,n){ const L=S.lights[i]; if(mode!=="area") return [L]; const out=[]; for(let k=0;k<n;k++) out.push([L[0]-AREA+(k+.5)/n*2*AREA,L[1]]); return out; }
+  // ambient + every light that the shadow ray(s) can reach
+  function shadeAt(p,n,alb,ns=NS){ let col=alb.map(v=>v*AMB); const parts=[], o=[p[0]+n[0]*.5,p[1]+n[1]*.5];
+    for(const i of active()){ const L=S.lights[i], dl=Math.hypot(L[0]-p[0],L[1]-p[1]), nd=Math.max(0,(n[0]*(L[0]-p[0])+n[1]*(L[1]-p[1]))/dl);
+      const rays=nd>0?samples(i,ns).map(q=>{ const dq=Math.hypot(q[0]-o[0],q[1]-o[1]), d=[(q[0]-o[0])/dq,(q[1]-o[1])/dq], h=cast(o,d,dq); return {q,d,h,blocked:!!h.obj}; }):[];
+      const vis=rays.length?rays.filter(r=>!r.blocked).length/rays.length:0, k=mode==="two"?.8:1;
+      const add=alb.map((v,c)=>v*nd*LC[i][c]*vis*k); col=col.map((v,c)=>v+add[c]); parts.push({i,nd,vis,add,rays}); }
+    return {col,parts}; }
+  const rgb=c=>`rgb(${c.map(v=>Math.round(clamp(v,0,1)*255)).join(",")})`;
+  const sw=(c,t,col="var(--mute)")=>`<div style="display:flex;flex-direction:column;align-items:center;gap:5px;min-width:64px"><span style="width:42px;height:42px;border-radius:8px;border:1px solid #3a3a42;background:${rgb(c)}"></span><span style="font-size:12px;line-height:1.2;color:${col};text-align:center">${t}</span></div>`;
+  const op=t=>`<span style="font-size:24px;color:var(--ink);align-self:flex-start;margin-top:6px">${t}</span>`;
+  function near(m){ let best=-1, bd=30; active().forEach(i=>{ const L=S.lights[i], dx=mode==="area"?Math.max(0,Math.abs(m[0]-L[0])-AREA):m[0]-L[0], d=Math.hypot(dx,m[1]-L[1]); if(d<bd){ bd=d; best=i; } }); return best; }
+  cv.addEventListener("pointerdown",e=>{ if(!S) return; const i=near(localXY(e,cv)); if(i>=0){ drag=i; cv.setPointerCapture(e.pointerId); cv.style.cursor="grabbing"; } });
+  cv.addEventListener("pointermove",e=>{ if(!S) return; const m=localXY(e,cv);
+    if(drag>=0){ LP[drag]=[clamp(m[0]/S.W,.06,.94),clamp(m[1]/S.H,.06,(S.fl-170)/S.H)]; return; }
+    aim=m; cv.style.cursor=near(m)>=0?"grab":"crosshair"; });
+  const up=()=>{ drag=-1; cv.style.cursor="crosshair"; };
+  cv.addEventListener("pointerup",up); cv.addEventListener("pointercancel",up);
+  cv.addEventListener("pointerleave",()=>{ if(drag<0) aim=null; });
+  return { enter(){ mode="one"; setM("one"); LP[0]=[.62,.18]; LP[1]=[.14,.24]; aim=null; sync(); },
+    tick(dt,now){ fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; S=scene(W,H); x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      // floor, shaded per column with the same shadow rays: this is where the shadows show up
+      for(let px=0;px<W;px+=3){ const c=shadeAt([px+1.5,S.fl],[0,-1],FLOOR,mode==="area"?24:1).col; x.fillStyle=rgb(c); x.fillRect(px,S.fl,3.5,H-S.fl); }
+      const fg=x.createLinearGradient(0,S.fl,0,H); fg.addColorStop(0,"rgba(13,13,15,0)"); fg.addColorStop(1,"rgba(13,13,15,.75)"); x.fillStyle=fg; x.fillRect(0,S.fl,W,H-S.fl);
+            // objects
+      S.objs.forEach(ob=>{ x.fillStyle=ob.css+"38"; x.strokeStyle=ob.css; x.lineWidth=2.5; x.beginPath(); if(ob.k==="c") x.arc(...ob.c,ob.r,0,7); else x.rect(ob.x0,ob.y0,ob.x1-ob.x0,ob.y1-ob.y0); x.fill(); x.stroke();
+        const [lx,ly]=ob.k==="c"?[ob.c[0],ob.c[1]+5]:[(ob.x0+ob.x1)/2,ob.y0-12]; label(x,ob.name,lx,ly,ob.css,13,"center"); });
+      // lights
+      active().forEach(i=>{ const L=S.lights[i], c=LCS[i], g=x.createRadialGradient(...L,0,...L,mode==="area"?AREA+30:40); g.addColorStop(0,c+"cc"); g.addColorStop(1,c+"00"); x.fillStyle=g; x.beginPath(); x.arc(...L,mode==="area"?AREA+30:40,0,7); x.fill();
+        if(mode==="area"){ x.strokeStyle=c; x.lineWidth=8; x.lineCap="round"; x.beginPath(); x.moveTo(L[0]-AREA,L[1]); x.lineTo(L[0]+AREA,L[1]); x.stroke(); x.lineCap="butt"; } else dot(x,...L,8,c);
+        label(x,mode==="area"?"area light":mode==="two"?LN[i]:"light",L[0]+(mode==="area"?AREA+14:16),L[1]+5,c,13); });
+      // eye ray: follow the mouse, or sweep across the floor
+      const E=S.eye, a=aim||[lerp(W*.16,W*.97,.5-.5*Math.cos(now*.00045)),S.fl], d=V2n([a[0]-E[0],a[1]-E[1]]), h=cast(E,d);
+      dot(x,...E,8,INK); label(x,"eye",E[0],E[1]-16,INK,13,"center");
+      let cap="", read="", on=[], area=mode==="area";
+      if(!h.obj){ x.strokeStyle=Y; x.lineWidth=2.5; x.beginPath(); x.moveTo(...E); x.lineTo(E[0]+d[0]*2000,E[1]+d[1]*2000); x.stroke();
+        cap="the eye ray missed: no hit point, no shadow ray"; read=`<span class="k">pixel</span><span class="muted">no hit, so there’s nothing to shade: use the background color</span>`; }
+      else { const p=[E[0]+d[0]*h.t,E[1]+d[1]*h.t], n=h.n, alb=h.obj==="floor"?FLOOR:h.obj.col, nm=h.obj==="floor"?"floor":h.obj.name, r=shadeAt(p,n,alb);
+        x.strokeStyle=Y; x.lineWidth=2.5; x.beginPath(); x.moveTo(...E); x.lineTo(...p); x.stroke();
+        // shadow rays
+        r.parts.forEach(pt=>{ const c=LCS[pt.i];
+          pt.rays.forEach(ry=>{ x.lineWidth=area?1.4:2;
+            if(ry.blocked){ const b=[p[0]+ry.d[0]*ry.h.t,p[1]+ry.d[1]*ry.h.t]; x.strokeStyle=area?"rgba(255,90,78,.7)":RED; x.beginPath(); x.moveTo(...p); x.lineTo(...b); x.stroke();
+              x.setLineDash([3,6]); x.strokeStyle="rgba(155,152,143,.35)"; x.beginPath(); x.moveTo(...b); x.lineTo(...ry.q); x.stroke(); x.setLineDash([]); if(!area) label(x,"✕",b[0],b[1]+6,RED,18,"center"); }
+            else { if(!area) x.setLineDash([7,6]); x.strokeStyle=c; x.globalAlpha=area?.55:1; x.beginPath(); x.moveTo(...p); x.lineTo(...ry.q); x.stroke(); x.setLineDash([]); x.globalAlpha=1; } });
+          if(!pt.rays.length){ const L=S.lights[pt.i]; x.setLineDash([2,6]); x.strokeStyle="rgba(155,152,143,.4)"; x.lineWidth=1.5; x.beginPath(); x.moveTo(...p); x.lineTo(...L); x.stroke(); x.setLineDash([]); } });
+        arrow2d(x,p[0],p[1],p[0]+n[0]*42,p[1]+n[1]*42,GREEN,2,9); label(x,"n",p[0]+n[0]*42+8,p[1]+n[1]*42,GREEN,13); dot(x,...p,6,Y);
+        // readout + caption
+        const amb=alb.map(v=>v*AMB), say=pt=>{ if(!pt.rays.length) return "faces away"; if(area) return `${Math.round(pt.vis*100)}% visible`; return pt.vis?"lit":"✕ blocked"; };
+        const parts=r.parts.map(pt=>op("+")+sw(pt.add,`${mode==="two"?LN[pt.i].split(" ")[0]:"light"}<br>${say(pt)}`,pt.vis?LCS[pt.i]:"var(--red)")).join("");
+        read=`<span class="k">shading this hit on the ${nm}</span><div style="display:flex;gap:10px;align-items:flex-start;margin-top:6px">${sw(amb,"ambient<br>always")}${parts}${op("=")}${sw(r.col,"pixel<br>color","var(--ink)")}</div>`;
+        const blockers=pt=>[...new Set(pt.rays.filter(q=>q.blocked).map(q=>q.h.obj==="floor"?"floor":q.h.obj.name))].join(" + ");
+        if(area){ const pt=r.parts[0], nOk=pt.rays.filter(q=>!q.blocked).length; cap=!pt.rays.length?`the ${nm} faces away from the light: no light, no rays needed`:`${nOk} of ${NS} shadow rays reach the light → ${Math.round(pt.vis*100)}% lit${pt.vis>0&&pt.vis<1?" (penumbra)":pt.vis===0?" (umbra)":""}`;
+          on=[0,3,4,5]; if(nOk) on.push(6); on.push(7); }
+        else { cap=r.parts.map(pt=>{ const who=mode==="two"?LN[pt.i]+": ":""; return !pt.rays.length?`${who}faces away (N·L ≤ 0)`:pt.vis?`${who}lit`:`${who}blocked by the ${blockers(pt)}`; }).join(" · ");
+          if(mode==="one") cap+=r.parts[0].vis?" → ambient + diffuse":" → ambient only";
+          on=[0,3,4]; if(r.parts.some(pt=>pt.rays.length&&!pt.vis)) on.push(5); if(r.parts.some(pt=>pt.vis)) on.push(6); } }
+      read+=`<div style="font-size:15px;color:var(--ink);margin-top:8px">${cap}</div>`;
+      if(read!==lastR){ $("shRead").innerHTML=read; lastR=read; }
+      const lines=area?CODE.area:CODE.pt, code=`<div class="hd">SHADING A HIT POINT p</div>`+lines.map((l,i)=>`<div class="${on.includes(i)?"on":""}">${esc(l)}</div>`).join("");
+      if(code!==lastC){ $("shCode").innerHTML=code; lastC=code; } } }; })();
+
 /* ---------- recursion: max depth slider on the live ray tracer ---------- */
 A.recursion=(()=>{ const cv=$("reCv"), st=orbit(cv,{yaw:.55,pitch:.28}); let depth=3, sh=1;
   const TIP=["<span class='k'>depth 0</span>No secondary rays at all. The mirror and glass balls are just <b>shaded gray</b>, like a rasterizer without tricks.",

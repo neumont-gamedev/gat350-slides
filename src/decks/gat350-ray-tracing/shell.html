@@ -366,7 +366,21 @@
     </div>
   </section>
 
-  <!-- 10 recursion -->
+  <!-- 10 shadow rays -->
+  <section class="slide" data-id="shadow">
+    <h2 class="rise" style="--i:0"><span class="n">SHADOW RAYS</span>Can this point see the light?</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:28px;margin-top:18px">
+      <div class="stage-box rise" style="--i:1;height:590px;cursor:crosshair"><canvas id="shCv"></canvas><div class="cap">move to aim the eye ray · drag a light</div></div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div class="acts" id="shMode"><button class="btn sm" data-k="one">one light</button><button class="btn sm" data-k="two">two lights</button><button class="btn sm" data-k="area">area light</button></div>
+        <div class="pseudo" id="shCode" style="font-size:15px"></div>
+        <div class="card readout" id="shRead" style="padding:12px 16px"></div>
+        <div class="card tip" id="shTip" style="min-height:0;font-size:18px;padding:12px 16px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 11 recursion -->
   <section class="slide" data-id="recursion">
     <div class="two" style="grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr);gap:40px">
       <div class="stack" style="gap:18px">
@@ -380,7 +394,7 @@
     </div>
   </section>
 
-  <!-- 11 business card -->
+  <!-- 12 business card -->
   <section class="slide" data-id="card">
     <h2 class="rise" style="--i:0"><span class="n">HOW SIMPLE IS IT?</span>A ray tracer on a business card</h2>
     <div style="display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:20px 36px;margin-top:20px;align-items:start">
@@ -396,7 +410,7 @@
     </div>
   </section>
 
-  <!-- 12 history -->
+  <!-- 13 history -->
   <section class="slide" data-id="history">
     <h2 class="rise" style="--i:0"><span class="n">HISTORY</span>Three big steps</h2>
     <div class="tl" id="hiCards">
@@ -422,7 +436,7 @@
     <div class="hint rise" style="--i:2;margin-top:16px">→ next step in history</div>
   </section>
 
-  <!-- 13 types -->
+  <!-- 14 types -->
   <section class="slide" data-id="types">
     <div class="two" style="grid-template-columns:minmax(0,.72fr) minmax(0,1.28fr);gap:36px">
       <div class="stack" style="gap:14px">
@@ -438,7 +452,7 @@
     </div>
   </section>
 
-  <!-- 14 film -->
+  <!-- 15 film -->
   <section class="slide" data-id="film">
     <h2 class="rise" style="--i:0"><span class="n">PATH TRACING IN FILM</span>Every frame, every bounce</h2>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:24px;height:400px">
@@ -451,7 +465,7 @@
     </div>
   </section>
 
-  <!-- 15 recap -->
+  <!-- 16 recap -->
   <section class="slide" data-id="recap">
     <canvas class="bg" id="rcBg"></canvas>
     <div class="vignette"></div>
