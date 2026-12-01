@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GAT350 · Ray Tracing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#121214; --panel:#1c1c20; --panel2:#24242a; --line:#2e2e35;
+    --ink:#f3f1ea; --mute:#9b988f; --y:#ffc20e; --amber:#ff8a1f; --red:#ff5a4e; --green:#5fd68a; --blue:#6ab8ff; --purple:#b18cff;
+    --sans:"Space Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
+    --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#000;overflow:hidden;color:var(--ink);font-family:var(--sans)}
+  #stage{position:absolute;left:50%;top:50%;width:1600px;height:900px;background:var(--bg);overflow:hidden}
+
+  .slide{position:absolute;inset:0;padding:100px 110px 90px;opacity:0;visibility:hidden;transform:scale(1.015);
+    transition:opacity .6s ease,transform .8s cubic-bezier(.2,.7,.2,1),visibility 0s .6s}
+  .slide.active{opacity:1;visibility:visible;transform:none;transition:opacity .6s ease,transform .8s cubic-bezier(.2,.7,.2,1),visibility 0s}
+  .rise{opacity:0;transform:translateY(26px);transition:opacity .7s ease,transform .8s cubic-bezier(.2,.7,.2,1)}
+  .slide.active .rise{opacity:1;transform:none;transition-delay:calc(var(--i,0) * 110ms + 150ms)}
+
+  .bg{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .vignette{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(18,18,20,.5) 0%,rgba(18,18,20,.88) 60%,var(--bg) 100%);pointer-events:none}
+  .content{position:relative;z-index:1;height:100%}
+  .center{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+
+  .eyebrow{font-family:var(--mono);font-size:20px;letter-spacing:.18em;text-transform:uppercase;color:var(--y)}
+  h1{font-size:118px;line-height:.98;font-weight:700;letter-spacing:-.03em;margin:22px 0 34px}
+  h1 span,h2 span.y{color:var(--y)}
+  h2{font-size:56px;font-weight:700;letter-spacing:-.02em;line-height:1.06}
+  h2 .n{font-family:var(--mono);font-size:21px;color:var(--y);font-weight:600;display:block;letter-spacing:.12em;margin-bottom:12px}
+  h3{font-size:26px}
+  .lede{font-size:31px;line-height:1.4;color:#d6d3cb;max-width:1100px}
+  p{font-size:25px;line-height:1.45;color:#d6d3cb}
+  b,strong{color:var(--ink)}
+  .y{color:var(--y)} .mono{font-family:var(--mono)} .muted{color:var(--mute)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px}
+  .pad{padding:22px 24px}
+
+  .bul{list-style:none;display:flex;flex-direction:column;gap:14px;margin-top:6px}
+  .bul li{font-size:24px;line-height:1.4;color:#d6d3cb;position:relative;padding-left:26px}
+  .bul li::before{content:"";position:absolute;left:0;top:.5em;width:11px;height:11px;background:var(--y);border-radius:3px}
+  .num{list-style:none;counter-reset:n;display:flex;flex-direction:column;gap:14px}
+  .num li{counter-increment:n;font-size:23px;line-height:1.4;color:#d6d3cb;position:relative;padding-left:44px;transition:color .3s,opacity .3s}
+  .num li::before{content:counter(n);position:absolute;left:0;top:.18em;font-family:var(--mono);font-size:16px;line-height:1.4;color:var(--bg);background:var(--y);border-radius:6px;padding:0 9px}
+  .num.steps li{opacity:.35}
+  .num.steps li.on{opacity:1;color:var(--ink)}
+  .num.steps li.done{opacity:.75}
+
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:64px;height:100%;align-items:center}
+  .two.wide-r{grid-template-columns:.85fr 1.15fr}
+  .stack{display:flex;flex-direction:column;gap:26px}
+  .stage-box{position:relative;height:620px;border-radius:20px;overflow:hidden;border:1px solid var(--line);background:#0d0d0f}
+  .stage-box canvas,.stage-box svg{position:absolute;inset:0;width:100%;height:100%}
+  .cap{position:absolute;left:18px;bottom:14px;font-family:var(--mono);font-size:15px;color:var(--mute);background:rgba(13,13,15,.8);padding:6px 10px;border-radius:8px;z-index:2;pointer-events:none}
+  .cap.top{top:14px;bottom:auto}
+  .cap.r{left:auto;right:18px}
+  .callout{border-left:4px solid var(--y);padding:14px 20px;background:rgba(255,194,14,.07);border-radius:0 12px 12px 0;font-size:22px;line-height:1.45;color:#e5e2da}
+  .callout.red{border-color:var(--red);background:rgba(255,90,78,.07)}
+  .keyIdea{opacity:0;transform:translateY(12px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.7,.2,1)}
+  .keyIdea.on{opacity:1;transform:none}
+  .btn{background:var(--panel2);border:1px solid var(--line);color:var(--ink);font:500 19px var(--sans);padding:10px 20px;border-radius:10px;cursor:pointer}
+  .btn:hover{border-color:var(--y);color:var(--y)}
+  .btn.on{background:var(--y);color:var(--bg);border-color:var(--y)}
+  .btn:disabled{opacity:.35;cursor:not-allowed;text-decoration:line-through}
+  .btn.sm{font-size:16px;padding:8px 14px}
+  .btn.mono{font-family:var(--mono);font-size:15px}
+  .acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .tag{display:inline-block;font-family:var(--mono);font-size:15px;padding:4px 10px;border-radius:6px;font-weight:600;letter-spacing:.04em}
+  .t-red{background:rgba(255,90,78,.15);color:var(--red)} .t-green{background:rgba(95,214,138,.15);color:var(--green)} .t-blue{background:rgba(106,184,255,.15);color:var(--blue)} .t-y{background:rgba(255,194,14,.15);color:var(--y)}
+  .hint{font-family:var(--mono);font-size:15px;color:var(--mute)}
+  .hint::before{content:"› ";color:var(--y)}
+  code,.code{font-family:var(--mono);color:var(--y);font-size:.9em}
+  .k{font-family:var(--mono);font-size:14px;letter-spacing:.1em;color:var(--mute);text-transform:uppercase}
+
+  /* chrome */
+  #chrome{position:absolute;left:0;right:0;bottom:0;height:56px;display:flex;align-items:center;gap:18px;padding:0 32px;z-index:10;font-family:var(--mono);font-size:16px;color:var(--mute);pointer-events:none}
+  #chrome button{pointer-events:auto}
+  #chrome .sp{flex:1}
+  #brand{position:absolute;left:32px;top:28px;z-index:10;font-family:var(--mono);font-size:15px;letter-spacing:.14em;color:var(--mute);text-transform:uppercase}
+  #brand b{color:var(--y);font-weight:600}
+  #logo{position:absolute;right:32px;top:22px;height:44px;z-index:10;pointer-events:none;filter:drop-shadow(0 2px 8px rgba(0,0,0,.5))}
+  #progress{position:absolute;left:0;bottom:0;height:4px;background:var(--y);transition:width .5s cubic-bezier(.2,.7,.2,1);z-index:11}
+  .nbtn{background:transparent;border:1px solid var(--line);color:var(--ink);font:inherit;width:40px;height:34px;border-radius:8px;cursor:pointer}
+  .nbtn:hover{border-color:var(--y);color:var(--y)}
+
+  /* live class sync */
+  #livewrap{position:absolute;left:32px;bottom:11px;z-index:12;display:flex;gap:12px;align-items:center;font-family:var(--mono);font-size:15px}
+  #livebar,#liveauth{display:flex;gap:12px;align-items:center}
+  #liveauth:empty,#livebar:empty{display:none}
+  .lv{display:inline-flex;align-items:center;gap:9px;background:var(--panel);border:1px solid var(--line);color:var(--mute);border-radius:999px;padding:6px 14px;font:inherit}
+  button.lv{cursor:pointer} button.lv:hover{border-color:var(--y)}
+  .lv.on{border-color:var(--y);color:var(--y)}
+  .lv .dot{width:9px;height:9px;border-radius:50%;background:#55534d}
+  .lv.on .dot{background:var(--red);box-shadow:0 0 0 0 rgba(255,90,78,.6);animation:lvp 1.6s infinite}
+  @keyframes lvp{70%{box-shadow:0 0 0 8px rgba(255,90,78,0)}100%{box-shadow:0 0 0 0 rgba(255,90,78,0)}}
+  .lvc{color:var(--mute)}
+  .nbtn:disabled{opacity:.25;cursor:not-allowed;border-color:var(--line);color:var(--ink)}
+  #toast{position:absolute;left:50%;bottom:76px;z-index:20;transform:translate(-50%,16px);opacity:0;pointer-events:none;background:var(--panel2);border:1px solid var(--y);color:var(--ink);font-size:20px;padding:12px 22px;border-radius:12px;transition:opacity .3s,transform .3s;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+  #toast.on{opacity:1;transform:translate(-50%,0)}
+  /* ---------- ray tracing deck ---------- */
+  pre.src{font-family:var(--mono);font-size:17px;line-height:1.5;color:#d6d3cb;background:#0d0d0f;border:1px solid var(--line);border-radius:14px;padding:14px 0;white-space:pre;overflow:hidden;position:relative}
+  pre.src .ln{display:block;padding:0 18px;transition:background .25s,opacity .3s;border-left:3px solid transparent}
+  pre.src.dim .ln{opacity:.38}
+  pre.src .ln.hl{background:rgba(255,194,14,.10);border-left-color:var(--y);opacity:1}
+  pre.src .ln.hov{cursor:default}
+  pre.src .ln.hov:hover{background:rgba(255,255,255,.05)}
+  pre.src .kw{color:var(--blue)} pre.src .ty{color:var(--purple)} pre.src .fn{color:var(--green)} pre.src .s{color:var(--amber)} pre.src .c{color:#6f6c66;font-style:italic} pre.src .nu{color:var(--amber)} pre.src .k2{color:var(--y)} pre.src .sem{color:var(--red)}
+  pre.src.sm{font-size:15px;line-height:1.42} pre.src.xs{font-size:14px;line-height:1.3} pre.src.xxs{font-size:13px;line-height:1.28}
+  .codeHead{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:14px;color:var(--mute);letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}
+  .codeHead .tag{text-transform:none}
+  .tip{min-height:120px;padding:18px 22px;font-size:20px;line-height:1.45;color:#d6d3cb}
+  .tip b{color:var(--y)}
+  .tip .k{display:block;margin-bottom:6px}
+  figure.fig{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#0d0d0f;margin:0}
+  figure.fig img,figure.fig canvas{display:block;width:100%;height:100%;object-fit:contain}
+  figure.fig.cover img{object-fit:cover}
+  figure.fig.white{background:#fff}
+  figure.fig figcaption{position:absolute;left:10px;bottom:10px;font-family:var(--mono);font-size:14px;padding:5px 10px;border-radius:8px;background:rgba(13,13,15,.85);color:var(--mute)}
+  .ctl{display:grid;grid-template-columns:150px 1fr 80px;gap:14px;align-items:center;font-family:var(--mono);font-size:17px;color:var(--mute)}
+  .ctl output{color:var(--y);text-align:right}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:8px;border-radius:4px;background:#2a2a30;outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:var(--y);cursor:pointer;box-shadow:0 0 12px rgba(255,194,14,.5)}
+  input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;background:var(--y);cursor:pointer}
+  .readout{font-family:var(--mono);font-size:18px;line-height:1.6;color:#d6d3cb;padding:16px 20px}
+  .readout b{color:var(--y);font-weight:600}
+  .readout .k{display:block;margin-bottom:4px}
+  .grabbable{cursor:grab} .grabbable:active{cursor:grabbing}
+  .cR{color:var(--red)} .cG{color:var(--green)} .cB{color:var(--blue)} .cP{color:var(--purple)}
+  .chips{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;max-width:1250px}
+  .chips .tag{font-size:20px;padding:8px 16px}
+
+  /* tables */
+  table.dt{border-collapse:separate;border-spacing:0;font-family:var(--mono);font-size:17px;width:100%}
+  table.dt th,table.dt td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--line);transition:background .25s,color .25s,opacity .4s}
+  table.dt th{color:var(--mute);font-weight:600;font-size:13px;letter-spacing:.08em;text-transform:uppercase;border-bottom:2px solid var(--line)}
+  table.dt td{color:var(--ink)}
+  table.dt td.r,table.dt th.r{text-align:right}
+  table.dt tr.pick{cursor:pointer}
+  table.dt tr.pick:hover td{background:rgba(255,255,255,.04)}
+  table.dt tr.on td{background:rgba(255,194,14,.12);color:var(--y)}
+  table.dt tr.hide td{opacity:0}
+  table.dt td .sub{font-family:var(--sans);font-size:15px;color:var(--mute)}
+
+  /* hover/select cards */
+  .hcards{display:grid;gap:14px}
+  .hcard{padding:14px 18px;cursor:pointer;transition:border-color .25s,background .25s,transform .25s;display:flex;flex-direction:column;gap:6px}
+  .hcard:hover,.hcard.on{border-color:var(--y);background:rgba(255,194,14,.06)}
+    .hcard .nm{font-family:var(--mono);font-size:18px;color:var(--y);font-weight:600;display:flex;justify-content:space-between}
+  .hcard p{font-size:17px;line-height:1.4;color:#c9c6be}
+
+  /* step pipeline (vertical) */
+  .pipe{display:flex;flex-direction:column;gap:20px}
+  .pnode{position:relative;padding:10px 16px;display:grid;grid-template-columns:40px 1fr auto;gap:12px;align-items:center;opacity:.3;transition:opacity .4s,border-color .4s,box-shadow .4s}
+  .pnode.on{opacity:1;border-color:var(--y);box-shadow:0 0 30px rgba(255,194,14,.15)}
+  .pnode.done{opacity:.85}
+  .pnode .ic{font-size:26px;line-height:1}
+  .pnode h3{font-size:18px;font-family:var(--mono)}
+  .pnode p{font-size:15px;line-height:1.3;color:var(--mute)}
+  .pnode:not(:last-child)::after{content:"↓";position:absolute;left:50%;bottom:-21px;transform:translateX(-50%);font-family:var(--mono);font-size:17px;color:var(--mute)}
+
+  /* two-pass flow (horizontal) */
+  .flow{display:flex;align-items:stretch;gap:0}
+  .flow .fn{flex:1;padding:14px 14px;text-align:center;opacity:.22;transition:opacity .45s,border-color .45s,box-shadow .45s;display:flex;flex-direction:column;gap:6px;justify-content:center;min-height:150px}
+  .flow .fn.on{opacity:1}
+  .flow .fn.cur{border-color:var(--y);box-shadow:0 0 30px rgba(255,194,14,.15)}
+  .flow .fn .ic{font-size:30px}
+  .flow .fn h3{font-family:var(--mono);font-size:17px}
+  .flow .fn p{font-size:15px;line-height:1.3;color:var(--mute)}
+  .flow .ar{width:44px;flex:none;display:grid;place-items:center;font-family:var(--mono);color:var(--mute);font-size:22px;opacity:.22;transition:opacity .45s}
+  .flow .ar.on{opacity:1;color:var(--y)}
+  .rowlab{font-family:var(--mono);font-size:15px;letter-spacing:.12em;color:var(--y);margin:0 0 10px 2px}
+  .flow .fn img{height:62px;object-fit:cover;border-radius:8px;border:1px solid var(--line);align-self:center;width:110px}
+
+  /* bit layout */
+  .bits{display:flex;gap:3px;flex-wrap:nowrap}
+  .bits span{width:18px;height:34px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:13px;font-weight:600;color:var(--bg)}
+  .bits .bR{background:var(--red)} .bits .bG{background:var(--green)} .bits .bB{background:var(--blue)} .bits .bA{background:#77757a} .bits .bX{background:#3a3a42;color:var(--mute)}
+  .bits .bI{background:var(--y)}
+
+  /* stencil grid */
+  .stCv{cursor:crosshair}
+  .fxBtns{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .fxBtns .btn{font-size:17px;padding:10px 8px;font-family:var(--mono)}
+  .wipe{position:absolute;inset:0}
+  .linkchip{display:inline-flex;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:10px 18px;font:500 18px var(--sans);color:var(--ink);text-decoration:none}
+  .linkchip:hover{border-color:var(--y);color:var(--y)}
+  .pseudo{font-family:var(--mono);font-size:17px;line-height:1.55;color:#d6d3cb;background:#0d0d0f;border:1px solid var(--line);border-radius:14px;padding:14px 0}
+  .pseudo div{padding:0 18px;border-left:3px solid transparent;transition:background .25s,opacity .3s,color .3s;opacity:.45;white-space:pre}
+  .pseudo div.on{opacity:1;background:rgba(255,194,14,.10);border-left-color:var(--y);color:var(--ink)}
+  .pseudo .hd{opacity:1;color:var(--y);font-size:14px;letter-spacing:.1em;margin-bottom:6px}
+  .fxList{display:flex;flex-direction:column;gap:8px}
+  .fxList .hcard{padding:10px 16px}
+  .fxList .hcard .nm{font-size:17px}
+  .tl{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:24px}
+  .tl .card{opacity:.12;transform:translateY(14px);transition:opacity .5s,transform .5s,border-color .4s;display:flex;flex-direction:column;gap:10px;padding:16px}
+  .tl .card.on{opacity:1;transform:none}
+  .tl .card.cur{border-color:var(--y)}
+  .tl .yr{font-family:var(--mono);font-size:30px;font-weight:600;color:var(--y)}
+  .tl h3{font-size:22px}
+  .tl p{font-size:17px;line-height:1.4}
+  .tl figure{height:220px}
+  .tl svg{height:70px;width:100%}
+  .cardCode{font-family:var(--mono);font-size:14px;line-height:1.5;color:#cfccc4;white-space:pre-wrap;word-break:break-all;background:#f4efe2;color:#2a2620;border-radius:10px;padding:18px 20px;box-shadow:0 18px 50px rgba(0,0,0,.5);transform:rotate(-1.2deg)}
+  .bcp{border-radius:3px;transition:background .25s,color .25s}
+  .bcp.on{background:#ffc20e;color:#121214}
+  .count{font-family:var(--mono);font-size:40px;font-weight:600;color:var(--y)}
+  .types{display:flex;flex-direction:column;gap:10px}
+  .types .hcard p{font-size:16px}
+</style>
+</head>
+<body>
+<div id="stage">
+  <img id="logo" src="{{LOGO}}" alt="Neumont University">
+  <div id="brand"><b>GAT350</b> &nbsp;·&nbsp; Ray Tracing</div>
+
+  <!-- 1 title -->
+  <section class="slide" data-id="title">
+    <canvas class="bg" id="tiBg"></canvas>
+    <div class="vignette"></div>
+    <div class="content center">
+      <div class="eyebrow rise" style="--i:0">GAT350 · Computer Graphics</div>
+      <h1 class="rise" style="--i:1">Ray <span>Tracing</span></h1>
+      <p class="lede rise" style="--i:2">Follow the light: how ray tracing differs from rasterization, how it works, and the ray tracing family from Whitted to path tracing.</p>
+    </div>
+  </section>
+
+  <!-- 2 holy grail -->
+  <section class="slide" data-id="grail">
+    <div class="two" style="grid-template-columns:.7fr 1.3fr;gap:40px">
+      <div class="stack" style="gap:20px">
+        <h2 class="rise" style="--i:0"><span class="n">THE HOLY GRAIL OF GRAPHICS</span>Same scene, two renderers</h2>
+        <p class="rise" style="--i:1;font-size:22px">Left: <b>rasterized</b>, lit one surface at a time. Right: <b class="y">ray traced</b>. Every pixel follows light through the scene.</p>
+        <ul class="bul rise" style="--i:2">
+          <li>shadows on the floor</li>
+          <li>the scene in the mirror ball</li>
+          <li>the floor bent through the glass ball</li>
+        </ul>
+        <p class="rise muted" style="--i:3;font-size:17px">A simplified illustration: real rasterizers add shadow maps and environment maps to fake these.</p>
+        <div class="hint rise" style="--i:4">drag the divider</div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:660px;cursor:ew-resize"><canvas id="gpCv"></canvas><div class="cap">rasterized</div><div class="cap r">ray traced</div></div>
+    </div>
+  </section>
+
+  <!-- 3 two ways -->
+  <section class="slide" data-id="twoways">
+    <h2 class="rise" style="--i:0"><span class="n">TWO WAYS TO MAKE AN IMAGE</span>Loop over objects, or over pixels</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:30px;margin-top:20px">
+      <div class="stage-box rise" style="--i:1;height:560px"><canvas id="twCv"></canvas><div class="cap" id="twCap"></div></div>
+      <div class="stack rise" style="--i:2;gap:14px">
+        <div class="pseudo" id="twRas">
+          <div class="hd">RASTERIZATION · object order</div>
+          <div>for each triangle</div>
+          <div>    project it onto the screen</div>
+          <div>    for each pixel it covers</div>
+          <div>        if closer: shade, write pixel</div>
+        </div>
+        <div class="pseudo" id="twRay">
+          <div class="hd">RAY TRACING · image order</div>
+          <div>for each pixel</div>
+          <div>    make a ray from the eye</div>
+          <div>    find the nearest object it hits</div>
+          <div>    shade the hit, write pixel</div>
+        </div>
+        <div class="hint">→ runs the next step</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 compare -->
+  <section class="slide" data-id="compare">
+    <h2 class="rise" style="--i:0"><span class="n">TRADE-OFFS</span>What each one is good at</h2>
+    <div class="card rise" style="--i:1;padding:6px 14px;margin-top:26px"><table class="dt" style="font-size:19px">
+      <tr><th></th><th>rasterization</th><th>ray tracing</th></tr>
+      <tr><td class="muted">loop</td><td>over triangles</td><td>over pixels (rays)</td></tr>
+      <tr><td class="muted">speed</td><td><b class="cG">very fast</b>, millions of triangles at 60 fps</td><td><b class="cR">slow</b>, every ray searches the scene</td></tr>
+      <tr><td class="muted">shadows</td><td>extra pass: <b>shadow maps</b></td><td>a <b class="y">shadow ray</b> to the light</td></tr>
+      <tr><td class="muted">reflections</td><td>fake it: <b>environment / cube maps</b></td><td>a <b class="y">reflection ray</b></td></tr>
+      <tr><td class="muted">refraction</td><td>fake it: cube maps, screen tricks</td><td>a <b class="y">refraction ray</b></td></tr>
+      <tr><td class="muted">indirect light</td><td>baked lightmaps, ambient terms</td><td>more rays bouncing (path tracing)</td></tr>
+      <tr><td class="muted">hardware</td><td>every GPU</td><td>RT cores since 2018 (NVIDIA RTX, DXR, Vulkan RT)</td></tr>
+    </table></div>
+    <p class="rise" style="--i:2;font-size:21px;margin-top:22px">Games today mix both: <b>rasterize</b> the frame, then trace a few rays for shadows, reflections and lighting.</p>
+  </section>
+
+  <!-- 5 effects -->
+  <section class="slide" data-id="effects">
+    <div class="two" style="grid-template-columns:minmax(0,.62fr) minmax(0,1.38fr);gap:36px">
+      <div class="stack" style="gap:14px">
+        <h2 class="rise" style="--i:0"><span class="n">FOR FREE</span>What rays give you</h2>
+        <div class="fxList rise" style="--i:1" id="efList"></div>
+        <div class="hint rise" style="--i:2">hover an effect</div>
+      </div>
+      <div class="stack rise" style="--i:2;gap:14px">
+        <figure class="fig" style="height:560px"><img id="efImg" src="{{IMG:rtx-onoff.jpg}}" alt=""><figcaption id="efCap"></figcaption></figure>
+        <div class="card tip" id="efTip" style="min-height:90px;font-size:19px;padding:14px 20px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 light rays -->
+  <section class="slide" data-id="light">
+    <div class="two" style="grid-template-columns:1fr 1fr;gap:50px">
+      <div class="stack">
+        <h2 class="rise" style="--i:0"><span class="n">RAY TRACING</span>Simulate the light</h2>
+        <p class="rise" style="--i:1">Ray tracing makes an image by <b class="y">tracing the path of light</b> through each pixel and simulating what happens when it meets objects.</p>
+        <p class="rise" style="--i:2">Because it follows the physics of light, you get <b>reflections</b>, <b>refractions</b>, <b>shadows</b> and <b>indirect light</b> from the same idea.</p>
+        <div class="callout rise" style="--i:3">A <b>ray</b> is just a start point and a direction: <code>P(t) = origin + t · direction</code></div>
+      </div>
+      <figure class="fig white rise" style="--i:2;height:460px"><img src="{{IMG:rt-diagram.png}}" alt="camera, image plane, view ray, shadow ray, light source and scene object"></figure>
+    </div>
+  </section>
+
+  <!-- 7 forward vs backward -->
+  <section class="slide" data-id="direction">
+    <div class="two" style="grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:40px">
+      <div class="stack" style="gap:18px">
+        <h2 class="rise" style="--i:0"><span class="n">WHICH WAY?</span>Forward vs. backward</h2>
+        <div class="acts rise" style="--i:1" id="dirMode"><button class="btn" data-k="fwd">forward: from the light</button><button class="btn" data-k="back">backward: from the eye</button></div>
+        <div class="card tip rise" style="--i:2;min-height:200px;font-size:20px" id="dirTip"></div>
+        <div class="card readout rise" style="--i:3;display:flex;gap:30px">
+          <div><span class="k">rays traced</span><span class="count" id="dirN">0</span></div>
+          <div><span class="k">reached the eye</span><span class="count" id="dirHit">0</span></div>
+        </div>
+        <button class="btn sm rise" style="--i:4;align-self:flex-start" id="dirReset">start over</button>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:640px"><canvas id="dirCv"></canvas><div class="cap" id="dirCap"></div></div>
+    </div>
+  </section>
+
+  <!-- 8 algorithm -->
+  <section class="slide" data-id="algo">
+    <h2 class="rise" style="--i:0"><span class="n">THE ALGORITHM</span>One ray, start to finish</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:30px;margin-top:20px">
+      <div class="stage-box rise" style="--i:1;height:570px"><canvas id="alCv"></canvas><div class="cap" id="alCap"></div></div>
+      <div class="stack rise" style="--i:2;gap:16px">
+        <ol class="num steps" id="alSteps">
+          <li>Cast a ray from the eye through a pixel on the view plane</li>
+          <li>If it hits objects, keep the <b>nearest</b> hit</li>
+          <li>Send a <b>shadow ray</b> to the light: is the hit lit?</li>
+          <li>Recursively trace the <b>reflection</b> (and refraction) ray</li>
+          <li>Calculate the color from the material, lights and reflection</li>
+          <li>Set that pixel in the color buffer</li>
+        </ol>
+        <div class="hint">→ one step at a time</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9 one ray per pixel -->
+  <section class="slide" data-id="perpixel">
+    <h2 class="rise" style="--i:0"><span class="n">VIEW PLANE</span>One ray per pixel</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;margin-top:20px">
+      <div class="stage-box rise" style="--i:1;height:500px"><canvas id="ppScene"></canvas><div class="cap">seen from above</div></div>
+      <div class="stage-box rise" style="--i:2;height:500px;cursor:crosshair"><canvas id="ppImg"></canvas><div class="cap" id="ppCap"></div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr auto;gap:20px;margin-top:18px;align-items:center" class="rise">
+      <div class="readout card" id="ppRead" style="padding:12px 18px"></div>
+      <div class="acts"><button class="btn sm" id="ppRun">cast all rays</button><span class="hint">or hover a pixel</span></div>
+    </div>
+  </section>
+
+  <!-- 10 recursion -->
+  <section class="slide" data-id="recursion">
+    <div class="two" style="grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr);gap:40px">
+      <div class="stack" style="gap:18px">
+        <h2 class="rise" style="--i:0"><span class="n">RECURSION</span>Rays that spawn rays</h2>
+        <p class="rise" style="--i:1;font-size:21px">At a mirror or glass surface, the ray tracer calls itself with a new ray. A <b class="y">max depth</b> stops it from bouncing forever.</p>
+        <div class="ctl rise" style="--i:2;grid-template-columns:140px 1fr 50px"><span>max depth</span><input type="range" id="reD" min="0" max="6" step="1" value="3"><output id="reDO"></output></div>
+        <div class="acts rise" style="--i:2"><button class="btn sm on" id="reSh">shadow rays: on</button></div>
+        <div class="card tip rise" style="--i:3;min-height:170px;font-size:19px" id="reTip"></div>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:660px"><canvas id="reCv"></canvas><div class="cap" id="reCap"></div></div>
+    </div>
+  </section>
+
+  <!-- 11 business card -->
+  <section class="slide" data-id="card">
+    <h2 class="rise" style="--i:0"><span class="n">HOW SIMPLE IS IT?</span>A ray tracer on a business card</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:20px 36px;margin-top:20px;align-items:start">
+      <div class="cardCode rise" style="--i:1" id="bcCode"></div>
+      <div class="stack rise" style="--i:2;gap:14px">
+        <figure class="fig" style="height:330px"><img src="{{IMG:aek-card.png}}" alt="the letters aek made of mirror spheres over a checkered floor"><figcaption>its output</figcaption></figure>
+        <p style="font-size:19px">Andrew Kensler’s C++ ray tracer, <b class="y">1337 bytes</b>: spheres, a checkered floor, soft shadows, reflections and depth of field.</p>
+      </div>
+      <div class="stack rise" style="--i:3;gap:12px;grid-column:1/-1;margin-top:-6px">
+        <div class="acts" id="bcParts"></div>
+        <div class="card tip" id="bcTip" style="min-height:70px;font-size:19px;padding:12px 18px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 12 history -->
+  <section class="slide" data-id="history">
+    <h2 class="rise" style="--i:0"><span class="n">HISTORY</span>Three big steps</h2>
+    <div class="tl" id="hiCards">
+      <div class="card">
+        <span class="yr">1980</span><h3>Whitted · classical ray tracing</h3>
+        <figure class="fig"><img src="{{IMG:hist-1980.jpg}}" alt="glass and mirror spheres over a checkerboard"></figure>
+        <svg viewBox="0 0 300 70" id="hiS0"></svg>
+        <p>One ray per pixel. At each hit: a <b>shadow ray</b> to every light, plus one new ray for each <b>reflection</b> and <b>refraction</b>.</p>
+      </div>
+      <div class="card">
+        <span class="yr">1984</span><h3>Cook · distributed ray tracing</h3>
+        <figure class="fig"><img src="{{IMG:hist-1984.jpg}}" alt="robots on increasingly glossy floors"></figure>
+        <svg viewBox="0 0 300 70" id="hiS1"></svg>
+        <p>Many rays, <b>spread out at random</b>: to points on an area light (soft shadows), around the mirror direction (glossy), over time (motion blur).</p>
+      </div>
+      <div class="card">
+        <span class="yr">1986</span><h3>Kajiya · path tracing</h3>
+        <figure class="fig"><img src="{{IMG:hist-1986.jpg}}" alt="a Cornell box with soft colored light"></figure>
+        <svg viewBox="0 0 300 70" id="hiS2"></svg>
+        <p>Follow each ray along a whole <b>path</b> of random bounces. Average many paths and you get the right answer <b>in the limit</b>.</p>
+      </div>
+    </div>
+    <div class="hint rise" style="--i:2;margin-top:16px">→ next step in history</div>
+  </section>
+
+  <!-- 13 types -->
+  <section class="slide" data-id="types">
+    <div class="two" style="grid-template-columns:minmax(0,.72fr) minmax(0,1.28fr);gap:36px">
+      <div class="stack" style="gap:14px">
+        <h2 class="rise" style="--i:0"><span class="n">THE FAMILY</span>Ray tracing vs. path tracing</h2>
+        <div class="types rise" style="--i:1" id="tyCards">
+          <div class="card hcard" data-k="0"><div class="nm"><span>ray tracing (Whitted)</span><span class="tag t-blue">SHARP</span></div><p>point light, one ray per pixel: hard shadows, perfect mirrors, no bounced light</p></div>
+          <div class="card hcard" data-k="1"><div class="nm"><span>distributed</span><span class="tag t-y">SOFT</span></div><p>random rays to an area light and around the mirror direction: soft shadows, glossy metal</p></div>
+          <div class="card hcard" data-k="2"><div class="nm"><span>path tracing</span><span class="tag t-green">BOUNCED LIGHT</span></div><p>random bounces off every surface: color bleeds from the walls, noise that clears as samples add up</p></div>
+        </div>
+        <div class="card readout rise" style="--i:2;display:flex;gap:30px;align-items:center"><div><span class="k">samples per pixel</span><span class="count" id="tySpp">0</span></div><button class="btn sm" id="tyReset">restart</button></div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:660px"><canvas id="tyCv"></canvas><div class="cap" id="tyCap"></div></div>
+    </div>
+  </section>
+
+  <!-- 14 film -->
+  <section class="slide" data-id="film">
+    <h2 class="rise" style="--i:0"><span class="n">PATH TRACING IN FILM</span>Every frame, every bounce</h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:24px;height:400px">
+      <figure class="fig cover rise" style="--i:1"><img src="{{IMG:pixar.jpg}}" alt="Buzz and Woody in Andy's room"><figcaption>Pixar</figcaption></figure>
+      <figure class="fig rise" style="--i:2"><img src="{{IMG:disney-pt.jpg}}" alt="Disney's Practical Guide to Path Tracing title card"><figcaption>Disney Animation</figcaption></figure>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr auto;gap:24px;margin-top:24px;align-items:center">
+      <p class="rise" style="--i:3;font-size:21px">Film doesn’t need 60 fps, so studios path trace: Disney’s <b>Hyperion</b> renderer (since <i>Big Hero 6</i>, 2014) and Pixar’s <b>RenderMan</b> (since <i>Finding Dory</i>, 2016). A single frame can take hours.</p>
+      <a class="linkchip rise" style="--i:4" href="https://www.youtube.com/watch?v=frLwRLS_ZR0" target="_blank" rel="noopener">▶ Disney’s Practical Guide to Path Tracing</a>
+    </div>
+  </section>
+
+  <!-- 15 recap -->
+  <section class="slide" data-id="recap">
+    <canvas class="bg" id="rcBg"></canvas>
+    <div class="vignette"></div>
+    <div class="content center" style="gap:30px">
+      <div class="eyebrow rise" style="--i:0">Recap</div>
+      <h2 class="rise" style="--i:1;font-size:80px">Follow the <span class="y">light</span>, one ray at a time.</h2>
+      <div class="chips rise" style="--i:2" id="rcChips"></div>
+    </div>
+  </section>
+
+  <div id="chrome"><span class="sp"></span><button class="nbtn" id="prev" aria-label="Previous">←</button><span id="count"></span><button class="nbtn" id="next" aria-label="Next">→</button><button class="nbtn" id="fs" aria-label="Fullscreen" title="Fullscreen (F)">⤢</button></div>
+  <div id="progress"></div>
+  <div id="livewrap"><span id="liveauth"></span><div id="livebar"></div></div>
+  <div id="toast" role="status"></div>
+</div>
+
+<script type="text/plain" id="kensler">#include <stdlib.h>   // card > aek.ppm
+#include <stdio.h>
+#include <math.h>
+typedef int i;typedef float f;struct v{f x,y,z;v operator+(v r){return v(x+r.x,y+r.y,z+r.z);}v operator*(f r){return v(x*r,y*r,z*r);}f operator%(v r){return x*r.x+y*r.y+z*r.z;}v(){}v operator^(v r){return v(y*r.z-z*r.y,z*r.x-x*r.z,x*r.y-y*r.x);}v(f a,f b,f c){x=a;y=b;z=c;}v operator!(){return*this*(1/sqrt(*this%*this));}};i G[]={247570,280596,280600,249748,18578,18577,231184,16,16};f R(){return(f)rand()/RAND_MAX;}i T(v o,v d,f&t,v&n){t=1e9;i m=0;f p=-o.z/d.z;if(.01<p)t=p,n=v(0,0,1),m=1;for(i k=19;k--;)for(i j=9;j--;)if(G[j]&1<<k){v p=o+v(-k,0,-j-4);f b=p%d,c=p%p-1,q=b*b-c;if(q>0){f s=-b-sqrt(q);if(s<t&&s>.01)t=s,n=!(p+d*t),m=2;}}return m;}v S(v o,v d){f t;v n;i m=T(o,d,t,n);if(!m)return v(.7,.6,1)*pow(1-d.z,4);v h=o+d*t,l=!(v(9+R(),9+R(),16)+h*-1),r=d+n*(n%d*-2);f b=l%n;if(b<0||T(h,l,t,n))b=0;f p=pow(l%r*(b>0),99);if(m&1){h=h*.2;return((i)(ceil(h.x)+ceil(h.y))&1?v(3,1,1):v(3,3,3))*(b*.2+.1);}return v(p,p,p)+S(h,r)*.5;}i main(){printf("P6 512 512 255 ");v g=!v(-6,-16,0),a=!(v(0,0,1)^g)*.002,b=!(g^a)*.002,c=(a+b)*-256+g;for(i y=512;y--;)for(i x=512;x--;){v p(13,13,13);for(i r=64;r--;){v t=a*(R()-.5)*99+b*(R()-.5)*99;p=S(v(17,16,8)+t,!(t*-1+(a*(R()+x)+b*(y+R())+c)*16))*3.5+p;}printf("%c%c%c",(i)p.x,(i)p.y,(i)p.z);}}</script>
+<script>{{APP}}</script>
+</body>
+</html>
