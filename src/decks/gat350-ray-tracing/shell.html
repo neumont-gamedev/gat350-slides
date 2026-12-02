@@ -636,7 +636,23 @@
     </div>
   </section>
 
-  <!-- 26 aspect ratio -->
+    <!-- 26 render loop: one ray per pixel -->
+  <section class="slide" data-id="loop">
+    <h2 class="rise" style="--i:0"><span class="n">RENDER LOOP</span>One ray for every pixel</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) 560px;gap:28px;margin-top:16px">
+      <div class="stack rise" style="--i:1;gap:12px">
+        <div><div class="codeHead"><span>Main.cpp</span><span class="hint">→ one line at a time</span></div><pre class="src xs" data-code="cLoop" id="lpCode"></pre></div>
+        <div class="acts" id="lpBtns"><button class="btn sm" data-a="line">next line</button><button class="btn sm" data-a="pixel">next pixel</button><button class="btn sm" data-a="row">next row</button><button class="btn sm" data-a="run" id="lpRun">▶ run all</button><button class="btn sm" data-a="reset">reset</button></div>
+        <div class="card readout" id="lpRead" style="font-size:15px;line-height:1.5;padding:10px 16px"></div>
+      </div>
+      <div class="stack rise" style="--i:2;gap:14px">
+        <div class="stage-box" style="height:420px"><canvas id="lpImg"></canvas><div class="cap" id="lpCap"></div></div>
+        <div class="stage-box grabbable" style="height:226px"><canvas id="lpCv"></canvas><div class="cap r top">drag to orbit</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 27 aspect ratio -->
   <section class="slide" data-id="aspect">
     <div class="two" style="grid-template-columns:minmax(0,.62fr) minmax(0,1.38fr);gap:34px">
       <div class="stack" style="gap:12px">
@@ -653,7 +669,7 @@
     </div>
   </section>
 
-  <!-- 27 first image: the sky -->
+  <!-- 28 first image: the sky -->
   <section class="slide" data-id="sky">
     <h2 class="rise" style="--i:0"><span class="n">FIRST IMAGE</span>A color for every ray: the sky</h2>
     <div style="display:grid;grid-template-columns:640px minmax(0,1fr);gap:28px;margin-top:20px">
@@ -668,7 +684,7 @@
     </div>
   </section>
 
-  <!-- 28 recap -->
+  <!-- 29 recap -->
   <section class="slide" data-id="recap">
     <canvas class="bg" id="rcBg"></canvas>
     <div class="vignette"></div>
@@ -762,6 +778,26 @@ void Camera::CalculateViewport()
     ray.direction = m_lowerLeft + (m_horizontal * uv.x) + (m_vertical * uv.y) - m_eye;
 
     return ray;
+}</script>
+<script type="text/plain" id="cLoop">// generate rays into viewport
+for (int y = 0; y < HEIGHT; y++)
+{
+    for (int x = 0; x < WIDTH; x++)
+    {
+        // convert pixels to normalized uv coordinates
+        float u = (x + 0.5f) / WIDTH;
+        float v = 1 - ((y + 0.5f) / HEIGHT);
+        glm::vec2 uv{ u, v };
+
+        // generate ray from camera through viewport
+        Ray ray = camera.GetRay(uv);
+
+        // get color from ray
+        glm::vec3 color = RayColor(ray);
+
+        // set the framebuffer pixel
+        framebuffer.SetPixel(x, y, color);
+    }
 }</script>
 <script type="text/plain" id="cRayColor">glm::vec3 RayColor(const Ray& ray)
 {

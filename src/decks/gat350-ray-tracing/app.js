@@ -206,7 +206,7 @@ function whitted(cv,{yaw=.35,pitch=.28,dist=7.2,split=-1,depth=4,shadows=1,raste
 function rtBg(id){ const cv=$(id); let t=0;
   return { enter(){}, tick(dt){ t+=dt/1000; whitted(cv,{yaw:.35+t*.08,pitch:.25,dist:7.6,dim:.75,scale:.5}); } }; }
 A.title=rtBg("tiBg"); A.recap=rtBg("rcBg");
-$("rcChips").innerHTML=["rasterization","ray tracing","object order","image order","shadow ray","reflection ray","refraction ray","P(t) = o + t·d","backward ray tracing","view plane","nearest hit","recursion · max depth","Whitted (1980)","distributed (1984)","path tracing (1986)","samples per pixel","Ray: origin + direction","SDL_Color 0–255","vec3 color 0.0–1.0","clamp × 255","framebuffer","y * width + x","pitch","lowerLeft","pixel → uv","aspect ratio"]
+$("rcChips").innerHTML=["rasterization","ray tracing","object order","image order","shadow ray","reflection ray","refraction ray","P(t) = o + t·d","backward ray tracing","view plane","nearest hit","recursion · max depth","Whitted (1980)","distributed (1984)","path tracing (1986)","samples per pixel","Ray: origin + direction","SDL_Color 0–255","vec3 color 0.0–1.0","clamp × 255","framebuffer","y * width + x","pitch","lowerLeft","pixel → uv","one ray per pixel","aspect ratio"]
   .map(t=>`<span class="tag t-y">${t}</span>`).join("");
 
 /* ---------- holy grail: rasterized | ray traced ---------- */
@@ -803,6 +803,59 @@ A.getray=(()=>{ const iv=$("grImg"), cv=$("grCv"), st=orbit(cv,{yaw:1.05,pitch:.
       const r=R("pixel (x, y)",`(<b>${px}</b>, <b>${py}</b>)`)+R("u = (x + 0.5) / 800",`<b>${u.toFixed(3)}</b>`)+R("v = 1 − (y + 0.5) / 600",`<b>${v.toFixed(3)}</b> <span class="muted">flip: y goes down, v goes up</span>`)
         +R("lowerLeft","(−1.33, −1, −1)")+R("<span class='cR'>+ horizontal · u</span>",`<span class="cR">(${fmt(2*a*u,2)}, 0, 0)</span>`)+R("<span class='cG'>+ vertical · v</span>",`<span class="cG">(0, ${fmt(2*v,2)}, 0)</span>`)+R("− eye = <b>direction</b>",`<b>${v3s(dir)}</b>`);
       if(r!==last){ $("grRead").innerHTML=r; last=r; } } }; })();
+
+/* ---------- render loop: one ray for every pixel ---------- */
+A.loop=(()=>{ const iv=$("lpImg"), cv=$("lpCv"), pre=$("lpCode"), st=orbit(cv,{yaw:1.05,pitch:.28},{minP:-.3,maxP:1.3}), FW=32, FH=24, N=FW*FH, a=FW/FH, white=[1,1,1], blue=[.5,.7,1];
+  let n=0, ph=0, run=false, acc=0, runT=0, last="";
+  // the same math as the C++: uv, GetRay, RayColor
+  function trace(px,py){ const u=(px+.5)/FW, v=1-(py+.5)/FH, {h,v:V,ll}=camVP(a), dir=add3(add3(ll,mul3(h,u)),mul3(V,v)), d=V3.norm(dir), t=(d[1]+1)*.5;
+    return {u,v,dir,c:white.map((w,i)=>w+(blue[i]-w)*t)}; }
+  const COL=[]; for(let i=0;i<N;i++) COL.push(trace(i%FW,Math.floor(i/FW)).c);
+  const LINES=[[[2,2],[4,4]],[[7,9]],[[12,12]],[[15,15]],[[18,18]]], RUNL=[[2,2],[4,4],[7,9],[12,12],[15,15],[18,18]];
+  const painted=i=>i<n||(i===n&&ph===4), done=()=>n>=N-1&&ph===4;
+  function setRun(on){ run=on&&!done(); acc=0; runT=0; $("lpRun").classList.toggle("on",run); $("lpRun").textContent=run?"❚❚ pause":"▶ run all"; }
+  function act(k){
+    if(k==="reset"){ n=0; ph=0; setRun(false); }
+    else if(k==="run"){ if(done()){ n=0; ph=0; } setRun(!run); return; }
+    else { setRun(false); if(done()) return;
+      if(k==="line"){ if(ph<4) ph++; else { n++; ph=0; } }
+      else if(k==="pixel"){ if(ph<4) ph=4; else { n++; ph=4; } }
+      else if(k==="row"){ const end=(Math.floor(n/FW)+1)*FW-1; if(n<end||ph<4){ n=end; ph=4; } else { n=Math.min(N-1,n+FW); ph=4; } } }
+    last=""; }
+  $("lpBtns").querySelectorAll("button").forEach(b=>b.onclick=()=>act(b.dataset.a));
+  const R=(a,b,on=true)=>`<div class="mrow" style="grid-template-columns:270px 1fr;${on?"":"opacity:.3"}"><span>${a}</span><span>${on?b:"—"}</span></div>`;
+  return { enter(d){ n=0; ph=0; setRun(false); st.yaw=1.05; st.pitch=.28; last=""; if(d<0){ n=N-1; ph=4; } },
+    step(){ if(run){ n=N-1; ph=4; setRun(false); last=""; return true; } if(done()) return false;
+      if(n===0&&ph<4){ act("line"); return true; } setRun(true); return true; },
+    back(){ if(n===0&&ph===0) return false; act("reset"); return true; },
+    tick(dt){
+      if(run){ runT+=dt/1000; acc+=Math.min(900,3+40*runT*runT)*dt/1000; while(acc>=1&&run){ acc--; if(ph<4) ph=4; else if(n<N-1) n++; if(done()) setRun(false); } last=""; }
+      const px=n%FW, py=Math.floor(n/FW), r=trace(px,py), cur=run?4:ph;
+      // the framebuffer
+      fitCanvas(iv); let x=ctxOf(iv), W=iv.offsetWidth, H=iv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const cw=W/FW, ch=H/FH;
+      for(let i=0;i<N;i++){ const ix=i%FW, iy=Math.floor(i/FW); x.fillStyle=painted(i)?rgbOf(COL[i]):"#16161b"; x.fillRect(ix*cw+.5,iy*ch+.5,cw-1,ch-1); }
+      x.strokeStyle="rgba(255,194,14,.3)"; x.lineWidth=1; x.strokeRect(0,py*ch+.5,W,ch-1);
+      x.strokeStyle=Y; x.lineWidth=3; x.strokeRect(px*cw+1.5,py*ch+1.5,cw-3,ch-3);
+      if(cur>=1){ dot(x,(px+.5)*cw,(py+.5)*ch,3.5,Y); }
+      $("lpCap").textContent=`WIDTH ${FW} × HEIGHT ${FH}`;
+      // the rays in 3D
+      fitCanvas(cv); x=ctxOf(cv); W=cv.offsetWidth; H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const P=view3(W,H,st.yaw,st.pitch,72,[.55,.22,-.9]), {h,v:V,ll,eye}=camVP(a), at=(u,v)=>add3(add3(ll,mul3(h,u)),mul3(V,v));
+      for(let i=0;i<N;i++) if(painted(i)){ const ix=i%FW, iy=Math.floor(i/FW), u0=ix/FW, u1=(ix+1)/FW, v0=1-(iy+1)/FH, v1=1-iy/FH;
+        poly3(x,P,[at(u0,v0),at(u1,v0),at(u1,v1),at(u0,v1)],rgbOf(COL[i])); }
+      drawCamScene(x,P,a,1,{dims:false});
+      const k0=Math.max(0,n-(run?24:6)); for(let i=k0;i<n;i++){ const q=trace(i%FW,Math.floor(i/FW)); line3(x,P,eye,mul3(q.dir,2.6),"rgba(255,194,14,.16)",1); }
+      if(cur>=2){ const pt=r.dir; line3(x,P,pt,mul3(pt,2.6),"rgba(255,194,14,.4)",2,[6,6]); line3(x,P,eye,pt,Y,3); dot3(x,P,pt,6,cur>=3?rgbOf(r.c):Y); }
+      else if(cur>=1) dot3(x,P,at(r.u,r.v),5,Y);
+      // code + readout
+      hlLines(pre,run?RUNL:LINES[ph]);
+      const bytes=r.c.map(v=>Math.floor(clamp(v,0,1)*255)), sw=`<span style="display:inline-block;width:20px;height:20px;border-radius:5px;vertical-align:-4px;margin-left:8px;border:1px solid #3a3a42;background:rgb(${bytes.join(",")})"></span>`;
+      const html=R("pixel (x, y)",`(<b>${px}</b>, <b>${py}</b>)`)+R("uv",`(<b>${r.u.toFixed(3)}</b>, <b>${r.v.toFixed(3)}</b>)`,cur>=1)
+        +R("GetRay → direction",`<b>${v3s(r.dir)}</b>`,cur>=2)+R("RayColor → color",`${v3s(r.c)}${sw}`,cur>=3)
+        +R("SetPixel → m_pixels[y·32 + x]",`[<b>${n}</b>] = (${bytes.join(", ")}, 255)`,cur>=4)
+        +`<div style="font-size:14px;color:var(--mute);margin-top:4px">rays cast: <b style="color:var(--ink)">${n+(cur>=2?1:0)}</b> / ${N} · ${run?"running…":done()?"done: every pixel got its own ray":"the inner loop runs once per pixel, row by row"}<br>an 800 × 600 window casts <b style="color:var(--ink)">480,000</b> rays every frame</div>`;
+      if(html!==last){ $("lpRead").innerHTML=html; last=html; } } }; })();
 
 /* ---------- aspect ratio: the same scene with and without the fix ---------- */
 const SRC_ASPECT=`
