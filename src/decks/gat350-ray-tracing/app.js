@@ -206,7 +206,7 @@ function whitted(cv,{yaw=.35,pitch=.28,dist=7.2,split=-1,depth=4,shadows=1,raste
 function rtBg(id){ const cv=$(id); let t=0;
   return { enter(){}, tick(dt){ t+=dt/1000; whitted(cv,{yaw:.35+t*.08,pitch:.25,dist:7.6,dim:.75,scale:.5}); } }; }
 A.title=rtBg("tiBg"); A.recap=rtBg("rcBg");
-$("rcChips").innerHTML=["rasterization","ray tracing","object order","image order","shadow ray","reflection ray","refraction ray","P(t) = o + t·d","backward ray tracing","view plane","nearest hit","recursion · max depth","Whitted (1980)","distributed (1984)","path tracing (1986)","samples per pixel"]
+$("rcChips").innerHTML=["rasterization","ray tracing","object order","image order","shadow ray","reflection ray","refraction ray","P(t) = o + t·d","backward ray tracing","view plane","nearest hit","recursion · max depth","Whitted (1980)","distributed (1984)","path tracing (1986)","samples per pixel","Ray: origin + direction","SDL_Color 0–255","vec3 color 0.0–1.0","clamp × 255","framebuffer","y * width + x","pitch","lowerLeft","pixel → uv","aspect ratio"]
   .map(t=>`<span class="tag t-y">${t}</span>`).join("");
 
 /* ---------- holy grail: rasterized | ray traced ---------- */
@@ -537,6 +537,330 @@ A.types=(()=>{ const cv=$("tyCv"); let mode=2, frame=0, a=null, b=null;
         GL.bindTarget(b); GL.tex(0,a.tex); GL.use(P.fam,{uRes:[w,h],uMode:mode,uFrame:frame,uPrev:0}); GL.draw();
         GL.bindTarget(null,w,h); GL.tex(0,b.tex); GL.use(P.show,{uTex:0}); GL.draw(); [a,b]=[b,a]; frame++; });
       $("tySpp").textContent=comma(frame); } }; })();
+/* =================== PART 2: building the ray tracer =================== */
+A.part2=rtBg("p2Bg");
+
+/* ---------- code listings: highlight + line helpers ---------- */
+const KW=new Set("struct class public private return void const static if else for while true false nullptr bool int float auto operator inline sizeof using default this constexpr typedef throw".split(" "));
+const TY=/^(Uint8|Ray|Camera|Framebuffer|Renderer|vec2|vec3|vec4|vector|SDL_[A-Z][A-Za-z]*[a-z][A-Za-z]*)$/;
+function highlight(src){
+  return src.split("\n").map(line=>{
+    let out="", m; const re=/(\/\/.*$)|("[^"]*")|(\b0x[0-9A-Fa-f]+\b|\b\d+(?:\.\d+)?f?\b)|([A-Za-z_][A-Za-z0-9_]*)|([^A-Za-z0-9_"\/]+|\/)/g;
+    while((m=re.exec(line))){
+      if(m[1]) out+=`<span class="c">${esc(m[1])}</span>`;
+      else if(m[2]) out+=`<span class="s">${esc(m[2])}</span>`;
+      else if(m[3]) out+=`<span class="nu">${m[3]}</span>`;
+      else if(m[4]){ const w=m[4], next=line.slice(re.lastIndex).trimStart()[0];
+        if(KW.has(w)) out+=`<span class="kw">${w}</span>`;
+        else if(/^SDL_[A-Z0-9_]+$/.test(w)) out+=`<span class="k2">${w}</span>`;
+        else if(TY.test(w)) out+=`<span class="ty">${w}</span>`;
+        else if(next==="(") out+=`<span class="fn">${w}</span>`;
+        else out+=w; }
+      else out+=esc(m[5]);
+    }
+    return `<span class="ln">${out||" "}</span>`;
+  }).join("");
+}
+const CODE=id=>$(id).textContent;
+function setCode(pre,src){ pre.innerHTML=highlight(src); pre._lines=[...pre.querySelectorAll(".ln")]; }
+document.querySelectorAll("pre.src[data-code]").forEach(p=>setCode(p,CODE(p.dataset.code)));
+// highlight line ranges [[a,b],...] (1-based); empty = no dimming
+function hlLines(pre,ranges){
+  pre.classList.toggle("dim",ranges.length>0);
+  pre._lines.forEach((l,i)=>l.classList.toggle("hl",ranges.some(([a,b])=>i+1>=a&&i+1<=b)));
+}
+// hover a line to explain it: tips = [[a,b,html],...], the smallest matching range wins
+function codeTips(pre,tipEl,tips,idle){
+  tipEl.innerHTML=idle;
+  pre._lines.forEach((l,i)=>{
+    const n=i+1, cands=tips.filter(t=>n>=t[0]&&n<=t[1]).sort((p,q)=>(p[1]-p[0])-(q[1]-q[0]));
+    if(!cands.length) return;
+    l.classList.add("hov");
+    l.addEventListener("mouseenter",()=>{ const t=cands[0]; hlLines(pre,[[t[0],t[1]]]); tipEl.innerHTML=t[2]; });
+  });
+  pre.addEventListener("mouseleave",()=>{ hlLines(pre,[]); tipEl.innerHTML=idle; });
+}
+
+/* ---------- tiny orthographic 3D for diagrams ---------- */
+const add3=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]], mul3=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
+const v3s=v=>`(${v.map(n=>fmt(Math.abs(n)<5e-4?0:n,2)).join(", ")})`;
+function view3(W,H,yaw,pitch,scale,center=[0,0,0]){
+  const cy=Math.cos(yaw), sy=Math.sin(yaw), cp=Math.cos(pitch), sp=Math.sin(pitch);
+  return p=>{ const x=p[0]-center[0], y=p[1]-center[1], z=p[2]-center[2], x1=x*cy-z*sy, z1=x*sy+z*cy;
+    return [W/2+x1*scale, H/2-(y*cp-z1*sp)*scale]; }; }
+function line3(x,P,a,b,col,w=2,dash){ const p=P(a), q=P(b); x.strokeStyle=col; x.lineWidth=w; x.setLineDash(dash||[]); x.beginPath(); x.moveTo(...p); x.lineTo(...q); x.stroke(); x.setLineDash([]); }
+function arrow3(x,P,a,b,col,w=3,head=12,dash){ const p=P(a), q=P(b); if(Math.hypot(q[0]-p[0],q[1]-p[1])<3) return;
+  if(dash){ const ang=Math.atan2(q[1]-p[1],q[0]-p[0]); x.setLineDash(dash); x.strokeStyle=col; x.lineWidth=w; x.beginPath(); x.moveTo(...p); x.lineTo(q[0]-Math.cos(ang)*head*.6,q[1]-Math.sin(ang)*head*.6); x.stroke(); x.setLineDash([]);
+    x.fillStyle=col; x.beginPath(); x.moveTo(...q); x.lineTo(q[0]-Math.cos(ang-.4)*head,q[1]-Math.sin(ang-.4)*head); x.lineTo(q[0]-Math.cos(ang+.4)*head,q[1]-Math.sin(ang+.4)*head); x.closePath(); x.fill(); return; }
+  arrow2d(x,p[0],p[1],q[0],q[1],col,w,head); }
+function poly3(x,P,pts,fill,stroke,w=2){ x.beginPath(); pts.map(P).forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p)); x.closePath(); if(fill){ x.fillStyle=fill; x.fill(); } if(stroke){ x.strokeStyle=stroke; x.lineWidth=w; x.stroke(); } }
+function label3(x,P,p,t,col,size=14,dx=0,dy=0,align="left"){ const q=P(p); label(x,t,q[0]+dx,q[1]+dy,col,size,align); }
+function dot3(x,P,p,r,fill){ const q=P(p); dot(x,q[0],q[1],r,fill); }
+// the course camera: eye at the origin looking down -z, view plane 1 unit away, height 2, width 2·aspect
+function camVP(aspect){ return {h:[2*aspect,0,0],v:[0,2,0],ll:[-aspect,-1,-1],eye:[0,0,0]}; }
+const rgbOf=c=>`rgb(${c.map(v=>Math.floor(clamp(v,0,1)*255)).join(",")})`;
+
+/* ---------- the ray: P(t) = origin + direction · t ---------- */
+A.ray=(()=>{ const cv=$("raCv"), st=orbit(cv,{yaw:.62,pitch:.34},{minP:-.2,maxP:1.3}); let t=3, d=[1,0,0], o=[0,0,0], lastR="";
+  const DIRS=[[1,0,0],[.6,.8,0],[.48,.36,.8]], ORGS=[[0,0,0],[-2,1,0]];
+  const tS=slider("raT",v=>v.toFixed(1),v=>t=v);
+  const setD=tabs($("raDir"),k=>d=DIRS[+k]), setO=tabs($("raOrg"),k=>o=ORGS[+k]);
+  return { enter(){ st.yaw=.62; st.pitch=.34; st.moved=false; d=DIRS[0]; o=ORGS[0]; setD("0"); setO("0"); tS.set(3); },
+    tick(){ fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const P=view3(W,H,st.yaw,st.pitch,50,[3.5,1.4,1.5]);
+      // floor grid (y = 0)
+      for(let g=-3;g<=11;g++) line3(x,P,[g,0,-3],[g,0,6],"#1d1d22",1);
+      for(let g=-3;g<=6;g++) line3(x,P,[-3,0,g],[11,0,g],"#1d1d22",1);
+      // axes
+      [[[1,0,0],RED,"x",11],[[0,1,0],GREEN,"y",6],[[0,0,1],BLUE,"z",6]].forEach(([a,c,n,L])=>{ line3(x,P,mul3(a,-2),[0,0,0],c+"55",1.5,[4,5]); arrow3(x,P,[0,0,0],mul3(a,L),c+"aa",2,10); label3(x,P,mul3(a,L),n,c,16,8,-6); });
+      // the ray to infinity, ticks at whole t
+      const at=s=>add3(o,mul3(d,s)), p=at(t);
+      line3(x,P,o,at(13),"rgba(177,140,255,.35)",2,[6,6]); label3(x,P,at(13),"→ ∞",PURPLE,15,6,5);
+      for(let s=1;s<=12;s++){ const big=s===3||s===7; dot3(x,P,at(s),big?4:2.5,big?INK:MUTE); if(big) label3(x,P,at(s),`t = ${s}`,MUTE,13,-18,22); }
+      line3(x,P,o,p,Y,4);
+      if(Math.abs(p[1])>.05){ line3(x,P,p,[p[0],0,p[2]],"rgba(255,194,14,.4)",1.5,[3,4]); dot3(x,P,[p[0],0,p[2]],3,"rgba(255,194,14,.5)"); }
+      arrow3(x,P,o,at(1),PURPLE,5,16); label3(x,P,at(.5),"direction",PURPLE,15,2,-14);
+      dot3(x,P,o,7,INK); label3(x,P,o,"origin",INK,15,-12,22,"right");
+      dot3(x,P,p,8,Y); label3(x,P,p,"P(t)",Y,17,12,-10);
+      $("raCap").textContent=`t = ${t.toFixed(1)} · the point is ${t.toFixed(1)} units from the origin`;
+      const r=`<span class="k">a point on the ray</span>P(t) = origin + <span class="cP">direction</span> · <b>t</b><br>= ${v3s(o)} + <span class="cP">${v3s(d)}</span> · <b>${t.toFixed(1)}</b><br>= <b>${v3s(p)}</b><div class="muted" style="font-size:15px;margin-top:6px">direction has length 1, so t is the distance</div>`;
+      if(r!==lastR){ $("raRead").innerHTML=r; lastR=r; } } }; })();
+
+/* ---------- Ray.h: hover to explain ---------- */
+codeTips($("rhCode"),$("rhTip"),[
+  [6,6,"<span class='k'>origin</span>Where the ray starts. For camera rays, that's the <b>eye</b>."],
+  [7,7,"<span class='k'>direction</span>Which way it goes. Unit length makes <b>t</b> a distance, but it doesn't have to be: <code>GetRay</code> returns an un-normalized direction, and <code>RayColor</code> normalizes it."],
+  [9,9,"<span class='k'>Ray() = default</span>An empty ray. glm doesn't zero a <code>vec3</code> by default, so set <b>both</b> members before you use it (<code>GetRay</code> does)."],
+  [10,13,"<span class='k'>constructor</span>Build a ray in one line: <code>Ray ray{ origin, direction };</code>"],
+  [15,15,"<span class='k'>At(t)</span>The point at distance t. It just calls the <code>*</code> operator below, so <code>ray.At(t)</code> and <code>ray * t</code> give the <b>same point</b>."],
+  [16,16,"<span class='k'>operator *</span>The ray equation itself: <b>origin + direction · t</b>."]],
+  "Hover a line of <b>Ray.h</b>. The whole struct is two vectors and the equation <b>origin + direction · t</b>.");
+A.rayh={ enter(){ hlLines($("rhCode"),[]); } };
+
+/* ---------- two kinds of color ---------- */
+A.color=(()=>{ const val=[.84,.47,.13], CH=["r","g","b","a"], CC=["cR","cG","cB","muted"], BC=["bR","bG","bB","bA"], CSS=[RED,GREEN,BLUE];
+  $("coSdl").innerHTML=CH.map((c,i)=>`<div class="crow"><span class="${CC[i]}">${c}</span><div class="bits" id="coBits${i}"></div><b id="coByte${i}"></b></div>`).join("");
+  $("coVec").innerHTML=CH.slice(0,3).map((c,i)=>`<div class="vrow"><span class="${CC[i]}">${c}</span><div class="bar"><i id="coBar${i}" style="background:${CSS[i]}"></i></div><b id="coF${i}"></b></div>`).join("");
+  function upd(){ const bytes=[...val.map(v=>Math.floor(clamp(v,0,1)*255)),255];
+    bytes.forEach((b,i)=>{ $("coBits"+i).innerHTML=[...Array(8)].map((_,k)=>{ const on=(b>>(7-k))&1; return `<span class="${on?BC[i]:"bX"}">${on}</span>`; }).join(""); $("coByte"+i).textContent=b; });
+    val.forEach((v,i)=>{ $("coBar"+i).style.width=(v*100)+"%"; $("coF"+i).textContent=v.toFixed(2); });
+    setCode($("coVecCode"),`glm::vec3 color{ ${val.map(v=>v.toFixed(2)+"f").join(", ")} };`);
+    $("coSw").style.background=rgbOf(val); }
+  const S=["coR","coG","coB"].map((id,i)=>slider(id,v=>v.toFixed(2),v=>{ val[i]=v; upd(); }));
+  return { enter(){ [.84,.47,.13].forEach((v,i)=>S[i].set(v)); } }; })();
+
+/* ---------- color conversion: clamp, × 255, cast ---------- */
+A.convert=(()=>{ const cv=$("cvCv"), pre=$("cvCode"); let v=1.2, noClamp=false, last="";
+  const SRC=CODE("cToPixel"), SRC_NC=SRC.replace("glm::clamp(color, 0.0f, 1.0f) * 255.0f;","color * 255.0f;           // no clamp!");
+  const vS=slider("cvV",x=>x.toFixed(3),x=>v=x);
+  $("cvPre").querySelectorAll("button").forEach(b=>b.onclick=()=>vS.set(+b.dataset.v));
+  function setNC(on){ noClamp=on; setCode(pre,on?SRC_NC:SRC); $("cvClamp").classList.toggle("on",on); $("cvClamp").textContent=on?"put the clamp back":"remove the clamp"; last=""; }
+  $("cvClamp").onclick=()=>setNC(!noClamp);
+  $("cvTip").innerHTML="<b>1.</b> clamp each channel into 0.0 – 1.0 &nbsp; <b>2.</b> scale to 0 – 255 &nbsp; <b>3.</b> cast to <code>Uint8</code>: the fraction is <b>dropped</b>, not rounded. Alpha is always 255.";
+  const wrap=n=>((n%256)+256)%256;
+  return { enter(){ setNC(false); vS.set(1.2); },
+    tick(){ fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const L=60, R=W-40, X=f=>L+(f+.5)/2*(R-L), y1=78, y2=190;
+      const c=noClamp?v:clamp(v,0,1), scaled=c*255, trunc=Math.trunc(scaled), byte=noClamp?wrap(trunc):trunc, bad=noClamp&&(v<0||v>1);
+      // float line with the valid band
+      x.fillStyle="rgba(255,194,14,.08)"; x.fillRect(X(0),y1-26,X(1)-X(0),52);
+      const g=x.createLinearGradient(X(0),0,X(1),0); g.addColorStop(0,"#000"); g.addColorStop(1,RED); x.fillStyle=g; x.fillRect(X(0),y1-5,X(1)-X(0),10);
+      x.strokeStyle=MUTE; x.lineWidth=1.5; x.beginPath(); x.moveTo(L,y1); x.lineTo(R,y1); x.stroke();
+      [-.5,0,.5,1,1.5].forEach(f=>{ x.beginPath(); x.moveTo(X(f),y1-8); x.lineTo(X(f),y1+8); x.stroke(); label(x,fmt(f,1),X(f),y1+28,f===0||f===1?INK:MUTE,13,"center"); });
+      label(x,"float",8,y1+5,MUTE,13); label(x,"valid 0.0 – 1.0",(X(0)+X(1))/2,y1-34,Y,13,"center");
+      // byte line under the valid band
+      x.strokeStyle=MUTE; x.beginPath(); x.moveTo(X(0),y2); x.lineTo(X(1),y2); x.stroke();
+      [0,64,128,191,255].forEach(b=>{ const px=X(b/255); x.beginPath(); x.moveTo(px,y2-6); x.lineTo(px,y2+6); x.stroke(); label(x,b,px,y2+24,MUTE,13,"center"); });
+      label(x,"Uint8",8,y2+5,MUTE,13);
+      // markers + the path from float to byte
+      const fx=X(clamp(v,-.5,1.5)), cx=X(clamp(c,-.5,1.5)), bx=X(byte/255);
+      if(!noClamp&&c!==v){ arrow2d(x,fx,y1+16,cx,y1+16,Y,2,9); }
+      x.setLineDash([4,4]); x.strokeStyle=bad?RED:Y; x.lineWidth=1.5; x.beginPath(); x.moveTo(cx,y1+8); x.lineTo(bx,y2-10); x.stroke(); x.setLineDash([]);
+      dot(x,fx,y1,8,BLUE); label(x,v.toFixed(3),fx,y1-14,BLUE,13,"center");
+      dot(x,bx,y2,8,bad?RED:Y); label(x,byte,bx,y2-16,bad?RED:Y,14,"center");
+      const r=`<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="cB">${v.toFixed(3)}</span> → ${noClamp?`<span class="muted">no clamp</span>`:`clamp <b>${fmt(c,3)}</b>`} → × 255 <b>${scaled.toFixed(2)}</b> → <code>Uint8</code> <b style="color:${bad?RED:Y}">${byte}</b>
+        <span style="display:inline-block;width:34px;height:34px;border-radius:7px;border:1px solid #3a3a42;background:rgb(${byte},0,0)"></span></div>
+        <div style="font-size:15px;margin-top:6px;color:${bad?RED:MUTE}">${bad?`${trunc} doesn't fit in a byte: that's undefined behavior. On x64 it usually wraps around to ${byte}, so the pixel comes out the wrong brightness.`:scaled%1>0?`the cast drops .${scaled.toFixed(2).split(".")[1]}: only exactly 1.0 gives 255`:`nothing lost`}</div>`;
+      if(r!==last){ $("cvRead").innerHTML=r; last=r; hlLines(pre,(noClamp||c!==v)?[[3,3]]:[[6,6]]); } } }; })();
+
+/* ---------- framebuffer: memory → texture → window ---------- */
+(()=>{ const pre=$("fpCode"), tip=$("fpTip"), nodes=[...$("fpFlow").querySelectorAll(".fn")], arrs=[...$("fpFlow").querySelectorAll(".ar")];
+  const CTOR=CODE("cFbCtor"), PRES="// Main.cpp: after every pixel is set\nframebuffer.Update();\nrenderer.Present(framebuffer.GetTexture());\n\n// Renderer.cpp\n"+CODE("cPresent");
+  const STEPS=[{file:"Framebuffer.cpp · constructor",src:CTOR,lines:[[4,4]],tip:"<b>m_pixels</b> lives in CPU memory: one <code>SDL_Color</code> per pixel, <code>width × height</code> of them, all black to start. <code>SetPixel</code> and <code>Clear</code> only ever write <b>here</b>."},
+    {file:"Framebuffer.cpp · constructor",src:CTOR,lines:[[6,12],[17,17]],tip:"<b>m_texture</b> lives on the GPU. <code>RGBA32</code> stores bytes in r, g, b, a order: the <b>same layout as SDL_Color</b>, so the vector copies in as is. <code>STREAMING</code>: we'll change it every frame. <code>BLENDMODE_NONE</code>: copy, don't blend."},
+    {file:"Framebuffer.cpp · Update()",src:CODE("cUpdate"),lines:[[3,8]],tip:"<b>Update()</b> copies the whole vector into the texture, once per frame. The last argument is the <b>pitch</b>: how many bytes one row takes (two slides on)."},
+    {file:"Main.cpp + Renderer.cpp",src:PRES,lines:[[2,3],[8,9]],tip:"<b>Present()</b> draws the texture to fill the window, then shows the finished frame. The ray tracer never touches the window directly."}];
+  let k=0, cur=null;
+  function show(){ const s=STEPS[k]; if(cur!==s.src){ setCode(pre,s.src); cur=s.src; } hlLines(pre,s.lines); tip.innerHTML=s.tip; $("fpFile").textContent=s.file;
+    nodes.forEach((n,i)=>{ n.classList.toggle("on",i<=k); n.classList.toggle("cur",i===k); }); arrs.forEach((a,i)=>a.classList.toggle("on",i<k)); }
+  A.fbpipe={ enter(d){ k=d<0?3:0; show(); }, step(){ if(k>=3) return false; k++; show(); return true; }, back(){ if(k<=0) return false; k--; show(); return true; } }; })();
+
+/* ---------- SetPixel: (x, y) → y * width + x ---------- */
+A.setpixel=(()=>{ const cv=$("spCv"), sv=$("spStrip"), pre=$("spCode"), NX=16, NY=10; let hov=null, set=new Set(), last="", G=null;
+  function geo(W,H){ const cs=Math.min((W-110)/NX,(H-80)/NY), gw=cs*NX, gh=cs*NY; return {cs,x0:(W-gw)/2,y0:(H-gh)/2-8}; }
+  cv.addEventListener("pointermove",e=>{ if(!G) return; const [mx,my]=localXY(e,cv); hov=[Math.floor((mx-G.x0)/G.cs),Math.floor((my-G.y0)/G.cs)]; });
+  cv.addEventListener("pointerleave",()=>{ hov=null; });
+  cv.addEventListener("pointerdown",()=>{ if(hov&&hov[0]>=0&&hov[0]<NX&&hov[1]>=0&&hov[1]<NY){ const i=hov[1]*NX+hov[0]; set.has(i)?set.delete(i):set.add(i); } });
+  return { enter(){ set=new Set(); hov=null; last=""; },
+    tick(dt,now){ fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; G=geo(W,H); x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const {cs,x0,y0}=G, p=hov||(()=>{ const i=Math.floor(now/260)%(NX*NY); return [i%NX,Math.floor(i/NX)]; })();
+      const ok=p[0]>=0&&p[0]<NX&&p[1]>=0&&p[1]<NY, idx=ok?p[1]*NX+p[0]:-1;
+      for(let j=0;j<NY;j++) for(let i=0;i<NX;i++){ const k=j*NX+i; x.fillStyle=set.has(k)?Y:(j%2?"#1f1f25":"#2a2a32"); x.fillRect(x0+i*cs+1,y0+j*cs+1,cs-2,cs-2); }
+      for(let i=0;i<NX;i+=3) label(x,i,x0+(i+.5)*cs,y0-8,MUTE,12,"center"); label(x,"x →",x0+NX*cs+8,y0+10,MUTE,12);
+      for(let j=0;j<NY;j++) label(x,j,x0-10,y0+(j+.5)*cs+4,MUTE,12,"right"); label(x,"y ↓",x0-36,y0+NY*cs+16,MUTE,12);
+      x.strokeStyle=ok?Y:RED; x.lineWidth=3; x.strokeRect(x0+p[0]*cs,y0+p[1]*cs,cs,cs);
+      if(!ok) label(x,"✕",x0+(p[0]+.5)*cs,y0+(p[1]+.5)*cs+6,RED,18,"center");
+      // memory strip
+      fitCanvas(sv); const s=ctxOf(sv), SW=sv.offsetWidth, cw=(SW-24)/(NX*NY), sx=12; s.fillStyle="#0d0d0f"; s.fillRect(0,0,SW,sv.offsetHeight);
+      for(let k=0;k<NX*NY;k++){ const j=Math.floor(k/NX); s.fillStyle=set.has(k)?Y:(j%2?"#24242b":"#3a3a44"); s.fillRect(sx+k*cw,30,cw-1,34); }
+      for(let j=0;j<NY;j++){ s.fillStyle=MUTE; s.fillRect(sx+j*NX*cw,26,1.5,42); label(s,`[${j*NX}]`,sx+j*NX*cw+3,20,MUTE,11); }
+      if(ok){ s.strokeStyle=Y; s.lineWidth=2.5; s.strokeRect(sx+idx*cw-1,28,cw+1,38); label(s,`[${idx}]`,clamp(sx+(idx+.5)*cw,20,SW-30),86,Y,13,"center"); }
+      const r=ok?`<span class="k">SetPixel(${p[0]}, ${p[1]}, color)</span>index = y * m_width + x<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; = ${p[1]} * ${NX} + ${p[0]} = <b>${idx}</b>`
+        :`<span class="k">SetPixel(${p[0]}, ${p[1]}, color)</span><span class="cR">outside the ${NX} × ${NY} buffer → return</span><br><span class="muted" style="font-size:15px">nothing is written, so no out-of-bounds crash</span>`;
+      if(r!==last){ $("spRead").innerHTML=r; hlLines(pre,ok?[[6,6]]:[[3,4]]); last=r; } } }; })();
+
+/* ---------- Clear + pitch ---------- */
+A.clearpitch=(()=>{ const cv=$("clCv"), pv=$("pcCv"), COLS=[[0,0,0],[.5,.7,1],[.85,.2,.15]], NX=16, NY=6; let cur=[0,0,0], next=null, t0=0, w=4, last="";
+  $("clBtns").querySelectorAll("button").forEach(b=>b.onclick=()=>{ if(next) cur=next; next=COLS[+b.dataset.k]; t0=performance.now(); });
+  const wS=slider("pcW",v=>v,v=>w=v);
+  hlLines($("pcCode"),[[7,7]]);
+  return { enter(){ cur=[.12,.12,.14]; next=null; wS.set(4); last=""; },
+    tick(dt,now){ // clear: fill slot by slot
+      fitCanvas(cv); let x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const n=NX*NY, done=next?Math.min(n,Math.floor((now-t0)/700*n)):n, cs=Math.min((W-40)/NX,(H-50)/NY), x0=(W-cs*NX)/2, y0=14;
+      for(let k=0;k<n;k++){ const c=next&&k<done?next:cur; x.fillStyle=rgbOf(c); x.fillRect(x0+(k%NX)*cs+1,y0+Math.floor(k/NX)*cs+1,cs-2,cs-2); }
+      if(next&&done<n){ const k=done; x.strokeStyle=Y; x.lineWidth=2; x.strokeRect(x0+(k%NX)*cs,y0+Math.floor(k/NX)*cs,cs,cs); }
+      if(next&&done>=n){ cur=next; next=null; }
+      const pc=next||cur; label(x,`every slot = ToPixel(color) = (${pc.map(v=>Math.floor(v*255)).join(", ")}, 255)`,W/2,H-12,MUTE,13,"center");
+      // pitch: two rows of w pixels, 4 bytes each
+      fitCanvas(pv); x=ctxOf(pv); W=pv.offsetWidth; H=pv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const bw=Math.min(15,(W-170)/(8*4)), rowW=w*4*bw, rx=64, BC=[RED,GREEN,BLUE,"#77757a"];
+      for(let r=0;r<2;r++){ const yy=34+r*96;
+        label(x,`row ${r}`,10,yy+20,MUTE,12);
+        for(let i=0;i<w*4;i++){ x.fillStyle=BC[i%4]+(r?"88":""); x.fillRect(rx+i*bw+1,yy,bw-2,30); }
+        for(let i=0;i<w;i++){ x.strokeStyle=INK; x.lineWidth=1.5; x.strokeRect(rx+i*4*bw,yy-1,4*bw,32); }
+        label(x,`starts at byte ${r*w*4}`,rx+rowW+10,yy+20,r?Y:MUTE,12); }
+      const by=74; x.strokeStyle=Y; x.lineWidth=2; x.beginPath(); x.moveTo(rx,by); x.lineTo(rx,by+8); x.lineTo(rx+rowW,by+8); x.lineTo(rx+rowW,by); x.stroke();
+      label(x,`pitch = ${w*4} bytes`,rx+rowW/2,by+26,Y,13,"center");
+      const r=`pitch = width × sizeof(SDL_Color) = ${w} × 4 = <b>${w*4}</b> bytes<br><span class="muted">800 × 600 window: pitch <b>3,200</b> bytes · whole buffer <b>1,920,000</b> bytes</span>`;
+      if(r!==last){ $("pcRead").innerHTML=r; last=r; } } }; })();
+
+/* ---------- view plane: CalculateViewport, step by step ---------- */
+function drawCamScene(x,P,a,k,{dims=true}={}){
+  const {h,v,ll,eye}=camVP(a), c=[ll,add3(ll,h),add3(add3(ll,h),v),add3(ll,v)];
+  if(k>=1){ poly3(x,P,c,"rgba(106,184,255,.08)",BLUE+"aa",2);
+    for(let i=1;i<8;i++) line3(x,P,add3(ll,mul3(h,i/8)),add3(add3(ll,mul3(h,i/8)),v),"rgba(106,184,255,.14)",1);
+    for(let j=1;j<6;j++) line3(x,P,add3(ll,mul3(v,j/6)),add3(add3(ll,mul3(v,j/6)),h),"rgba(106,184,255,.14)",1);
+    if(dims){ label3(x,P,add3(add3(ll,h),mul3(v,.5)),"height 2",BLUE,15,10,4); label3(x,P,add3(add3(ll,mul3(h,.5)),v),`width ${fmt(2*a,2)}`,BLUE,15,0,-12,"center"); } }
+  arrow3(x,P,eye,[0,0,-1],AMBER,3,12); label3(x,P,[0,0,-.7],"forward",AMBER,14,0,22,"center");
+  arrow3(x,P,eye,[0,.6,0],GREEN,3,11); label3(x,P,[0,.6,0],"up",GREEN,14,-10,-10);
+  arrow3(x,P,eye,[.6,0,0],RED,3,11); label3(x,P,[.6,0,0],"right",RED,14,6,16);
+  dot3(x,P,eye,7,INK); label3(x,P,eye,"eye",INK,14,-12,26);
+}
+A.viewplane=(()=>{ const cv=$("vpCv"), pre=$("vpCode"), tip=$("vpTip"), st=orbit(cv,{yaw:1.05,pitch:.3},{minP:-.3,maxP:1.3}), a=800/600; let k=0;
+  const LINES=[[[1,4]],[[8,9]],[[11,12]],[[14,16]]];
+  const TIPS=["<span class='k'>1 · camera axes</span>The eye sits at the origin and looks down <b class='y'>−z</b>. <code>right</code> and <code>up</code> finish the camera's own x and y.",
+    "<span class='k'>2 · view plane size</span>The plane sits <b>1 unit</b> in front of the eye. It's always <b>2</b> tall; its width is <b>2 × aspect</b> = 2 × 1.333 = <b>2.67</b>.",
+    "<span class='k'>3 · edge vectors</span><code>m_horizontal</code> = right × width = <b class='cR'>(2.67, 0, 0)</b>: the bottom edge. <code>m_vertical</code> = up × height = <b class='cG'>(0, 2, 0)</b>: the left edge.",
+    "<span class='k'>4 · lower left</span>Start at the eye, step <b class='y'>forward</b> onto the plane, go back <b class='cR'>half the width</b> and down <b class='cG'>half the height</b>: <b>lowerLeft = (−1.33, −1, −1)</b>. Every pixel is measured from here."];
+  function show(){ hlLines(pre,LINES[k]); tip.innerHTML=TIPS[k]; }
+  return { enter(d){ k=d<0?3:0; st.yaw=1.05; st.pitch=.3; show(); }, step(){ if(k>=3) return false; k++; show(); return true; }, back(){ if(k<=0) return false; k--; show(); return true; },
+    tick(){ fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const P=view3(W,H,st.yaw,st.pitch,170,[.1,0,-.6]), {h,v,ll}=camVP(a);
+      drawCamScene(x,P,a,k,{dims:k===1});
+      if(k>=2){ arrow3(x,P,ll,add3(ll,h),RED,4,14); label3(x,P,add3(ll,mul3(h,.5)),"horizontal",RED,15,-10,24,"right");
+        arrow3(x,P,ll,add3(ll,v),GREEN,4,14); label3(x,P,add3(ll,mul3(v,.75)),"vertical",GREEN,15,10,0); }
+      if(k>=3){ const f=[0,0,-1], p1=add3(f,mul3(h,-.5));
+        arrow3(x,P,[0,0,0],f,Y,2.5,11,[6,5]); arrow3(x,P,f,p1,RED,2.5,11,[6,5]); arrow3(x,P,p1,ll,GREEN,2.5,11,[6,5]);
+        dot3(x,P,ll,8,Y); label3(x,P,ll,"lowerLeft (−1.33, −1, −1)",Y,15,-14,5,"right"); } } }; })();
+
+/* ---------- pixel → uv → ray ---------- */
+A.getray=(()=>{ const iv=$("grImg"), cv=$("grCv"), st=orbit(cv,{yaw:1.05,pitch:.28},{minP:-.3,maxP:1.3}), WD=800, HT=600, a=WD/HT; let hov=null, last="";
+  iv.addEventListener("pointermove",e=>{ const [mx,my]=localXY(e,iv); hov=[clamp(Math.floor(mx/iv.offsetWidth*WD),0,WD-1),clamp(Math.floor(my/iv.offsetHeight*HT),0,HT-1)]; });
+  iv.addEventListener("pointerleave",()=>hov=null);
+  hlLines($("grCode"),[[6,6]]);
+  return { enter(){ hov=null; last=""; st.yaw=1.05; st.pitch=.28; },
+    tick(dt,now){ const px=hov?hov[0]:Math.round(400+330*Math.sin(now*.0006)), py=hov?hov[1]:Math.round(300+230*Math.sin(now*.00097+1));
+      const u=(px+.5)/WD, v=1-(py+.5)/HT, {h,v:V,ll,eye}=camVP(a), pt=add3(add3(ll,mul3(h,u)),mul3(V,v)), dir=pt;
+      // the window, in pixels
+      fitCanvas(iv); let x=ctxOf(iv), W=iv.offsetWidth, H=iv.offsetHeight; x.fillStyle="#141418"; x.fillRect(0,0,W,H);
+      x.strokeStyle="#22222a"; x.lineWidth=1; for(let i=1;i<16;i++){ x.beginPath(); x.moveTo(i*W/16,0); x.lineTo(i*W/16,H); x.stroke(); } for(let j=1;j<12;j++){ x.beginPath(); x.moveTo(0,j*H/12); x.lineTo(W,j*H/12); x.stroke(); }
+      const sx=(px+.5)/WD*W, sy=(py+.5)/HT*H;
+      x.strokeStyle="rgba(255,194,14,.35)"; x.setLineDash([4,4]); x.beginPath(); x.moveTo(sx,0); x.lineTo(sx,H); x.moveTo(0,sy); x.lineTo(W,sy); x.stroke(); x.setLineDash([]); dot(x,sx,sy,6,Y);
+      label(x,"pixel (0, 0)",26,18,MUTE,12); label(x,"pixel (799, 599)",W-26,H-10,MUTE,12,"right");
+      label(x,"uv (0, 0)",26,H-10,Y,12); label(x,"uv (1, 1)",W-26,18,Y,12,"right");
+      arrow2d(x,12,8,12,60,MUTE,1.5,8); label(x,"y",4,76,MUTE,12);
+      arrow2d(x,W-12,H-8,W-12,H-60,Y,1.5,8); label(x,"v",W-16,H-66,Y,12);
+      // the same ray in 3D
+      fitCanvas(cv); x=ctxOf(cv); W=cv.offsetWidth; H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const P=view3(W,H,st.yaw,st.pitch,120,[.2,0,-1.1]);
+      drawCamScene(x,P,a,1,{dims:false});
+      dot3(x,P,ll,5,INK); label3(x,P,ll,"lowerLeft",INK,13,-10,4,"right");
+      const p1=add3(ll,mul3(h,u)); arrow3(x,P,ll,p1,RED,3,11); label3(x,P,add3(ll,mul3(h,u*.5)),"horizontal · u",RED,13,0,22,"center");
+      arrow3(x,P,p1,pt,GREEN,3,11); label3(x,P,add3(p1,mul3(V,v*.5)),"vertical · v",GREEN,13,8,0);
+      line3(x,P,eye,mul3(dir,2.4),"rgba(255,194,14,.35)",2,[6,6]); line3(x,P,eye,pt,Y,3); dot3(x,P,pt,7,Y); label3(x,P,mul3(dir,2.4),"ray",Y,14,6,0);
+      const R=(a,b)=>`<div class="mrow" style="grid-template-columns:230px 1fr"><span>${a}</span><span>${b}</span></div>`;
+      const r=R("pixel (x, y)",`(<b>${px}</b>, <b>${py}</b>)`)+R("u = (x + 0.5) / 800",`<b>${u.toFixed(3)}</b>`)+R("v = 1 − (y + 0.5) / 600",`<b>${v.toFixed(3)}</b> <span class="muted">flip: y goes down, v goes up</span>`)
+        +R("lowerLeft","(−1.33, −1, −1)")+R("<span class='cR'>+ horizontal · u</span>",`<span class="cR">(${fmt(2*a*u,2)}, 0, 0)</span>`)+R("<span class='cG'>+ vertical · v</span>",`<span class="cG">(0, ${fmt(2*v,2)}, 0)</span>`)+R("− eye = <b>direction</b>",`<b>${v3s(dir)}</b>`);
+      if(r!==last){ $("grRead").innerHTML=r; last=r; } } }; })();
+
+/* ---------- aspect ratio: the same scene with and without the fix ---------- */
+const SRC_ASPECT=`
+uniform vec2 uRes; uniform float uAspect; out vec4 o;
+vec3 sky(vec3 d){ float t=(normalize(d).y+1.)*.5; return mix(vec3(1),vec3(.5,.7,1.),t); }
+float hitS(vec3 ro, vec3 rd, vec3 c, float r){ vec3 oc=ro-c; float b=dot(oc,rd), q=b*b-(dot(oc,oc)-r*r); if(q<0.) return -1.; return -b-sqrt(q); }
+void main(){
+  vec2 uv=gl_FragCoord.xy/uRes;                // GL's y already points up, like v
+  vec3 ll=vec3(-uAspect,-1.,-1.), H=vec3(2.*uAspect,0.,0.), V=vec3(0.,2.,0.);
+  vec3 rd=normalize(ll+H*uv.x+V*uv.y);
+  vec3 C=vec3(0.,-.1,-3.); float R=.7; vec3 L=normalize(vec3(-.5,1.,.6));
+  vec3 col=sky(rd);
+  float ts=hitS(vec3(0),rd,C,R), tf=rd.y<0.?-1./rd.y:-1.;
+  if(ts>0.){ vec3 n=(rd*ts-C)/R; col=vec3(.85,.3,.25)*(.2+.8*max(dot(n,L),0.))+sky(n)*.08; }
+  else if(tf>0.){ vec3 p=rd*tf; float c=mod(floor(p.x*2.)+floor(p.z*2.),2.); vec3 a=mix(vec3(.78),vec3(.38),c);
+    float s=hitS(p+vec3(0.,1e-3,0.),L,C,R)>0.?.3:1.; col=a*(.35+.65*s*L.y); col=mix(col,sky(rd),clamp((tf-5.)/25.,0.,1.)); }
+  o=vec4(col,1.); }`;
+if(GL){ try{ P.asp=GL.program(SRC_ASPECT); }catch(e){ console.error(e); } }
+A.aspect=(()=>{ const cv=$("asCv"), box=$("asBox"), WINS=[[800,600,"4:3"],[1920,1080,"16:9"],[600,600,"1:1"]]; let win=0, fix=false;
+  const setW=tabs($("asWin"),k=>{ win=+k; sync(); }), setC=tabs($("asCam"),k=>{ fix=k==="fix"; sync(); });
+  const row=(a,b)=>`<div class="mrow" style="grid-template-columns:150px 1fr"><span>${a}</span><span>${b}</span></div>`;
+  function sync(){ const [w,h,r]=WINS[win], ar=w/h, bw=Math.min(880,600*ar), bh=bw/ar; box.style.width=bw+"px"; box.style.height=bh+"px";
+    const cam=fix?"Camera camera((float)WIDTH / HEIGHT);":"Camera camera;      // aspect = 1.0";
+    setCode($("asCode"),`constexpr int WIDTH = ${w};\nconstexpr int HEIGHT = ${h};\n\n${cam}`); hlLines($("asCode"),[[4,4]]);
+    const a=fix?ar:1, ratio=ar/a, round=Math.abs(ratio-1)<1e-3;
+    $("asRead").innerHTML=row("window",`${w} / ${h} = <b>${fmt(ar,3)}</b>`)+row("camera aspect",`<b>${fmt(a,3)}</b>`)+row("view plane x",`<b>−${fmt(a,2)} … ${fmt(a,2)}</b>`)+row("sphere w ÷ h",`<b style="color:${round?GREEN:RED}">${fmt(ratio,2)}</b> ${round?"round":"stretched"}`);
+    $("asTip").innerHTML=round?(win===2&&!fix?"A square window has aspect 1.0, so the default works here, by luck. Try another window.":"The view plane has the <b>same shape</b> as the window, so every pixel covers a square patch of it and the sphere stays round.")
+      :`The view plane is 2 × 2, but the window is ${fmt(ar,2)}× wider than tall: rays along the x-axis get <b class="cR">stretched</b> across it. Pass <code>WIDTH / HEIGHT</code> to the camera.`;
+    $("asCap").textContent=`${w} × ${h} · camera aspect ${fmt(a,3)}`; }
+  return { enter(){ win=0; fix=false; setW("0"); setC("one"); sync(); },
+    tick(){ if(!GL||!P.asp){ noGL(cv); return; } const [w,h]=WINS[win], a=fix?w/h:1;
+      GL.render(cv,Math.min(1,1/(devicePixelRatio||1)),(W,H)=>{ GL.bindTarget(null,W,H); GL.use(P.asp,{uRes:[W,H],uAspect:a}); GL.draw(); }); } }; })();
+
+/* ---------- first image: RayColor's sky gradient ---------- */
+A.sky=(()=>{ const cv=$("skCv"), pre=$("skCode"), WD=800, HT=600, a=WD/HT, white=[1,1,1], blue=[.5,.7,1]; let norm=true, hov=null, last="", built="";
+  const SRC=CODE("cRayColor"), SRC_NN=SRC.replace("glm::vec3 direction = glm::normalize(ray.direction);","glm::vec3 direction = ray.direction;   // no normalize!");
+  function color(px,py){ const u=(px+.5)/WD, v=1-(py+.5)/HT, {h,v:V,ll}=camVP(a), dir=add3(add3(ll,mul3(h,u)),mul3(V,v)), d=norm?V3.norm(dir):dir, t=(d[1]+1)*.5, c=white.map((w,i)=>w+(blue[i]-w)*t);
+    return {u,v,dir,d,t,c}; }
+  const off=document.createElement("canvas");
+  function build(){ const w=200, h=150; off.width=w; off.height=h; const x=off.getContext("2d"), im=x.createImageData(w,h);
+    for(let j=0;j<h;j++) for(let i=0;i<w;i++){ const c=color((i+.5)/w*WD-.5,(j+.5)/h*HT-.5).c, k=(j*w+i)*4; for(let q=0;q<3;q++) im.data[k+q]=Math.floor(clamp(c[q],0,1)*255); im.data[k+3]=255; }
+    x.putImageData(im,0,0); built=String(norm); }
+  function setN(on){ norm=on; setCode(pre,on?SRC:SRC_NN); $("skNorm").classList.toggle("on",on); $("skNorm").textContent="normalize: "+(on?"on":"off"); hlLines(pre,[[4,4],[8,8],[15,15]]); last=""; }
+  $("skNorm").onclick=()=>setN(!norm);
+  cv.addEventListener("pointermove",e=>{ const [mx,my]=localXY(e,cv); hov=[clamp(Math.floor(mx/cv.offsetWidth*WD),0,WD-1),clamp(Math.floor(my/cv.offsetHeight*HT),0,HT-1)]; });
+  cv.addEventListener("pointerleave",()=>hov=null);
+  return { enter(){ setN(true); hov=null; },
+    tick(dt,now){ if(built!==String(norm)) build();
+      fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.imageSmoothingEnabled=true; x.drawImage(off,0,0,W,H);
+      const px=hov?hov[0]:Math.round(400+340*Math.sin(now*.0005)), py=hov?hov[1]:Math.round(300+260*Math.sin(now*.00083+.6)), r=color(px,py);
+      const sx=(px+.5)/WD*W, sy=(py+.5)/HT*H; x.strokeStyle="rgba(18,18,20,.45)"; x.setLineDash([4,4]); x.beginPath(); x.moveTo(0,sy); x.lineTo(W,sy); x.stroke(); x.setLineDash([]); dot(x,sx,sy,7,"#121214"); dot(x,sx,sy,4,Y);
+      const bytes=r.c.map(v=>Math.floor(clamp(v,0,1)*255)), row=(a,b)=>`<div class="mrow" style="grid-template-columns:290px 1fr"><span>${a}</span><span>${b}</span></div>`;
+      const html=row("pixel → uv",`(${px}, ${py}) → (${r.u.toFixed(2)}, ${r.v.toFixed(2)})`)+row("ray.direction",v3s(r.dir))+row(norm?"normalize":"<span class='cR'>not normalized</span>",v3s(r.d))
+        +row("t = (direction.y + 1) · 0.5",`<b>${r.t.toFixed(3)}</b>`)+row("mix(white, blue, t)",v3s(r.c))
+        +row("ToPixel → SetPixel",`(${bytes.join(", ")}, 255) <span style="display:inline-block;width:22px;height:22px;border-radius:5px;vertical-align:-5px;margin-left:8px;border:1px solid #3a3a42;background:rgb(${bytes.join(",")})"></span>`)
+        +`<div style="font-size:14px;color:var(--mute);margin-top:4px">${norm?"Edge rays point more sideways, so their y is smaller: the top corners are lighter than the top middle, and no pixel reaches pure blue.":"Without normalize, y runs straight from −1 to 1: every row is one flat color and the top row is pure blue."}</div>`;
+      if(html!==last){ $("skRead").innerHTML=html; last=html; } } }; })();
+
 /* ---------- navigation ---------- */
 const countEl=$("count"), prog=$("progress");
 /*LIVE_CORE*/

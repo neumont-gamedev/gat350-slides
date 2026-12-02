@@ -212,6 +212,14 @@
   .count{font-family:var(--mono);font-size:40px;font-weight:600;color:var(--y)}
   .types{display:flex;flex-direction:column;gap:10px}
   .types .hcard p{font-size:16px}
+  .crow{display:grid;grid-template-columns:26px auto 56px;gap:12px;align-items:center;font-family:var(--mono);font-size:20px}
+  .crow b{color:var(--ink);text-align:right}
+  .vrow{display:grid;grid-template-columns:26px 1fr 70px;gap:14px;align-items:center;font-family:var(--mono);font-size:20px}
+  .vrow .bar{height:22px;border-radius:6px;background:#2a2a30;overflow:hidden}
+  .vrow .bar i{display:block;height:100%}
+  .vrow b{color:var(--ink);text-align:right}
+  .mrow{display:grid;grid-template-columns:200px 1fr;gap:10px}
+  .mrow span:first-child{color:var(--mute)}
 </style>
 </head>
 <body>
@@ -226,7 +234,7 @@
     <div class="content center">
       <div class="eyebrow rise" style="--i:0">GAT350 · Computer Graphics</div>
       <h1 class="rise" style="--i:1">Ray <span>Tracing</span></h1>
-      <p class="lede rise" style="--i:2">Follow the light: how ray tracing differs from rasterization, how it works, and the ray tracing family from Whitted to path tracing.</p>
+      <p class="lede rise" style="--i:2">Follow the light: how ray tracing differs from rasterization, how it works, the ray tracing family from Whitted to path tracing, and the first pieces of our own ray tracer.</p>
     </div>
   </section>
 
@@ -465,7 +473,202 @@
     </div>
   </section>
 
-  <!-- 16 recap -->
+  <!-- ================= PART 2: building the ray tracer ================= -->
+  <!-- 16 part 2 -->
+  <section class="slide" data-id="part2">
+    <canvas class="bg" id="p2Bg"></canvas>
+    <div class="vignette"></div>
+    <div class="content center">
+      <div class="eyebrow rise" style="--i:0">Part 2 · Build it</div>
+      <h1 class="rise" style="--i:1">From pixels <span>to rays</span></h1>
+      <p class="lede rise" style="--i:2">The first pieces of our C++ ray tracer: a <b>Ray</b>, two kinds of <b>color</b>, a <b>framebuffer</b> that holds the pixels, and a <b>camera</b> that turns every pixel into a ray.</p>
+    </div>
+  </section>
+
+  <!-- 17 the ray -->
+  <section class="slide" data-id="ray">
+    <div class="two" style="grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr);gap:40px">
+      <div class="stack" style="gap:16px">
+        <h2 class="rise" style="--i:0"><span class="n">RAY</span>A point and a direction</h2>
+        <p class="rise" style="--i:1;font-size:21px">A ray starts at an <b>origin</b> and goes off in a <b class="cP">direction</b> forever. To find a point on it, scale the direction by <b class="y">t</b>.</p>
+        <div class="card readout rise" style="--i:2;font-size:17px" id="raRead"></div>
+        <div class="ctl rise" style="--i:3;grid-template-columns:60px 1fr 60px"><span>t</span><input type="range" id="raT" min="0" max="10" step="0.1" value="3"><output id="raTO"></output></div>
+        <div class="rise" style="--i:3"><span class="k">direction</span><div class="acts" id="raDir" style="margin-top:6px"><button class="btn sm mono" data-k="0">(1, 0, 0)</button><button class="btn sm mono" data-k="1">(0.6, 0.8, 0)</button><button class="btn sm mono" data-k="2">(0.48, 0.36, 0.8)</button></div></div>
+        <div class="rise" style="--i:4"><span class="k">origin</span><div class="acts" id="raOrg" style="margin-top:6px"><button class="btn sm mono" data-k="0">(0, 0, 0)</button><button class="btn sm mono" data-k="1">(-2, 1, 0)</button></div></div>
+        <div class="hint rise" style="--i:4">drag t · drag the view to orbit</div>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:660px"><canvas id="raCv"></canvas><div class="cap" id="raCap"></div></div>
+    </div>
+  </section>
+
+  <!-- 18 Ray.h -->
+  <section class="slide" data-id="rayh">
+    <h2 class="rise" style="--i:0"><span class="n">RAY.H</span>The Ray struct</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:30px;margin-top:26px">
+      <div class="rise" style="--i:1"><div class="codeHead"><span>Ray.h</span><span class="tag t-y">hover a line</span></div><pre class="src sm" data-code="cRay" id="rhCode"></pre></div>
+      <div class="stack rise" style="--i:2;gap:18px">
+        <div class="card tip" id="rhTip" style="min-height:200px"></div>
+        <div><div class="codeHead"><span>using it</span></div><pre class="src sm" data-code="cRayUse"></pre></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 19 two kinds of color -->
+  <section class="slide" data-id="color">
+    <h2 class="rise" style="--i:0"><span class="n">COLOR</span>Two ways to store a color</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px;margin-top:22px">
+      <div class="card pad rise" style="--i:1">
+        <div class="codeHead"><span>SDL_Color · what the screen wants</span><span class="tag t-blue">4 × Uint8 = 4 bytes</span></div>
+        <div style="display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:center;margin-top:8px">
+          <div class="stack" style="gap:10px" id="coSdl"></div>
+          <pre class="src xs" data-code="cSdlColor" style="padding:10px 0"></pre>
+        </div>
+        <p class="muted" style="font-size:17px;margin-top:12px">whole numbers <b>0 – 255</b> per channel</p>
+      </div>
+      <div class="card pad rise" style="--i:2">
+        <div class="codeHead"><span>glm::vec3 · what our math uses</span><span class="tag t-y">3 × float = 12 bytes</span></div>
+        <div class="stack" style="gap:16px;margin-top:14px" id="coVec"></div>
+        <pre class="src xs" id="coVecCode" style="padding:10px 0;margin-top:14px"></pre>
+        <p class="muted" style="font-size:17px;margin-top:12px">decimals <b>0.0 – 1.0</b> per channel</p>
+      </div>
+    </div>
+    <div class="rise" style="--i:3;display:grid;grid-template-columns:110px minmax(0,1fr) minmax(0,1fr);gap:28px;margin-top:22px;align-items:center">
+      <div id="coSw" style="width:110px;height:110px;border-radius:14px;border:1px solid var(--line)"></div>
+      <div class="stack" style="gap:10px">
+        <div class="ctl" style="grid-template-columns:40px 1fr 70px"><span class="cR">r</span><input type="range" id="coR" min="0" max="1" step="0.01"><output id="coRO"></output></div>
+        <div class="ctl" style="grid-template-columns:40px 1fr 70px"><span class="cG">g</span><input type="range" id="coG" min="0" max="1" step="0.01"><output id="coGO"></output></div>
+        <div class="ctl" style="grid-template-columns:40px 1fr 70px"><span class="cB">b</span><input type="range" id="coB" min="0" max="1" step="0.01"><output id="coBO"></output></div>
+      </div>
+      <div class="callout" style="font-size:19px">The ray tracer does its math in <b>floats</b>. The texture on screen holds <b>bytes</b>. Every pixel gets converted once, at the end.</div>
+    </div>
+  </section>
+
+  <!-- 20 color conversion -->
+  <section class="slide" data-id="convert">
+    <h2 class="rise" style="--i:0"><span class="n">COLOR CONVERSION</span>float → byte: clamp, then × 255</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:30px;margin-top:22px">
+      <div class="stack rise" style="--i:1;gap:16px">
+        <div><div class="codeHead"><span>Framebuffer.cpp</span><button class="btn sm" id="cvClamp">remove the clamp</button></div><pre class="src sm" id="cvCode"></pre></div>
+        <div class="card tip" id="cvTip" style="min-height:0;font-size:19px"></div>
+      </div>
+      <div class="stack rise" style="--i:2;gap:14px">
+        <div class="stage-box" style="height:250px"><canvas id="cvCv"></canvas></div>
+        <div class="ctl" style="grid-template-columns:110px 1fr 80px"><span>color.r</span><input type="range" id="cvV" min="-0.5" max="1.5" step="0.001"><output id="cvVO"></output></div>
+        <div class="acts" id="cvPre"><span class="hint" style="margin-right:6px">try</span><button class="btn sm mono" data-v="-0.2">-0.2</button><button class="btn sm mono" data-v="0.5">0.5</button><button class="btn sm mono" data-v="0.999">0.999</button><button class="btn sm mono" data-v="1">1.0</button><button class="btn sm mono" data-v="1.2">1.2</button></div>
+        <div class="card readout" id="cvRead" style="padding:12px 18px"></div>
+        <div class="callout" style="font-size:18px;padding:10px 18px">The other way, byte → float: <code>color.r / 255.0f</code></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 21 framebuffer pipeline -->
+  <section class="slide" data-id="fbpipe">
+    <h2 class="rise" style="--i:0"><span class="n">FRAMEBUFFER</span>From memory to the window</h2>
+    <div class="flow rise" id="fpFlow" style="--i:1;margin-top:24px">
+      <div class="card fn"><div class="ic">🧮</div><h3>m_pixels</h3><p>std::vector&lt;SDL_Color&gt;<br>CPU memory</p></div>
+      <div class="ar">→</div>
+      <div class="card fn"><div class="ic">🖼️</div><h3>m_texture</h3><p>SDL_Texture*<br>GPU memory</p></div>
+      <div class="ar">→</div>
+      <div class="card fn"><div class="ic">⇪</div><h3>Update()</h3><p>copy pixels → texture<br>once per frame</p></div>
+      <div class="ar">→</div>
+      <div class="card fn"><div class="ic">🖥️</div><h3>Present()</h3><p>draw texture<br>to the window</p></div>
+    </div>
+    <div style="display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:28px;margin-top:22px" class="rise" >
+      <div><div class="codeHead"><span id="fpFile"></span><span class="hint">→ next step</span></div><pre class="src xs" id="fpCode"></pre></div>
+      <div class="card tip" id="fpTip" style="font-size:20px;align-self:start"></div>
+    </div>
+  </section>
+
+  <!-- 22 SetPixel -->
+  <section class="slide" data-id="setpixel">
+    <h2 class="rise" style="--i:0"><span class="n">FRAMEBUFFER · SETPIXEL</span>2D pixel → 1D index</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:28px;margin-top:20px">
+      <div class="stage-box rise" style="--i:1;height:390px;cursor:crosshair"><canvas id="spCv"></canvas><div class="cap">a 16 × 10 framebuffer · hover a pixel, click to set it</div></div>
+      <div class="stack rise" style="--i:2;gap:14px">
+        <div><div class="codeHead"><span>Framebuffer.cpp</span></div><pre class="src sm" data-code="cSetPixel" id="spCode"></pre></div>
+        <div class="card readout" id="spRead" style="font-size:18px;min-height:110px"></div>
+      </div>
+    </div>
+    <div class="rise" style="--i:3;margin-top:16px"><div class="codeHead"><span>m_pixels in memory: one long row, row 0 first</span><span id="spIdx"></span></div><div class="stage-box" style="height:96px"><canvas id="spStrip"></canvas></div></div>
+  </section>
+
+  <!-- 23 Clear + pitch -->
+  <section class="slide" data-id="clearpitch">
+    <h2 class="rise" style="--i:0"><span class="n">FRAMEBUFFER · CLEAR + PITCH</span>Fill it, then hand it over</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px;margin-top:22px">
+      <div class="stack rise" style="--i:1;gap:14px">
+        <div><div class="codeHead"><span>Clear()</span></div><pre class="src sm" data-code="cClear"></pre></div>
+        <div class="acts" id="clBtns"><span class="hint" style="margin-right:6px">clear to</span><button class="btn sm" data-k="0">black</button><button class="btn sm" data-k="1">sky blue</button><button class="btn sm" data-k="2">red</button></div>
+        <div class="stage-box" style="height:200px"><canvas id="clCv"></canvas></div>
+        <p style="font-size:18px"><code>ToPixel</code> runs <b>once</b>. <code>std::fill</code> copies those same 4 bytes into every slot.</p>
+      </div>
+      <div class="stack rise" style="--i:2;gap:14px">
+        <div><div class="codeHead"><span>Update()</span></div><pre class="src xs" data-code="cUpdate" id="pcCode"></pre></div>
+        <div class="ctl" style="grid-template-columns:120px 1fr 50px"><span>width</span><input type="range" id="pcW" min="1" max="8" step="1"><output id="pcWO"></output></div>
+        <div class="stage-box" style="height:200px"><canvas id="pcCv"></canvas></div>
+        <div class="card readout" id="pcRead" style="font-size:17px;padding:10px 16px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 24 view plane -->
+  <section class="slide" data-id="viewplane">
+    <h2 class="rise" style="--i:0"><span class="n">CAMERA · VIEW PLANE</span>Where the pixels sit in 3D</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:28px;margin-top:20px">
+      <div class="stage-box rise grabbable" style="--i:1;height:590px"><canvas id="vpCv"></canvas><div class="cap">drag to orbit · 800 × 600 window, aspect 1.333</div></div>
+      <div class="stack rise" style="--i:2;gap:14px">
+        <div><div class="codeHead"><span>Camera.h / Camera.cpp</span><span class="hint">→ one step at a time</span></div><pre class="src xs" data-code="cViewport" id="vpCode"></pre></div>
+        <div class="card tip" id="vpTip" style="min-height:150px;font-size:19px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 25 pixel to ray -->
+  <section class="slide" data-id="getray">
+    <h2 class="rise" style="--i:0"><span class="n">CAMERA · GETRAY</span>Pixel → uv → ray</h2>
+    <div style="display:grid;grid-template-columns:480px minmax(0,1fr);gap:24px;margin-top:18px">
+      <div class="stage-box rise" style="--i:1;height:360px;cursor:crosshair"><canvas id="grImg"></canvas></div>
+      <div class="stage-box rise grabbable" style="--i:2;height:360px"><canvas id="grCv"></canvas><div class="cap r top">drag to orbit</div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:24px;margin-top:16px" class="rise">
+      <div class="card readout" id="grRead" style="font-size:15px;line-height:1.55;padding:12px 16px"></div>
+      <div><pre class="src xxs" data-code="cGetRay" id="grCode"></pre></div>
+    </div>
+  </section>
+
+  <!-- 26 aspect ratio -->
+  <section class="slide" data-id="aspect">
+    <div class="two" style="grid-template-columns:minmax(0,.62fr) minmax(0,1.38fr);gap:34px">
+      <div class="stack" style="gap:12px">
+        <h2 class="rise" style="--i:0;font-size:46px"><span class="n">CAMERA · ASPECT RATIO</span>Keep the sphere round</h2>
+        <div class="rise" style="--i:1"><span class="k">window</span><div class="acts" id="asWin" style="margin-top:6px"><button class="btn sm" data-k="0">800 × 600</button><button class="btn sm" data-k="1">1920 × 1080</button><button class="btn sm" data-k="2">600 × 600</button></div></div>
+        <div class="rise" style="--i:2"><span class="k">camera</span><div class="acts" id="asCam" style="margin-top:6px"><button class="btn sm" data-k="fix">aspect = width / height</button><button class="btn sm" data-k="one">aspect = 1.0</button></div></div>
+        <pre class="src xs rise" style="--i:2" id="asCode"></pre>
+        <div class="card readout rise" style="--i:3;font-size:16px;padding:12px 16px" id="asRead"></div>
+        <div class="card tip rise" style="--i:3;min-height:0;font-size:17px;padding:12px 16px" id="asTip"></div>
+      </div>
+      <div class="rise" style="--i:2;height:660px;display:grid;place-items:center">
+        <div class="stage-box" id="asBox" style="height:560px;width:747px"><canvas id="asCv"></canvas><div class="cap" id="asCap"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 27 first image: the sky -->
+  <section class="slide" data-id="sky">
+    <h2 class="rise" style="--i:0"><span class="n">FIRST IMAGE</span>A color for every ray: the sky</h2>
+    <div style="display:grid;grid-template-columns:640px minmax(0,1fr);gap:28px;margin-top:20px">
+      <div class="stack rise" style="--i:1;gap:12px">
+        <div class="stage-box" style="height:480px;cursor:crosshair"><canvas id="skCv"></canvas><div class="cap">800 × 600 · hover a pixel</div></div>
+        <div class="acts"><button class="btn sm on" id="skNorm">normalize: on</button><span class="hint">what if we skip normalize?</span></div>
+      </div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div><div class="codeHead"><span>Main.cpp</span></div><pre class="src xxs" id="skCode"></pre></div>
+        <div class="card readout" id="skRead" style="font-size:15px;line-height:1.5;padding:10px 16px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 28 recap -->
   <section class="slide" data-id="recap">
     <canvas class="bg" id="rcBg"></canvas>
     <div class="vignette"></div>
@@ -486,6 +689,130 @@
 #include <stdio.h>
 #include <math.h>
 typedef int i;typedef float f;struct v{f x,y,z;v operator+(v r){return v(x+r.x,y+r.y,z+r.z);}v operator*(f r){return v(x*r,y*r,z*r);}f operator%(v r){return x*r.x+y*r.y+z*r.z;}v(){}v operator^(v r){return v(y*r.z-z*r.y,z*r.x-x*r.z,x*r.y-y*r.x);}v(f a,f b,f c){x=a;y=b;z=c;}v operator!(){return*this*(1/sqrt(*this%*this));}};i G[]={247570,280596,280600,249748,18578,18577,231184,16,16};f R(){return(f)rand()/RAND_MAX;}i T(v o,v d,f&t,v&n){t=1e9;i m=0;f p=-o.z/d.z;if(.01<p)t=p,n=v(0,0,1),m=1;for(i k=19;k--;)for(i j=9;j--;)if(G[j]&1<<k){v p=o+v(-k,0,-j-4);f b=p%d,c=p%p-1,q=b*b-c;if(q>0){f s=-b-sqrt(q);if(s<t&&s>.01)t=s,n=!(p+d*t),m=2;}}return m;}v S(v o,v d){f t;v n;i m=T(o,d,t,n);if(!m)return v(.7,.6,1)*pow(1-d.z,4);v h=o+d*t,l=!(v(9+R(),9+R(),16)+h*-1),r=d+n*(n%d*-2);f b=l%n;if(b<0||T(h,l,t,n))b=0;f p=pow(l%r*(b>0),99);if(m&1){h=h*.2;return((i)(ceil(h.x)+ceil(h.y))&1?v(3,1,1):v(3,3,3))*(b*.2+.1);}return v(p,p,p)+S(h,r)*.5;}i main(){printf("P6 512 512 255 ");v g=!v(-6,-16,0),a=!(v(0,0,1)^g)*.002,b=!(g^a)*.002,c=(a+b)*-256+g;for(i y=512;y--;)for(i x=512;x--;){v p(13,13,13);for(i r=64;r--;){v t=a*(R()-.5)*99+b*(R()-.5)*99;p=S(v(17,16,8)+t,!(t*-1+(a*(R()+x)+b*(y+R())+c)*16))*3.5+p;}printf("%c%c%c",(i)p.x,(i)p.y,(i)p.z);}}</script>
+<script type="text/plain" id="cRay">#pragma once
+#include <glm/glm.hpp>
+
+struct Ray
+{
+    glm::vec3 origin;
+    glm::vec3 direction;
+
+    Ray() = default;
+    Ray(const glm::vec3& origin, const glm::vec3& direction) : 
+        origin{ origin }, 
+        direction{ direction } 
+    {}
+
+    glm::vec3 At(float t) const { return *this * t; }
+    glm::vec3 operator * (float t) const { return origin + direction * t; }
+};</script>
+<script type="text/plain" id="cRayUse">Ray ray{ glm::vec3{ 0, 0, 0 }, glm::vec3{ 1, 0, 0 } };
+
+glm::vec3 a = ray.At(3);   // (3, 0, 0)
+glm::vec3 b = ray * 7;     // (7, 0, 0)</script>
+<script type="text/plain" id="cSdlColor">typedef struct SDL_Color
+{
+    Uint8 r;
+    Uint8 g;
+    Uint8 b;
+    Uint8 a;
+} SDL_Color;</script>
+<script type="text/plain" id="cSetPixel">void Framebuffer::SetPixel(int x, int y, const glm::vec3& color)
+{
+    if (x < 0 || x >= m_width || y < 0 || y >= m_height)
+        return;
+
+    m_pixels[y * m_width + x] = ToPixel(color);
+}</script>
+<script type="text/plain" id="cClear">void Framebuffer::Clear(const glm::vec3& color)
+{
+    std::fill(m_pixels.begin(), m_pixels.end(), ToPixel(color));
+}</script>
+<script type="text/plain" id="cUpdate">void Framebuffer::Update()
+{
+    SDL_UpdateTexture(
+        m_texture,
+        nullptr,
+        m_pixels.data(),
+        m_width * sizeof(SDL_Color)
+    );
+}</script>
+<script type="text/plain" id="cViewport">glm::vec3 m_eye{ 0, 0, 0 };
+glm::vec3 m_forward{ 0, 0, -1 };
+glm::vec3 m_up{ 0, 1, 0 };
+glm::vec3 m_right{ 1, 0, 0 };
+
+void Camera::CalculateViewport()
+{
+    float viewportHeight = 2.0f;
+    float viewportWidth = viewportHeight * m_aspectRatio;
+    
+    m_horizontal = m_right * viewportWidth;
+    m_vertical = m_up * viewportHeight;
+
+    m_lowerLeft = m_eye + m_forward 
+                - (m_horizontal * 0.5f)
+                - (m_vertical * 0.5f);
+}</script>
+<script type="text/plain" id="cGetRay">Ray Camera::GetRay(const glm::vec2& uv) const 
+{
+    Ray ray;
+
+    ray.origin = m_eye;
+    ray.direction = m_lowerLeft + (m_horizontal * uv.x) + (m_vertical * uv.y) - m_eye;
+
+    return ray;
+}</script>
+<script type="text/plain" id="cRayColor">glm::vec3 RayColor(const Ray& ray)
+{
+    // normalize ray direction
+    glm::vec3 direction = glm::normalize(ray.direction);
+
+    // remap the y direction from [-1, 1] to [0, 1]
+    // downward rays have smaller t values, while upward rays have larger t values
+    float t = (direction.y + 1.0f) * 0.5f;
+
+    // define the bottom and top colors of the sky gradient
+    glm::vec3 white{ 1.0f, 1.0f, 1.0f };
+    glm::vec3 blue{ 0.5f, 0.7f, 1.0f };
+
+    // linearly interpolate between white and blue using t.
+    return glm::mix(white, blue, t);
+}</script>
+<script type="text/plain" id="cToPixel">SDL_Color Framebuffer::ToPixel(glm::vec3 color)
+{
+    color = glm::clamp(color, 0.0f, 1.0f) * 255.0f;
+
+    return {
+        static_cast<Uint8>(color.r),
+        static_cast<Uint8>(color.g),
+        static_cast<Uint8>(color.b),
+        255
+    };
+}</script>
+<script type="text/plain" id="cFbCtor">Framebuffer::Framebuffer(SDL_Renderer* renderer, int width, int height)
+    : m_width(width),
+    m_height(height),
+    m_pixels(width* height, SDL_Color{ 0, 0, 0, 255 })
+{
+    m_texture = SDL_CreateTexture(
+        renderer,
+        SDL_PIXELFORMAT_RGBA32,
+        SDL_TEXTUREACCESS_STREAMING,
+        width,
+        height
+    );
+
+    if (!m_texture)
+        throw std::runtime_error(SDL_GetError());
+
+    SDL_SetTextureBlendMode(m_texture, SDL_BLENDMODE_NONE);
+}</script>
+<script type="text/plain" id="cPresent">void Renderer::Present(SDL_Texture* texture)
+{
+    SDL_RenderTexture(m_renderer, texture, nullptr, nullptr);
+    SDL_RenderPresent(m_renderer);
+}</script>
 <script>{{APP}}</script>
 </body>
 </html>
