@@ -221,6 +221,15 @@
   .vrow b{color:var(--ink);text-align:right}
   .mrow{display:grid;grid-template-columns:200px 1fr;gap:10px}
   .mrow span:first-child{color:var(--mute)}
+  .eqs{display:flex;flex-direction:column;gap:9px}
+  .eqs>div{background:#0d0d0f;border:1px solid var(--line);border-radius:12px;padding:8px 16px;font-family:var(--mono);font-size:19px;line-height:1.45;color:var(--ink);opacity:.22;transition:opacity .4s,border-color .4s,background .4s}
+  .eqs>div.on{opacity:1;border-color:var(--y);background:rgba(255,194,14,.06)}
+  .eqs>div.done{opacity:.8}
+  .eqs .k{display:block;margin-bottom:2px;font-size:12px}
+  .eqs .sub{font-size:16px;color:#c9c6be;margin-top:2px}
+  .cA{color:var(--amber)}
+  .vbtns{display:flex;flex-direction:column;gap:10px}
+  .vbtns .btn{text-align:left;font-family:var(--mono);font-size:15px}
 </style>
 </head>
 <body>
@@ -685,7 +694,165 @@
     </div>
   </section>
 
-  <!-- 29 recap -->
+  <!-- ================= PART 3: objects ================= -->
+  <!-- 29 part 3 -->
+  <section class="slide" data-id="part3">
+    <canvas class="bg" id="p3Bg"></canvas>
+    <div class="vignette"></div>
+    <div class="content center">
+      <div class="eyebrow rise" style="--i:0">Part 3 · Hit something</div>
+      <h1 class="rise" style="--i:1">Rays meet <span>objects</span></h1>
+      <p class="lede rise" style="--i:2">An <b>Object</b> base class and a <b>Sphere</b>, the math of a ray hitting it, the <b>HitRecord</b> it fills in, and a <b>Scene</b> that keeps the nearest hit for every pixel.</p>
+    </div>
+  </section>
+
+  <!-- 30 Object.h -->
+  <section class="slide" data-id="object">
+    <h2 class="rise" style="--i:0"><span class="n">OBJECT.H</span>Anything a ray can hit</h2>
+    <div style="display:grid;grid-template-columns:780px minmax(0,1fr);gap:30px;margin-top:22px">
+      <div class="stack rise" style="--i:1;gap:16px">
+        <div><div class="codeHead"><span>Object.h</span><span class="tag t-y">hover a line or a class</span></div><pre class="src xs" data-code="cObject" id="obCode"></pre></div>
+        <div class="card tip" id="obTip" style="min-height:160px;font-size:19px"></div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:600px"><svg id="obSvg" viewBox="0 0 560 600"></svg></div>
+    </div>
+  </section>
+
+  <!-- 31 Sphere -->
+  <section class="slide" data-id="sphere">
+    <h2 class="rise" style="--i:0"><span class="n">SPHERE</span>Every point r from the center</h2>
+    <div style="display:grid;grid-template-columns:780px minmax(0,1fr);gap:30px;margin-top:22px">
+      <div class="stack rise" style="--i:1;gap:16px">
+        <div><div class="codeHead"><span>Sphere.h</span><span class="tag t-y">hover a line</span></div><pre class="src xs" data-code="cSphereH" id="sphCode"></pre></div>
+        <div class="card tip" id="sphTip" style="min-height:120px;font-size:19px"></div>
+        <div class="callout" style="font-size:19px">A vector dotted with itself is its <b>length²</b>. So a sphere is every point p where <code>(p − center) • (p − center) = r²</code></div>
+      </div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div class="stage-box grabbable" style="height:380px"><canvas id="sphCv"></canvas><div class="cap">a slice through the center · drag p or the center</div></div>
+        <div class="ctl" style="grid-template-columns:80px 1fr 60px"><span>radius</span><input type="range" id="sphR" min="0.5" max="2" step="0.01"><output id="sphRO"></output></div>
+        <div class="card readout" id="sphRead" style="font-size:16px;padding:12px 16px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 32 ray + sphere = quadratic -->
+  <section class="slide" data-id="rsderive">
+    <h2 class="rise" style="--i:0"><span class="n">RAY-SPHERE INTERSECTION</span>Put the ray into the sphere</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:30px;margin-top:20px">
+      <div class="stack rise" style="--i:1;gap:12px">
+        <div class="eqs" id="rdEqs">
+          <div><span class="k">1 · the sphere and the ray</span>(p − center) • (p − center) = r²<br>p(t) = o + d*t <span class="muted" style="font-size:15px">o = origin, d = direction</span></div>
+          <div><span class="k">2 · put the ray in for p</span>(o + d*t − center) • (o + d*t − center) = r²</div>
+          <div><span class="k">3 · call o − center “oc”</span>(oc + d*t) • (oc + d*t) = r²</div>
+          <div><span class="k">4 · multiply out, move r² over</span>(d • d) t² + 2(d • oc) t + (oc • oc − r²) = 0</div>
+          <div><span class="k">5 · it's a quadratic</span><span class="cB">a</span> t² + <span class="cG">b</span> t + <span class="cA">c</span> = 0<div class="sub"><span class="cB">a</span> = d • d &nbsp;&nbsp; <span class="cG">b</span> = 2 (d • oc) &nbsp;&nbsp; <span class="cA">c</span> = oc • oc − r²</div></div>
+          <div><span class="k">6 · solve for t</span>t = (−<span class="cG">b</span> ± √(<span class="cG">b</span>² − 4<span class="cB">a</span><span class="cA">c</span>)) / 2<span class="cB">a</span></div>
+        </div>
+        <div class="hint">→ one step at a time · • is the dot product</div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:610px"><canvas id="rdCv"></canvas><div class="cap top" id="rdCap"></div></div>
+    </div>
+  </section>
+
+  <!-- 33 discriminant -->
+  <section class="slide" data-id="discrim">
+    <div class="two" style="grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:36px">
+      <div class="stack" style="gap:12px">
+        <h2 class="rise" style="--i:0"><span class="n">THE DISCRIMINANT</span>How many hits?</h2>
+        <div class="card rise" style="--i:1;padding:12px 18px"><div style="font-size:23px"><b>dis·crim·i·nant</b> <span class="muted mono" style="font-size:16px">/dəˈskrimənənt/ · noun</span></div><p style="font-size:17px;margin-top:4px">The part under the square root, <code>b² − 4ac</code>. Its <b class="y">sign</b> says how many roots there are.</p></div>
+        <div class="types rise" style="--i:2" id="dsCards">
+          <div class="card hcard" data-k="2"><div class="nm"><span>b² − 4ac &gt; 0</span><span class="tag t-green">2 HITS</span></div><p>the ray goes in and comes out</p></div>
+          <div class="card hcard" data-k="1"><div class="nm"><span>b² − 4ac = 0</span><span class="tag t-y">1 HIT</span></div><p>the ray just grazes the edge (tangent)</p></div>
+          <div class="card hcard" data-k="0"><div class="nm"><span>b² − 4ac &lt; 0</span><span class="tag t-red">MISS</span></div><p>no real roots: the √ of a negative number</p></div>
+        </div>
+        <div class="ctl rise" style="--i:3;grid-template-columns:150px 1fr 60px"><span>sphere height</span><input type="range" id="dsH" min="0" max="2.2" step="0.01"><output id="dsHO"></output></div>
+        <div class="card readout rise" style="--i:3;font-size:15px;line-height:1.55;padding:10px 16px" id="dsRead"></div>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:660px"><canvas id="dsCv"></canvas><div class="cap top" id="dsCap"></div></div>
+    </div>
+  </section>
+
+  <!-- 34 Intersection.cpp -->
+  <section class="slide" data-id="rscode">
+    <h2 class="rise" style="--i:0"><span class="n">INTERSECTION.CPP</span>RaySphere, line by line</h2>
+    <div style="display:grid;grid-template-columns:770px minmax(0,1fr);gap:26px;margin-top:18px">
+      <div class="rise" style="--i:1"><div class="codeHead"><span>Intersection.cpp · namespace Intersection</span><span class="tag t-y">highlighted = the lines that ran</span></div><pre class="src xxs" data-code="cRaySphere" id="rsCode"></pre></div>
+      <div class="stack rise" style="--i:2;gap:10px">
+        <div class="stage-box" style="height:220px"><canvas id="rsCv"></canvas></div>
+        <div class="acts" id="rsPre"><span class="hint" style="margin-right:4px">try</span><button class="btn sm" data-k="front">in front</button><button class="btn sm" data-k="inside">inside</button><button class="btn sm" data-k="behind">behind</button><button class="btn sm" data-k="short">tMax 3</button><button class="btn sm" data-k="miss">miss</button></div>
+        <div class="ctl" style="grid-template-columns:110px 1fr 50px"><span>origin x</span><input type="range" id="rsO" min="0" max="9" step="0.1"><output id="rsOO"></output></div>
+        <div class="ctl" style="grid-template-columns:110px 1fr 50px"><span>tMax</span><input type="range" id="rsM" min="0.5" max="10" step="0.1"><output id="rsMO"></output></div>
+        <div class="card readout" id="rsRead" style="font-size:15px;line-height:1.55;padding:10px 16px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 35 HitRecord + Sphere::Hit -->
+  <section class="slide" data-id="hitrec">
+    <h2 class="rise" style="--i:0"><span class="n">HITRECORD</span>What a hit tells us</h2>
+    <div style="display:grid;grid-template-columns:770px minmax(0,1fr);gap:26px;margin-top:18px">
+      <div class="stack rise" style="--i:1;gap:12px">
+        <div><div class="codeHead"><span>Ray.h</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cHitRecord" id="hrRec"></pre></div>
+        <div><div class="codeHead"><span>Sphere.cpp</span></div><pre class="src xxs" data-code="cSphereHit" id="hrHit"></pre></div>
+      </div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div class="stage-box" style="height:300px;cursor:crosshair"><canvas id="hrCv"></canvas><div class="cap top">seen from above · move to aim</div></div>
+        <div class="acts"><button class="btn sm on" id="hrDiv">÷ radius: on</button><div class="ctl" style="grid-template-columns:70px 1fr 50px;flex:1"><span>radius</span><input type="range" id="hrR" min="0.5" max="2.5" step="0.01"><output id="hrRO"></output></div></div>
+        <div class="card readout" id="hrRead" style="font-size:15px;line-height:1.55;padding:10px 16px"></div>
+        <div class="card tip" id="hrTip" style="min-height:0;font-size:17px;padding:12px 16px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 36 Scene.h -->
+  <section class="slide" data-id="sceneh">
+    <h2 class="rise" style="--i:0"><span class="n">SCENE.H</span>A scene owns its objects</h2>
+    <div style="display:grid;grid-template-columns:600px minmax(0,1fr);gap:28px;margin-top:18px">
+      <div class="rise" style="--i:1"><div class="codeHead"><span>Scene.h</span><span class="tag t-y">hover a line</span></div><pre class="src xs" data-code="cSceneH" id="snCode"></pre></div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div class="stage-box" style="height:270px"><canvas id="snCv"></canvas><div class="cap r" id="snCap"></div></div>
+        <div><div class="codeHead"><span>AddObject</span><span class="hint">→ one step at a time</span></div><pre class="src xs" data-code="cAddObject" id="snAdd"></pre></div>
+        <div class="card tip" id="snTip" style="min-height:0;font-size:17px;padding:12px 16px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 37 Scene::Render -->
+  <section class="slide" data-id="render">
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) 590px;gap:24px;height:100%">
+      <div class="stack" style="gap:14px">
+        <h2 class="rise" style="--i:0"><span class="n">SCENE · RENDER</span>Keep the nearest hit</h2>
+        <div class="rise" style="--i:1;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px">
+          <div class="stage-box" style="height:390px"><canvas id="rnTop"></canvas><div class="cap">seen from above</div></div>
+          <div class="stack" style="gap:10px">
+            <div class="stage-box" style="height:225px;cursor:crosshair"><canvas id="rnImg"></canvas></div>
+            <span class="hint">hover the image to pick a column</span>
+            <button class="btn sm" id="rnBug">bug: pass 1000.0f, not closest</button>
+            <p id="rnNote" style="font-size:16px;line-height:1.4"></p>
+          </div>
+        </div>
+        <div class="card readout rise" style="--i:2;font-size:14px;line-height:1.5;padding:10px 16px" id="rnRead"></div>
+      </div>
+      <div class="rise" style="--i:2"><div class="codeHead"><span>Scene.cpp</span><span class="hint">→ one object at a time</span></div><pre class="src xxs" data-code="cRender" id="rnCode"></pre></div>
+    </div>
+  </section>
+
+  <!-- 38 Main.cpp -->
+  <section class="slide" data-id="main">
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) 560px;gap:28px;height:100%">
+      <div class="stack" style="gap:14px">
+        <h2 class="rise" style="--i:0"><span class="n">MAIN.CPP</span>Build a scene, render it</h2>
+        <div class="rise" style="--i:1;display:grid;grid-template-columns:560px minmax(0,1fr);gap:14px">
+          <div class="stage-box" style="height:420px;cursor:crosshair"><canvas id="mnImg"></canvas><div class="cap" id="mnCap"></div></div>
+          <div class="vbtns" id="mnBtns"><span class="k">try it</span><button class="btn sm" data-k="green">+ green sphere</button><button class="btn sm" data-k="blue">+ blue sphere</button><button class="btn sm" data-k="ground">+ ground sphere</button><button class="btn sm" data-k="reset">reset</button></div>
+        </div>
+        <div class="card tip rise" style="--i:2;min-height:0;font-size:18px;padding:12px 18px" id="mnTip"></div>
+      </div>
+      <div class="rise" style="--i:2"><div class="codeHead"><span>Main.cpp</span><span class="hint">→ one step at a time</span></div><pre class="src xxs" id="mnCode"></pre></div>
+    </div>
+  </section>
+
+  <!-- 39 recap -->
   <section class="slide" data-id="recap">
     <canvas class="bg" id="rcBg"></canvas>
     <div class="vignette"></div>
@@ -696,7 +863,7 @@
     </div>
   </section>
 
-  <div id="chrome"><span class="sp"></span><button class="nbtn" id="prev" aria-label="Previous">←</button><span class="ver" style="font-size:12px;opacity:.6;margin-right:8px">updated Dec 2, 6:46 AM</span><span id="count"></span><button class="nbtn" id="next" aria-label="Next">→</button><button class="nbtn" id="fs" aria-label="Fullscreen" title="Fullscreen (F)">⤢</button></div>
+  <div id="chrome"><span class="sp"></span><button class="nbtn" id="prev" aria-label="Previous">←</button><span class="ver" style="font-size:12px;opacity:.6;margin-right:8px">updated Dec 2, 8:04 PM</span><span id="count"></span><button class="nbtn" id="next" aria-label="Next">→</button><button class="nbtn" id="fs" aria-label="Fullscreen" title="Fullscreen (F)">⤢</button></div>
   <div id="progress"></div>
   <div id="livewrap"><span id="liveauth"></span><div id="livebar"></div></div>
   <div id="toast" role="status"></div>
@@ -849,6 +1016,197 @@ for (int y = 0; y < HEIGHT; y++)
 {
     SDL_RenderTexture(m_renderer, texture, nullptr, nullptr);
     SDL_RenderPresent(m_renderer);
+}</script>
+<script type="text/plain" id="cObject">#pragma once
+#include "Ray.h"
+
+class Object
+{
+public:
+    Object(const glm::vec3& position, const glm::vec3& color) :
+        m_position{ position },
+        m_color{ color }
+    { }
+    virtual ~Object() = default;
+
+    virtual bool Hit(const Ray& ray, float tMin, float tMax, HitRecord& hit) const = 0;
+
+protected:
+    glm::vec3 m_position{};
+    glm::vec3 m_color{ 1, 1, 1 };
+};</script>
+<script type="text/plain" id="cSphereH">#pragma once
+#include "Object.h"
+
+class Sphere : public Object
+{
+public:
+    Sphere(const glm::vec3& position, float radius, const glm::vec3& color) :
+        Object{ position, color },
+        m_radius{ radius }
+    {}
+
+    bool Hit(const Ray& ray, float tMin, float tMax, HitRecord& hit) const override;
+
+private:
+    float m_radius{ 1 };
+};</script>
+<script type="text/plain" id="cRaySphere">bool RaySphere(const Ray& ray, const glm::vec3& center, float radius,
+               float tMin, float tMax, float& t)
+{
+    // compute direction vector (ray origin - sphere center)
+    glm::vec3 oc = ray.origin - center;
+
+    // quadratic coefficients for ray–sphere intersection
+    float a = glm::dot(ray.direction, ray.direction);
+    float b = 2 * glm::dot(ray.direction, oc);
+    float c = glm::dot(oc, oc) - (radius * radius);
+
+    // discriminant => b² - 4ac
+    float discriminant = (b * b) - (4 * a * c);
+
+    // < 0 no hit, = 0 tangent (one hit), > 0 two hits
+    if (discriminant >= 0) {
+        // use the smaller root first (closest hit along the ray)
+        t = (-b - sqrt(discriminant)) / (2 * a);
+        if (t > tMin && t < tMax) {
+            return true;
+        }
+        // if the nearest root wasn't valid, check the second one
+        t = (-b + sqrt(discriminant)) / (2 * a);
+        if (t > tMin && t < tMax) {
+            return true;
+        }
+    }
+
+    return false;
+}</script>
+<script type="text/plain" id="cHitRecord">struct HitRecord
+{
+    glm::vec3 point;
+    glm::vec3 normal;
+    float t;
+
+    glm::vec3 color;
+};</script>
+<script type="text/plain" id="cSphereHit">#include "Sphere.h"
+#include "Intersection.h"
+
+bool Sphere::Hit(const Ray& ray, float tMin, float tMax, HitRecord& hit) const
+{
+    float t;
+    // check ray intersection, returns true if ray intersects, t is distance to intersection
+    if (!Intersection::RaySphere(ray, m_position, m_radius, tMin, tMax, t)) return false;
+
+    // set hit parameters
+    hit.t = t;
+    hit.point = ray.At(t);
+    hit.normal = (hit.point - m_position) / m_radius;
+    hit.color = m_color;
+
+    return true;
+}</script>
+<script type="text/plain" id="cSceneH">#pragma once
+#include "Object.h"
+
+#include <glm/glm.hpp>
+#include <vector>
+#include <memory>
+
+struct Ray;
+class Framebuffer;
+class Camera;
+
+class Scene
+{
+public:
+    Scene() = default;
+
+    void Render(Framebuffer& framebuffer, Camera& camera);
+    void AddObject(std::unique_ptr<Object> object);
+
+private:
+    glm::vec3 GetSkyColor(const Ray& ray) const;
+
+private:
+    std::vector<std::unique_ptr<Object>> m_objects;
+    glm::vec3 m_skyTop{ 0.5f, 0.7f, 1.0f };
+    glm::vec3 m_skyBottom{ 1.0f, 1.0f, 1.0f };
+};</script>
+<script type="text/plain" id="cAddObject">// Main.cpp
+scene.AddObject(std::make_unique<Sphere>(...));
+
+// Scene.cpp
+void Scene::AddObject(std::unique_ptr<Object> object)
+{
+    m_objects.push_back(std::move(object));
+}</script>
+<script type="text/plain" id="cRender">void Scene::Render(Framebuffer& framebuffer, Camera& camera)
+{
+    for (int y = 0; y < framebuffer.GetHeight(); y++)
+    {
+        for (int x = 0; x < framebuffer.GetWidth(); x++)
+        {
+            // convert pixels to normalized uv coordinates
+            float u = (x + 0.5f) / framebuffer.GetWidth();
+            float v = 1 - ((y + 0.5f) / framebuffer.GetHeight());
+            glm::vec2 uv{ u, v };
+
+            // generate ray from camera through viewport
+            Ray ray = camera.GetRay(uv);
+
+            HitRecord record;
+            bool hit = false;
+            float closest = 1000.0f;
+            for (auto& object : m_objects)
+            {
+                if (object->Hit(ray, 0, closest, record))
+                {
+                    closest = record.t;
+                    hit = true;
+                }
+            }
+
+            // get color from ray
+            glm::vec3 color = (hit) ? record.color : GetSkyColor(ray);
+
+            // set the framebuffer pixel
+            framebuffer.SetPixel(x, y, color);
+        }
+    }
+}</script>
+<script type="text/plain" id="cMain">#include "Scene.h"
+#include "Sphere.h"
+
+int main(int argc, char* argv[])
+{
+    constexpr int WIDTH = 800;
+    constexpr int HEIGHT = 600;
+    constexpr float ASPECT_RATIO = (float)WIDTH / HEIGHT;
+
+    Renderer renderer;
+    if (!renderer.Initialize("Path Tracer", WIDTH, HEIGHT))
+        return 1;   // after SDL_Log(... SDL_GetError())
+
+    Framebuffer framebuffer(renderer.GetRenderer(), WIDTH, HEIGHT);
+    Camera camera(ASPECT_RATIO);
+    Scene scene;
+
+    scene.AddObject(std::make_unique<Sphere>(
+        glm::vec3{ 0, 0, -5 }, 1.0f, glm::vec3{ 1, 0, 0 }));
+
+    bool quit = false;
+    while (!quit)
+    {
+        // poll events: quit on window close or Escape
+
+        framebuffer.Clear();
+        scene.Render(framebuffer, camera);
+        framebuffer.Update();
+        renderer.Present(framebuffer.GetTexture());
+    }
+
+    return 0;
 }</script>
 <script>(() => {
 "use strict";
@@ -1058,7 +1416,7 @@ function whitted(cv,{yaw=.35,pitch=.28,dist=7.2,split=-1,depth=4,shadows=1,raste
 function rtBg(id){ const cv=$(id); let t=0;
   return { enter(){}, tick(dt){ t+=dt/1000; whitted(cv,{yaw:.35+t*.08,pitch:.25,dist:7.6,dim:.75,scale:.5}); } }; }
 A.title=rtBg("tiBg"); A.recap=rtBg("rcBg");
-$("rcChips").innerHTML=["rasterization","ray tracing","object order","image order","shadow ray","reflection ray","refraction ray","P(t) = o + t·d","backward ray tracing","view plane","nearest hit","recursion · max depth","Whitted (1980)","distributed (1984)","path tracing (1986)","samples per pixel","Ray: origin + direction","SDL_Color 0–255","vec3 color 0.0–1.0","clamp × 255","framebuffer","y * width + x","pitch","lowerLeft","pixel → uv","one ray per pixel","aspect ratio"]
+$("rcChips").innerHTML=["rasterization","ray tracing","object order","image order","shadow ray","reflection ray","refraction ray","P(t) = o + t·d","backward ray tracing","view plane","nearest hit","recursion · max depth","Whitted (1980)","distributed (1984)","path tracing (1986)","samples per pixel","Ray: origin + direction","SDL_Color 0–255","vec3 color 0.0–1.0","clamp × 255","framebuffer","y * width + x","pitch","lowerLeft","pixel → uv","one ray per pixel","aspect ratio","Object · virtual Hit = 0","Sphere: center + radius","(p − c) • (p − c) = r²","a t² + b t + c = 0","discriminant b² − 4ac","tMin < t < tMax","HitRecord","normal = (p − c) / r","unique_ptr · std::move","closest = record.t"]
   .map(t=>`<span class="tag t-y">${t}</span>`).join("");
 
 /* ---------- holy grail: rasterized | ray traced ---------- */
@@ -1393,8 +1751,8 @@ A.types=(()=>{ const cv=$("tyCv"); let mode=2, frame=0, a=null, b=null;
 A.part2=rtBg("p2Bg");
 
 /* ---------- code listings: highlight + line helpers ---------- */
-const KW=new Set("struct class public private return void const static if else for while true false nullptr bool int float auto operator inline sizeof using default this constexpr typedef throw".split(" "));
-const TY=/^(Uint8|Ray|Camera|Framebuffer|Renderer|vec2|vec3|vec4|vector|SDL_[A-Z][A-Za-z]*[a-z][A-Za-z]*)$/;
+const KW=new Set("struct class public private return void const static if else for while true false nullptr bool int float auto operator inline sizeof using default this constexpr typedef throw virtual override namespace protected".split(" "));
+const TY=/^(Uint8|Ray|Camera|Framebuffer|Renderer|Object|Sphere|Scene|HitRecord|Intersection|unique_ptr|vec2|vec3|vec4|vector|SDL_[A-Z][A-Za-z]*[a-z][A-Za-z]*)$/;
 function highlight(src){
   return src.split("\n").map(line=>{
     let out="", m; const re=/(\/\/.*$)|("[^"]*")|(\b0x[0-9A-Fa-f]+\b|\b\d+(?:\.\d+)?f?\b)|([A-Za-z_][A-Za-z0-9_]*)|([^A-Za-z0-9_"\/]+|\/)/g;
@@ -1423,14 +1781,15 @@ function hlLines(pre,ranges){
 }
 // hover a line to explain it: tips = [[a,b,html],...], the smallest matching range wins
 function codeTips(pre,tipEl,tips,idle){
-  tipEl.innerHTML=idle;
+  const idleHtml=()=>typeof idle==="function"?idle():idle;
+  tipEl.innerHTML=idleHtml();
   pre._lines.forEach((l,i)=>{
     const n=i+1, cands=tips.filter(t=>n>=t[0]&&n<=t[1]).sort((p,q)=>(p[1]-p[0])-(q[1]-q[0]));
     if(!cands.length) return;
     l.classList.add("hov");
     l.addEventListener("mouseenter",()=>{ const t=cands[0]; hlLines(pre,[[t[0],t[1]]]); tipEl.innerHTML=t[2]; });
   });
-  pre.addEventListener("mouseleave",()=>{ hlLines(pre,[]); tipEl.innerHTML=idle; });
+  pre.addEventListener("mouseleave",()=>{ hlLines(pre,[]); tipEl.innerHTML=idleHtml(); });
 }
 
 /* ---------- tiny orthographic 3D for diagrams ---------- */
@@ -1765,6 +2124,350 @@ A.sky=(()=>{ const cv=$("skCv"), pre=$("skCode"), WD=800, HT=600, a=WD/HT, white
         +row("ToPixel → SetPixel",`(${bytes.join(", ")}, 255) <span style="display:inline-block;width:22px;height:22px;border-radius:5px;vertical-align:-5px;margin-left:8px;border:1px solid #3a3a42;background:rgb(${bytes.join(",")})"></span>`)
         +`<div style="font-size:14px;color:var(--mute);margin-top:4px">${norm?"Edge rays point more sideways, so their y is smaller: the top corners are lighter than the top middle, and no pixel reaches pure blue.":"Without normalize, y runs straight from −1 to 1: every row is one flat color and the top row is pure blue."}</div>`;
       if(html!==last){ $("skRead").innerHTML=html; last=html; } } }; })();
+
+/* =================== PART 3: objects =================== */
+A.part3=rtBg("p3Bg");
+const spanC=(t,cl)=>`<span class="${cl}" style="font-weight:600">${t}</span>`;
+// colored text pieces drawn one after another
+function labelsRow(x,parts,px,py,size=14){ x.font=`${size}px "JetBrains Mono",monospace`; x.textAlign="left"; parts.forEach(([t,c])=>{ x.fillStyle=c; x.fillText(t,px,py); px+=x.measureText(t).width; }); }
+// the course's Intersection::RaySphere: the nearer root first, then the farther one; null = no hit
+function raySphere(o,d,c,r,tMin,tMax){ const oc=V3.sub(o,c), a=V3.dot(d,d), b=2*V3.dot(d,oc), cc=V3.dot(oc,oc)-r*r, D=b*b-4*a*cc; if(D<0) return null;
+  let t=(-b-Math.sqrt(D))/(2*a); if(t>tMin&&t<tMax) return t; t=(-b+Math.sqrt(D))/(2*a); if(t>tMin&&t<tMax) return t; return null; }
+// Scene::GetSkyColor
+function skyColor(d){ const n=V3.norm(d), t=(n[1]+1)*.5; return [1+(.5-1)*t,1+(.7-1)*t,1]; }
+const camDir=(u,v,a)=>[-a+2*a*u,-1+2*v,-1];
+
+/* ---------- Object.h + the shape family ---------- */
+A.object=(()=>{ const svg=$("obSvg"), tip=$("obTip");
+  const IDLE="Hover a line of <b>Object.h</b> or a class on the right. An <b>Object</b> is anything a ray can <b>hit</b>.";
+  codeTips($("obCode"),tip,[
+    [2,2,"<span class='k'>#include \"Ray.h\"</span>Brings in <b>Ray</b> and <b>HitRecord</b>: the two types <code>Hit</code> works with."],
+    [7,10,"<span class='k'>constructor</span>Every object has a <b>position</b> and a <b>color</b>. A Sphere passes both up to here."],
+    [11,11,"<span class='k'>virtual ~Object()</span>The scene deletes Spheres through an <code>Object</code> pointer. A <b>virtual</b> destructor makes sure the Sphere part is cleaned up too."],
+    [13,13,"<span class='k'>pure virtual Hit</span><code>= 0</code>: Object has no Hit of its own, so you can't make a plain Object (it's <b>abstract</b>). Every shape must <b>override</b> it. It returns true when the ray hits between <b>tMin</b> and <b>tMax</b>, and fills in <b>hit</b>. <code>const</code>: testing a ray doesn't change the object."],
+    [15,17,"<span class='k'>protected</span>Classes built on Object, like Sphere, can use <code>m_position</code> and <code>m_color</code>; other code can't. The color starts out white."]],IDLE);
+  const CL=[
+    {x:130,y:20,w:300,h:140,title:"Object",tag:"abstract",tagCol:MUTE,rows:["# m_position : vec3","# m_color : vec3","+ Hit(ray, tMin, tMax, hit) = 0"],
+      tip:"<span class='k'>Object · the base class</span>The scene keeps one list of Objects and asks each one the same question: <b>did this ray hit you?</b> It never needs to know which shape it's asking."},
+    {x:12,y:250,w:168,h:116,title:"Sphere",tag:"TODAY",tagCol:GREEN,rows:["- m_radius : float","+ Hit() override"],
+      tip:"<span class='k'>Sphere · today</span>A center (its <code>m_position</code>) and a <b>radius</b>. Its Hit solves a <b>quadratic</b>: the next few slides."},
+    {x:196,y:250,w:168,h:116,title:"Plane",tag:"LATER",tagCol:MUTE,dash:"7 6",rows:["- m_normal : vec3","+ Hit() override"],
+      tip:"<span class='k'>Plane · later</span>A point (its <code>m_position</code>) and a <b>normal</b>: flat and endless, like a floor. Its Hit is one division: <code>t = (c − o) • n / (d • n)</code>."},
+    {x:380,y:250,w:168,h:116,title:"Triangle",tag:"LATER",tagCol:MUTE,dash:"7 6",rows:["- m_v1, m_v2, m_v3","+ Hit() override"],
+      tip:"<span class='k'>Triangle · later</span>Three vertices: every mesh is built from them. Its Hit finds where the ray crosses the triangle's plane, then checks that the point is <b>inside</b> the triangle."}];
+  // "is an" lines: children up to Object, hollow arrowhead = inheritance
+  const g0=svgEl("g",{},svg);
+  [96,280,464].forEach(cx=>svgEl("line",{x1:cx,y1:250,x2:cx,y2:212,stroke:MUTE,"stroke-width":2},g0));
+  svgEl("line",{x1:96,y1:212,x2:464,y2:212,stroke:MUTE,"stroke-width":2},g0);
+  svgEl("line",{x1:280,y1:212,x2:280,y2:178,stroke:MUTE,"stroke-width":2},g0);
+  svgEl("path",{d:"M280,160 L268,178 L292,178Z",fill:"#0d0d0f",stroke:MUTE,"stroke-width":2},g0);
+  textSvg(g0,"is an Object",292,200,MUTE,12);
+  const G=CL.map((c,i)=>{ const g=svgEl("g",{},svg);
+    svgEl("rect",{x:c.x-6,y:c.y-6,width:c.w+12,height:(i?336:c.h)+12,fill:"transparent"},g);
+    const r=svgEl("rect",{x:c.x,y:c.y,width:c.w,height:c.h,rx:12,fill:"#1c1c20",stroke:LINE,"stroke-width":2,"stroke-dasharray":c.dash||""},g);
+    svgEl("line",{x1:c.x,y1:c.y+40,x2:c.x+c.w,y2:c.y+40,stroke:LINE,"stroke-width":1.5},g);
+    textSvg(g,c.title,c.x+14,c.y+27,INK,19,"start",700); textSvg(g,c.tag,c.x+c.w-12,c.y+26,c.tagCol,12,"end",600);
+    c.rows.forEach((t,j)=>textSvg(g,t,c.x+14,c.y+66+j*24,"#c9c6be",i?13:14));
+    if(c.dash) g.setAttribute("opacity",".78");
+    g.addEventListener("mouseenter",()=>{ r.setAttribute("stroke",Y); tip.innerHTML=c.tip; });
+    g.addEventListener("mouseleave",()=>{ r.setAttribute("stroke",LINE); tip.innerHTML=IDLE; });
+    return g; });
+  const [gs,gp,gt]=G.slice(1);
+  svgEl("circle",{cx:96,cy:482,r:62,fill:"rgba(106,184,255,.12)",stroke:BLUE,"stroke-width":2.5},gs);
+  svgEl("line",{x1:96,y1:482,x2:158,y2:482,stroke:INK,"stroke-width":1.5,"stroke-dasharray":"4 4"},gs);
+  svgEl("circle",{cx:96,cy:482,r:4,fill:INK},gs); textSvg(gs,"r",124,474,INK,14); textSvg(gs,"center",96,504,MUTE,12,"middle");
+  svgEl("path",{d:"M200,526 L300,526 L356,466 L256,466Z",fill:"rgba(95,214,138,.12)",stroke:GREEN,"stroke-width":2.5},gp);
+  svgEl("circle",{cx:278,cy:496,r:4,fill:INK},gp); arrowSvg(gp,278,496,278,410,GREEN,2.5); textSvg(gp,"normal",288,424,GREEN,13);
+  svgEl("path",{d:"M392,552 L540,552 L466,432Z",fill:"rgba(255,138,31,.12)",stroke:AMBER,"stroke-width":2.5},gt);
+  [[392,552,"v1",-4,22],[540,552,"v2",4,22],[466,432,"v3",0,-10]].forEach(([px,py,t,dx,dy])=>{ svgEl("circle",{cx:px,cy:py,r:4,fill:INK},gt); textSvg(gt,t,px+dx,py+dy,INK,13,"middle"); });
+  return { enter(){ tip.innerHTML=IDLE; hlLines($("obCode"),[]); } }; })();
+
+/* ---------- Sphere: (p − center) • (p − center) = r² ---------- */
+A.sphere=(()=>{ const cv=$("sphCv"); let c=[0,0], p=[1.3,.75], r=1, drag=null, G=null, last="";
+  const rS=slider("sphR",v=>v.toFixed(2),v=>r=v);
+  codeTips($("sphCode"),$("sphTip"),[
+    [4,4,"<span class='k'>: public Object</span>A Sphere <b>is an</b> Object, so it can go anywhere an Object can, like the scene's list."],
+    [7,10,"<span class='k'>constructor</span>Position and color go up to <code>Object</code>; the radius stays here. For a sphere, <code>m_position</code> is the <b>center</b>."],
+    [12,12,"<span class='k'>override</span>Sphere's own Hit. <code>override</code> asks the compiler to check that it really matches Object's Hit, so a typo is an error instead of a new function."],
+    [14,15,"<span class='k'>m_radius</span>Private: only Sphere uses it. The center comes from Object's <code>m_position</code>."]],
+    "Hover a line of <b>Sphere.h</b>. A sphere needs just two things: a <b>center</b> and a <b>radius</b>.");
+  const toS=q=>[G.cx+q[0]*G.s,G.cy-q[1]*G.s], toW=(mx,my)=>[(mx-G.cx)/G.s,(G.cy-my)/G.s];
+  function move(e){ const [mx,my]=localXY(e,cv), w=toW(mx,my), lx=G.W/2/G.s-.15, ly=G.H/2/G.s-.15; let q=[clamp(w[0],-lx,lx),clamp(w[1],-ly,ly)];
+    if(drag==="c"){ c=q; return; }
+    const d=[q[0]-c[0],q[1]-c[1]], L=Math.hypot(...d); if(L>1e-6&&Math.abs(L-r)<.07) q=[c[0]+d[0]/L*r,c[1]+d[1]/L*r];   // snap onto the sphere
+    p=q; }
+  cv.addEventListener("pointerdown",e=>{ if(!G) return; const [mx,my]=localXY(e,cv), sp=toS(p), sc=toS(c);
+    drag=Math.hypot(mx-sp[0],my-sp[1])<24?"p":Math.hypot(mx-sc[0],my-sc[1])<24?"c":"p"; cv.setPointerCapture(e.pointerId); move(e); });
+  cv.addEventListener("pointermove",e=>{ if(drag) move(e); });
+  cv.addEventListener("pointerup",()=>drag=null); cv.addEventListener("pointercancel",()=>drag=null);
+  const row=(a,b)=>`<div class="mrow" style="grid-template-columns:270px 1fr"><span>${a}</span><span>${b}</span></div>`;
+  return { enter(){ c=[0,0]; p=[1.3,.75]; rS.set(1); last=""; },
+    tick(){ fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      G={W,H,cx:W/2,cy:H/2,s:Math.min(W,H)/5.4};
+      x.strokeStyle="#1b1b20"; x.lineWidth=1; for(let i=-6;i<=6;i++){ const gx=toS([i,0])[0], gy=toS([0,i])[1]; x.beginPath(); x.moveTo(gx,0); x.lineTo(gx,H); x.moveTo(0,gy); x.lineTo(W,gy); x.stroke(); }
+      const sc=toS(c), sp=toS(p), d=[p[0]-c[0],p[1]-c[1]], d2=d[0]*d[0]+d[1]*d[1], on=Math.abs(Math.sqrt(d2)-r)<.01, inside=!on&&d2<r*r, col=on?GREEN:inside?AMBER:RED;
+      x.fillStyle="rgba(106,184,255,.1)"; x.strokeStyle=BLUE; x.lineWidth=2.5; x.beginPath(); x.arc(sc[0],sc[1],r*G.s,0,7); x.fill(); x.stroke();
+      const sr=toS([c[0]-r*Math.cos(.8),c[1]-r*Math.sin(.8)]); x.setLineDash([5,5]); x.strokeStyle=BLUE; x.lineWidth=1.5; x.beginPath(); x.moveTo(...sc); x.lineTo(...sr); x.stroke(); x.setLineDash([]);
+      label(x,"r",(sc[0]+sr[0])/2-16,(sc[1]+sr[1])/2+4,BLUE,16);
+      if(d2>1e-4) arrow2d(x,sc[0],sc[1],sp[0],sp[1],PURPLE,3,12);
+      dot(x,sc[0],sc[1],7,INK); label(x,"center",sc[0]+12,sc[1]+22,INK,14);
+      dot(x,sp[0],sp[1],9,col); label(x,"p",sp[0]+14,sp[1]-10,col,18);
+      if(d2>.09){ const vx=sp[0]-sc[0], vy=sp[1]-sc[1], L=Math.hypot(vx,vy); let nx=vy/L, ny=-vx/L; if(ny>0){ nx=-nx; ny=-ny; } label(x,"p − center",(sc[0]+sp[0])/2+nx*14,(sc[1]+sp[1])/2+ny*14+4,PURPLE,13,nx<0?"right":"left"); }
+      const html=`<span class="k">is p on the sphere?</span>`+row("p − center",`(${fmt(d[0],2)}, ${fmt(d[1],2)}, 0)`)+row("(p − center) • (p − center)",`<b>${(on?r*r:d2).toFixed(2)}</b>`)+row("r²",`<b>${(r*r).toFixed(2)}</b>`)
+        +`<div style="margin-top:6px;color:${col}">${on?"equal: p is on the sphere":inside?"less than r²: p is inside":"more than r²: p is outside"}</div>`;
+      if(html!==last){ $("sphRead").innerHTML=html; last=html; } } }; })();
+
+/* ---------- ray vs sphere, side view: the ray runs along +x, so screen x lines up with t ----------
+   sphere center (cx, h), radius r; ray origin (ox, 0), direction (1, 0, 0). Optional graph of f(t) = a t² + b t + c underneath. */
+function quadSolve(ox,cx,h,r){ const ocx=ox-cx, ocy=-h, a=1, b=2*ocx, c=ocx*ocx+ocy*ocy-r*r, D=b*b-4*a*c, s=D>=0?Math.sqrt(D):NaN;
+  return {oc:[ocx,ocy,0],a,b,c,D,t1:(-b-s)/(2*a),t2:(-b+s)/(2*a)}; }
+function quadScene(cv,o){
+  const {ox=0,cx=5,h=.6,r=1.5,graph=true,sweep=null,trail=false,curve=false,roots=false,coef=false,win=null,pick=null}=o;
+  fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+  const q=quadSolve(ox,cx,h,r), f=t=>q.a*t*t+q.b*t+q.c, tan=Math.abs(q.D)<1e-6;
+  const W0=-1.5, W1=10.5, L=30, RR=W-22, s=(RR-L)/(W1-W0), X=wx=>L+(wx-W0)*s;
+  const sceneH=graph?H*.56:H, yR=sceneH*(graph?.72:.7), Yw=wy=>yR-wy*s;
+  // sphere
+  x.fillStyle="rgba(106,184,255,.1)"; x.strokeStyle=BLUE; x.lineWidth=2.5; x.beginPath(); x.arc(X(cx),Yw(h),r*s,0,7); x.fill(); x.stroke();
+  dot(x,X(cx),Yw(h),5,BLUE); label(x,"center",X(cx)+10,Yw(h)-8,BLUE,13);
+  // the tMin … tMax window
+  if(win){ const a=X(ox+clamp(win[0],W0-ox,W1-ox)), b=X(ox+clamp(win[1],W0-ox,W1-ox)); x.fillStyle="rgba(255,194,14,.13)"; x.fillRect(a,yR-11,b-a,22);
+    label(x,"tMin",a,yR-16,Y,12,"center"); label(x,"tMax",b,yR-16,Y,12,"center"); }
+  // the ray: dashed behind the origin, solid ahead; ticks at whole t
+  x.setLineDash([5,6]); x.strokeStyle="rgba(155,152,143,.5)"; x.lineWidth=2; x.beginPath(); x.moveTo(X(W0),yR); x.lineTo(X(ox),yR); x.stroke(); x.setLineDash([]);
+  arrow2d(x,X(ox),yR,RR,yR,Y,2.5,12);
+  for(let t=Math.ceil(W0-ox);t<=Math.floor(W1-ox);t++){ const px=X(ox+t); x.strokeStyle="rgba(243,241,234,.35)"; x.lineWidth=1; x.beginPath(); x.moveTo(px,yR-4); x.lineTo(px,yR+4); x.stroke(); if(t%2===0) label(x,String(t),px,yR+20,MUTE,11,"center"); }
+  label(x,"t",RR-2,yR+20,Y,13,"right");
+  arrow2d(x,X(ox),yR,X(ox+1),yR,PURPLE,4,12); dot(x,X(ox),yR,6,INK); label(x,"origin",X(ox),yR+38,INK,13,"center");
+  const R=[]; if(q.D>=0){ R.push(q.t1); if(!tan) R.push(q.t2); }
+  if(roots) R.forEach((t,i)=>{ const px=X(ox+t); let c=Y, big=true, lab=tan?`t = ${t.toFixed(2)}`:`t${i+1} = ${t.toFixed(2)}`;
+    if(pick){ const ok=pick.ok[i]; big=pick.ret===i; c=big?Y:ok?MUTE:RED; if(!ok) lab+=" ✕"; }
+    if(px<0||px>W) return; dot(x,px,yR,big?7:5,c); if(tan) label(x,lab,px,yR-18,c,13,"center"); else label(x,lab,i?px+10:px-10,yR-14,c,13,i?"left":"right"); });
+  if(sweep!==null){ const px=X(ox+sweep), v=f(sweep), on=Math.abs(v)<.15, c=on?GREEN:v<0?AMBER:INK;
+    dot(x,px,yR,8,c); label(x,on?"on the sphere":v<0?"inside":"outside",px,yR-52,c,13,"center"); }
+  if(graph){ const gy0=sceneH+6, gy1=H-10, yz=gy0+(gy1-gy0)*.58, fy=14;
+    x.fillStyle="#111115"; x.fillRect(0,gy0,W,H-gy0); x.strokeStyle=LINE; x.lineWidth=1; x.beginPath(); x.moveTo(0,gy0); x.lineTo(W,gy0); x.stroke();
+    x.strokeStyle=MUTE; x.lineWidth=1.5; x.beginPath(); x.moveTo(L,yz); x.lineTo(RR,yz); x.stroke(); label(x,"0",L-8,yz+4,MUTE,12,"right");
+    const tEnd=curve?W1-ox:(trail&&sweep!==null?sweep:null);
+    if(tEnd!==null){
+      x.save(); x.beginPath(); x.rect(0,gy0,W,H-gy0); x.clip(); x.strokeStyle=Y; x.lineWidth=2.5; x.beginPath();
+      for(let t=W0-ox,first=true;t<=tEnd;t+=.04){ const px=X(ox+t), py=yz-f(t)*fy; if(first) x.moveTo(px,py); else x.lineTo(px,py); first=false; } x.stroke(); x.restore();
+      x.fillStyle="rgba(17,17,21,.9)"; x.beginPath(); x.roundRect(L-10,gy0+6,coef?300:220,coef?50:28,8); x.fill();
+      labelsRow(x,[["f(t) = ",INK],["a",BLUE],[" t² + ",INK],["b",GREEN],[" t + ",INK],["c",AMBER]],L,gy0+25,15);
+      if(coef) labelsRow(x,[["a = ",MUTE],[fmt(q.a,2),BLUE],["   b = ",MUTE],[fmt(q.b,2),GREEN],["   c = ",MUTE],[fmt(q.c,2),AMBER]],L,gy0+47,14);
+      label(x,"f < 0: inside the sphere",RR,yz+22,MUTE,12,"right"); }
+    if(roots) R.forEach(t=>{ const px=X(ox+t); x.setLineDash([4,5]); x.strokeStyle="rgba(255,194,14,.5)"; x.lineWidth=1.5; x.beginPath(); x.moveTo(px,yz); x.lineTo(px,yR+8); x.stroke(); x.setLineDash([]); dot(x,px,yz,6,Y); });
+    if(sweep!==null&&tEnd!==null){ const py=yz-f(sweep)*fy; if(py>gy0&&py<H) dot(x,X(ox+sweep),py,5,INK); } }
+  return {q,yR,s}; }
+
+/* ---------- put the ray into the sphere: step through the algebra ---------- */
+A.rsderive=(()=>{ const cv=$("rdCv"), eqs=[...$("rdEqs").children]; let k=0, t=-1.5;
+  const CAP=["p(t) slides along the ray: where is it on the sphere?","plug the ray in: the sphere test becomes a function of t, drawn below","oc is the first thing the code computes","the left side is a parabola in t","a, b and c are three plain numbers for each ray","the two roots are the two hits: in and out"];
+  function show(){ eqs.forEach((e,i)=>{ e.classList.toggle("on",i===k); e.classList.toggle("done",i<k); }); $("rdCap").textContent=CAP[k]; }
+  return { enter(d){ k=d<0?5:0; t=-1.5; show(); }, step(){ if(k>=5) return false; k++; show(); return true; }, back(){ if(k<=0) return false; k--; show(); return true; },
+    tick(dt){ t+=dt/1000*1.6; if(t>10.5) t=-1.5; quadScene(cv,{h:.6,sweep:t,trail:k>=1&&k<3,curve:k>=3,roots:k>=5,coef:k>=4}); } }; })();
+
+/* ---------- the discriminant: two hits, one, or none ---------- */
+A.discrim=(()=>{ const cv=$("dsCv"), cards=[...$("dsCards").children], R=1.5; let h=.6, drag=false, geo=null, last="";
+  const hS=slider("dsH",v=>v.toFixed(2),v=>{ h=Math.abs(v-R)<.03?R:v; });
+  const SNAP={2:.6,1:R,0:1.9}; cards.forEach(c=>c.onclick=()=>hS.set(SNAP[c.dataset.k]));
+  function move(e){ if(!geo) return; const [,my]=localXY(e,cv); hS.set(clamp((geo.yR-my)/geo.s,0,2.2)); }
+  cv.addEventListener("pointerdown",e=>{ drag=true; cv.setPointerCapture(e.pointerId); move(e); });
+  cv.addEventListener("pointermove",e=>{ if(drag) move(e); }); cv.addEventListener("pointerup",()=>drag=false); cv.addEventListener("pointercancel",()=>drag=false);
+  const row=(a,b)=>`<div class="mrow" style="grid-template-columns:190px 1fr"><span>${a}</span><span>${b}</span></div>`;
+  return { enter(){ hS.set(.6); last=""; },
+    tick(){ geo=quadScene(cv,{h,r:R,curve:true,roots:true,coef:true}); const q=geo.q, n=Math.abs(q.D)<1e-6?1:q.D>0?2:0;
+      cards.forEach(c=>c.classList.toggle("on",+c.dataset.k===n));
+      $("dsCap").textContent=n===2?`two hits: t = ${q.t1.toFixed(2)} and ${q.t2.toFixed(2)}`:n===1?`one hit: t = ${q.t1.toFixed(2)}, the ray just touches`:"no hit: the parabola never reaches 0 · drag the sphere";
+      const html=row("a, b, c",`${spanC(fmt(q.a,2),"cB")}, ${spanC(fmt(q.b,2),"cG")}, ${spanC(fmt(q.c,2),"cA")}`)
+        +row("b² − 4ac",`<b>${fmt(q.D,2)}</b> ${n===2?"&gt; 0":n===1?"= 0":"&lt; 0"}`)+row("t = (−b ± √…) / 2a",n?`<b>${q.t1.toFixed(2)}</b>${n===2?` and <b>${q.t2.toFixed(2)}</b>`:""}`:`<span class="cR">no real roots</span>`);
+      if(html!==last){ $("dsRead").innerHTML=html; last=html; } } }; })();
+
+/* ---------- Intersection.cpp: which lines run, which t comes back ---------- */
+A.rscode=(()=>{ const cv=$("rsCv"), pre=$("rsCode"), R=1.5, CX=5, tMin=0; let ox=0, h=.6, tMax=10, last="";
+  const oS=slider("rsO",v=>v.toFixed(1),v=>ox=v), mS=slider("rsM",v=>v.toFixed(1),v=>tMax=v);
+  const PRE={front:[0,.6,10],inside:[5,.6,10],behind:[8.5,.6,10],short:[0,.6,3],miss:[0,1.9,10]};
+  $("rsPre").querySelectorAll("button").forEach(b=>b.onclick=()=>{ const p=PRE[b.dataset.k]; h=p[1]; oS.set(p[0]); mS.set(p[2]); });
+  const row=(a,b)=>`<div class="mrow" style="grid-template-columns:200px 1fr"><span>${a}</span><span>${b}</span></div>`;
+  return { enter(){ h=.6; oS.set(0); mS.set(10); last=""; },
+    tick(){ const q=quadSolve(ox,CX,h,R), ok=t=>t>tMin&&t<tMax, lines=[[5,5],[8,10],[13,13],[16,16]]; let ret=-1;
+      if(q.D>=0){ lines.push([18,19]); if(ok(q.t1)){ lines.push([20,20]); ret=0; } else { lines.push([23,24]); if(ok(q.t2)){ lines.push([25,25]); ret=1; } else lines.push([29,29]); } }
+      else lines.push([29,29]);
+      quadScene(cv,{ox,cx:CX,h,r:R,graph:false,roots:true,win:[tMin,tMax],pick:{ret,ok:[ok(q.t1),ok(q.t2)]}});
+      const why=t=>t<=tMin?`<span class="cR">not &gt; tMin: behind the origin</span>`:t>=tMax?`<span class="cR">not &lt; tMax: too far</span>`:`<span class="cG">between tMin and tMax</span>`;
+      let html=row("oc = origin − center",v3s(q.oc))+row("a, b, c",`${spanC(fmt(q.a,2),"cB")}, ${spanC(fmt(q.b,2),"cG")}, ${spanC(fmt(q.c,2),"cA")}`)
+        +row("discriminant",`<b>${fmt(q.D,2)}</b> ${q.D>=0?"≥ 0: try the roots":"<span class='cR'>&lt; 0: no real roots</span>"}`);
+      if(q.D>=0){ html+=row("t = (−b − √disc) / 2a",`<b>${q.t1.toFixed(2)}</b> ${why(q.t1)}`); if(!ok(q.t1)) html+=row("t = (−b + √disc) / 2a",`<b>${q.t2.toFixed(2)}</b> ${why(q.t2)}`); }
+      html+=`<div style="margin-top:6px;font-size:17px">${ret>=0?`<span class="cG" style="font-weight:600">return true</span> · t = <b>${(ret?q.t2:q.t1).toFixed(2)}</b>${ret===1?` <span class="muted" style="font-size:14px">started inside: the exit</span>`:""}`:`<span class="cR" style="font-weight:600">return false</span> · no hit`}</div>`;
+      const key=html+JSON.stringify(lines);
+      if(key!==last){ $("rsRead").innerHTML=html; hlLines(pre,lines); last=key; } } }; })();
+
+/* ---------- HitRecord + Sphere::Hit ---------- */
+A.hitrec=(()=>{ const cv=$("hrCv"), pre=$("hrHit"), tip=$("hrTip"); let r=2, div=true, aim=null, last="";
+  const IDLE="Hover a line. <b>Sphere::Hit</b> fills in the <b>HitRecord</b>, but only when the ray really hits.";
+  const TIPS=[
+    [4,4,"<span class='k'>Sphere::Hit</span>Object's Hit, made real. <b>hit</b> is a reference: Hit writes its answer straight into the caller's HitRecord."],
+    [6,8,"<span class='k'>ask RaySphere</span>Use this sphere's center (<code>m_position</code>) and radius. No hit between tMin and tMax? <b>return false</b> before touching <code>hit</code>, so the record keeps what it had."],
+    [11,11,"<span class='k'>hit.t</span>How far along the ray. The scene compares these to keep the <b>nearest</b> hit."],
+    [12,12,"<span class='k'>hit.point</span>Put t back into the ray: <code>origin + direction * t</code>."],
+    [13,13,"<span class='k'>hit.normal</span>From the center out through the point. That vector is exactly <b>radius</b> long, so dividing by the radius makes it <b>length 1</b>, cheaper than normalize. Turn it off and watch the arrow."],
+    [14,14,"<span class='k'>hit.color</span>The sphere's color, for now. Later this becomes a material that reacts to light."],
+    [16,16,"<span class='k'>return true</span>The ray hit this sphere and <code>hit</code> is filled in."]];
+  codeTips($("hrRec"),tip,[
+    [3,3,"<span class='k'>point</span>Where the ray hit, in world space."],
+    [4,4,"<span class='k'>normal</span>A <b>unit vector</b> pointing straight out of the surface at that point. Lighting needs it next."],
+    [5,5,"<span class='k'>t</span>How far along the ray the hit is. Smaller t = closer to the eye."],
+    [7,7,"<span class='k'>color</span>What color the pixel should be."]],IDLE);
+  const SRC=CODE("cSphereHit"), SRC_ND=SRC.replace("hit.normal = (hit.point - m_position) / m_radius;","hit.normal = hit.point - m_position;   // no ÷ radius!");
+  function setDiv(on){ div=on; setCode(pre,on?SRC:SRC_ND); codeTips(pre,tip,TIPS,IDLE); $("hrDiv").classList.toggle("on",on); $("hrDiv").textContent="÷ radius: "+(on?"on":"off"); last=""; }
+  $("hrDiv").onclick=()=>setDiv(!div);
+  const rS=slider("hrR",v=>v.toFixed(2),v=>r=v);
+  cv.addEventListener("pointermove",e=>{ aim=localXY(e,cv); }); cv.addEventListener("pointerleave",()=>aim=null);
+  const row=(a,b)=>`<div class="mrow" style="grid-template-columns:290px 1fr"><span>${a}</span><span>${b}</span></div>`;
+  return { enter(){ setDiv(true); rS.set(2); aim=null; tip.innerHTML=IDLE; },
+    tick(dt,now){ fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const s=(H-30)/8, E=[W/2,H-16], S=(wx,wz)=>[E[0]+wx*s,E[1]+wz*s], AS=4/3, C3=[0,0,-5];
+      x.strokeStyle="#1b1b20"; x.lineWidth=1; for(let i=-10;i<=10;i++){ x.beginPath(); x.moveTo(...S(i,1)); x.lineTo(...S(i,-9)); x.stroke(); } for(let j=0;j<=8;j++){ x.beginPath(); x.moveTo(...S(-10,-j)); x.lineTo(...S(10,-j)); x.stroke(); }
+      x.strokeStyle="rgba(106,184,255,.6)"; x.lineWidth=2; x.beginPath(); x.moveTo(...S(-AS,-1)); x.lineTo(...S(AS,-1)); x.stroke(); label(x,"view plane",S(AS,-1)[0]+8,S(AS,-1)[1]+4,BLUE,12);
+      let px; if(aim){ const wx=(aim[0]-E[0])/s, wz=Math.min(-.3,(aim[1]-E[1])/s); px=clamp(wx/-wz,-AS,AS); } else px=Math.sin(now*.0007)*.48;
+      const d=[px,0,-1], t=raySphere([0,0,0],d,C3,r,0,1000);
+      const sc=S(0,-5); x.fillStyle="rgba(255,90,78,.12)"; x.strokeStyle=RED; x.lineWidth=2.5; x.beginPath(); x.arc(...sc,r*s,0,7); x.fill(); x.stroke();
+      dot(x,...sc,5,RED); label(x,"m_position (0, 0, −5)",sc[0]-10,sc[1]+4,RED,12,"right");
+      const far=t??14, pe=S(d[0]*far,-far); x.strokeStyle=Y; x.lineWidth=2.5; x.beginPath(); x.moveTo(...E); x.lineTo(...pe); x.stroke();
+      if(t!==null){ const pf=S(d[0]*14,-14); x.setLineDash([5,6]); x.strokeStyle="rgba(255,194,14,.22)"; x.lineWidth=1.5; x.beginPath(); x.moveTo(...pe); x.lineTo(...pf); x.stroke(); x.setLineDash([]); }
+      arrow2d(x,E[0],E[1],...S(d[0],-1),PURPLE,3,11); dot(x,...E,6,INK); label(x,"eye",E[0]+12,E[1]+2,INK,12);
+      let html;
+      if(t!==null){ const p=[d[0]*t,0,-t], n0=V3.sub(p,C3), n=div?n0.map(v=>v/r):n0, len=Math.hypot(...n), sp=S(p[0],p[2]), ne=S(p[0]+n[0],p[2]+n[2]), nc=div?GREEN:RED;
+        arrow2d(x,sp[0],sp[1],ne[0],ne[1],nc,3,11); label(x,"hit.normal",ne[0]+8,ne[1]-6,nc,13);
+        dot(x,...sp,7,Y); label(x,"hit.point",sp[0]-12,sp[1]+18,Y,13,"right");
+        const mid=S(p[0]*.5,p[2]*.5); label(x,`t = ${t.toFixed(2)}`,mid[0]+10,mid[1],Y,13);
+        html=row("hit.t",`<b>${t.toFixed(2)}</b>`)+row("hit.point = ray.At(t)",v3s(p))
+          +row(div?"hit.normal = (p − center) / r":"<span class='cR'>hit.normal = p − center</span>",`${v3s(n)} <span class="${Math.abs(len-1)<1e-3?"cG":"cR"}">length ${len.toFixed(2)}</span>`)
+          +row("hit.color = m_color",`(1, 0, 0) <span style="display:inline-block;width:18px;height:18px;border-radius:4px;vertical-align:-3px;margin-left:6px;background:rgb(255,0,0)"></span>`);
+      } else html=`<span class="k">miss</span>RaySphere returned false, so Hit returns <b>false</b> and the HitRecord is left alone.`;
+      if(!div&&t!==null) html+=`<div style="font-size:14px;margin-top:4px" class="cR">Without ÷ radius the normal is ${r.toFixed(2)} long. Set the radius to 1 and the bug hides.</div>`;
+      if(html!==last){ $("hrRead").innerHTML=html; last=html; } } }; })();
+
+/* ---------- Scene.h: the scene owns its objects through unique_ptr ---------- */
+A.sceneh=(()=>{ const cv=$("snCv"), add=$("snAdd"), tip=$("snTip"); let k=0;
+  const STEP=["<span class='k'>1 · a new scene</span><code>m_objects</code> starts as an empty vector. Nothing to hit yet, so every ray gets the sky.",
+    "<span class='k'>2 · make_unique</span><code>std::make_unique&lt;Sphere&gt;(…)</code> builds a Sphere on the heap and hands back a <b>unique_ptr</b>: its one and only owner. It turns into a <code>unique_ptr&lt;Object&gt;</code> because a Sphere is an Object.",
+    "<span class='k'>3 · std::move</span>A unique_ptr can't be copied, only <b>moved</b>. <code>std::move</code> hands ownership to the vector, and the parameter is left empty (<code>nullptr</code>).",
+    "<span class='k'>4 · more objects</span>Every <code>AddObject</code> adds one more slot. The slots hold <b>Object</b> pointers, so later a Plane or a Triangle goes in the same list.",
+    "<span class='k'>5 · cleanup</span>When the scene goes away, each unique_ptr <b>deletes</b> its object through an Object pointer: that's why <code>~Object()</code> is <b>virtual</b>. No <code>delete</code> in our code."];
+  const CAP=["new Scene: size 0","make_unique: a Sphere on the heap","std::move: the vector owns it","three objects, three owners","~Scene(): every object deleted"];
+  const LN=[[],[[2,2]],[[5,7]],[[2,2],[7,7]],[]];
+  codeTips($("snCode"),tip,[
+    [4,6,"<span class='k'>includes</span><code>&lt;vector&gt;</code> for the list, <code>&lt;memory&gt;</code> for <code>std::unique_ptr</code>."],
+    [8,10,"<span class='k'>forward declarations</span>Scene.h only uses these by reference, so it just says they exist. Scene.cpp includes their real headers. Fewer includes, faster builds."],
+    [17,17,"<span class='k'>Render</span>The pixel loop moves out of main and in here: for every pixel, make a ray, find the <b>nearest</b> hit, set the pixel."],
+    [18,18,"<span class='k'>AddObject</span>Takes ownership of any Object: a Sphere today, a Plane or a Triangle later."],
+    [21,21,"<span class='k'>GetSkyColor</span>Last part's <code>RayColor</code>, now a member: rays that hit nothing get the sky."],
+    [24,24,"<span class='k'>m_objects</span>Owns every object in the scene. <b>Object</b> pointers, so one list holds any shape and <code>object-&gt;Hit</code> calls the right one."],
+    [25,26,"<span class='k'>sky colors</span>The gradient's two ends are members now, so a scene can have its own sky."]],()=>STEP[k]);
+  function show(){ hlLines(add,LN[k]); tip.innerHTML=STEP[k]; $("snCap").textContent=CAP[k]; }
+  function box(x,bx,by,w,h,stroke,dash){ x.beginPath(); x.roundRect(bx,by,w,h,10); x.fillStyle="#1c1c20"; x.fill(); x.setLineDash(dash||[]); x.strokeStyle=stroke; x.lineWidth=2; x.stroke(); x.setLineDash([]); }
+  return { enter(d){ k=d<0?4:0; show(); }, step(){ if(k>=4) return false; k++; show(); return true; }, back(){ if(k<=0) return false; k--; show(); return true; },
+    tick(){ fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const mw=200, vw=210, vx=W-vw-16, hx=(16+mw+vx)/2, COL=[RED,GREEN,BLUE];
+      const nS=k>=3?3:k>=1?1:0, nV=k>=3?3:k>=2?1:0, sy=i=>62+i*72, vy=i=>48+i*62;
+      // main()
+      label(x,"main()",28,30,MUTE,13); label(x,"heap",hx,30,MUTE,13,"center"); label(x,"scene.m_objects",vx+12,30,MUTE,13);
+      x.strokeStyle=LINE; x.lineWidth=1; x.beginPath(); x.moveTo(16+mw+12,14); x.lineTo(16+mw+12,H-14); x.moveTo(vx-12,14); x.lineTo(vx-12,H-14); x.stroke();
+      if(k>=1){ label(x,"unique_ptr<Object> object",28,96,MUTE,12); box(x,28,104,mw-30,44,k===1?Y:LINE);
+        if(k===1){ label(x,"owns →",42,131,Y,14); arrow2d(x,28+mw-30,126,hx-30,sy(0),Y,2.5,11); } else label(x,"nullptr",42,131,MUTE,14); }
+      // the spheres
+      for(let i=0;i<nS;i++){ const gone=k===4; x.globalAlpha=gone?.3:1; x.fillStyle=COL[i]+"33"; x.strokeStyle=COL[i]; x.lineWidth=2.5; x.beginPath(); x.arc(hx,sy(i),26,0,7); x.fill(); x.stroke(); label(x,"Sphere",hx,sy(i)+5,INK,12,"center"); x.globalAlpha=1;
+        if(gone) label(x,"✕ deleted",hx+36,sy(i)+5,RED,13); }
+      // the vector
+      if(!nV) label(x,"empty · size 0",vx+vw/2,110,MUTE,14,"center");
+      for(let i=0;i<nV;i++){ box(x,vx,vy(i),vw,44,k===2||(k===3&&i>0)?Y:LINE); label(x,`[${i}]`,vx+12,vy(i)+27,MUTE,13);
+        if(k===4) label(x,"destroyed",vx+50,vy(i)+27,RED,13); else { label(x,"unique_ptr",vx+50,vy(i)+27,INK,13); arrow2d(x,vx,vy(i)+22,hx+30,sy(i),COL[i],2.5,11); } }
+      if(nV&&k<4) label(x,`size ${nV}`,vx+vw,30,MUTE,12,"right"); } }; })();
+
+/* ---------- Scene::Render: keep the nearest hit ---------- */
+A.render=(()=>{ const tv=$("rnTop"), iv=$("rnImg"), pre=$("rnCode"), AS=4/3, IW=160, IH=120; let k=0, bug=false, col=80, built="", last="";
+  const OBJ=[{name:"red",c:[.5,0,-5],r:1.1,col:[.9,.2,.15]},{name:"green",c:[-.4,0,-3],r:.8,col:[.2,.8,.3]},{name:"blue",c:[.9,0,-7.5],r:1.8,col:[.25,.45,1]},{name:"amber",c:[-2,0,-4.5],r:.7,col:[1,.6,.1]}];
+  const SRC=CODE("cRender"), SRC_BUG=SRC.replace("if (object->Hit(ray, 0, closest, record))","if (object->Hit(ray, 0, 1000.0f, record))   // bug!");
+  // the loop over m_objects, stopped after n objects
+  function run(d,n=OBJ.length){ let closest=1000, rec=-1; const st=[];
+    for(let i=0;i<n;i++){ const tm=bug?1000:closest, t=raySphere([0,0,0],d,OBJ[i].c,OBJ[i].r,0,tm), any=raySphere([0,0,0],d,OBJ[i].c,OBJ[i].r,0,1000);
+      st.push({tm,t,any,before:closest}); if(t!==null){ closest=t; rec=i; } }
+    return {closest,rec,st}; }
+  const off=document.createElement("canvas");
+  function build(){ off.width=IW; off.height=IH; const x=off.getContext("2d"), im=x.createImageData(IW,IH);
+    for(let j=0;j<IH;j++) for(let i=0;i<IW;i++){ const d=camDir((i+.5)/IW,1-(j+.5)/IH,AS), r=run(d), c=r.rec>=0?OBJ[r.rec].col:skyColor(d), q=(j*IW+i)*4; for(let z=0;z<3;z++) im.data[q+z]=Math.floor(clamp(c[z],0,1)*255); im.data[q+3]=255; }
+    x.putImageData(im,0,0); built=String(bug); }
+  function setBug(on){ bug=on; setCode(pre,on?SRC_BUG:SRC); $("rnBug").classList.toggle("on",on); last=""; }
+  $("rnBug").onclick=()=>setBug(!bug);
+  iv.addEventListener("pointermove",e=>{ const [mx]=localXY(e,iv); col=clamp(Math.floor(mx/iv.offsetWidth*IW),0,IW-1); last=""; });
+  const row=(a,b,on=true)=>`<div class="mrow" style="grid-template-columns:300px 1fr;${on?"":"opacity:.3"}"><span>${a}</span><span>${on?b:"—"}</span></div>`;
+  const nm=i=>`<span style="color:${rgbOf(OBJ[i].col)};font-weight:600">${OBJ[i].name}</span>`;
+  return { enter(d){ k=d<0?5:0; setBug(false); col=80; },
+    step(){ if(k>=5) return false; k++; last=""; return true; }, back(){ if(k<=0) return false; k--; last=""; return true; },
+    tick(){ if(built!==String(bug)) build();
+      const u=(col+.5)/IW, v=1-(IH/2+.5)/IH, d=camDir(u,v,AS), r=run(d,Math.min(k,4)), cur=k>=1&&k<=4?k-1:-1, full=run(d);
+      // seen from above: x across, −z up
+      fitCanvas(tv); let x=ctxOf(tv), W=tv.offsetWidth, H=tv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const s=(H-24)/10, E=[W/2,H-14], S=(wx,wz)=>[E[0]+wx*s,E[1]+wz*s], along=t=>S(d[0]*t,-t);
+      x.strokeStyle="rgba(106,184,255,.5)"; x.lineWidth=2; x.beginPath(); x.moveTo(...S(-AS,-1)); x.lineTo(...S(AS,-1)); x.stroke();
+      OBJ.forEach((o,i)=>{ const c=S(o.c[0],o.c[2]); x.fillStyle=rgbOf(o.col)+""; x.globalAlpha=.16; x.beginPath(); x.arc(...c,o.r*s,0,7); x.fill(); x.globalAlpha=1;
+        x.strokeStyle=i===cur?Y:rgbOf(o.col); x.lineWidth=i===cur?3.5:2; x.stroke(); label(x,`[${i}]`,c[0],c[1]+5,i===cur?Y:INK,13,"center"); });
+      x.strokeStyle="rgba(255,194,14,.3)"; x.lineWidth=1.5; x.beginPath(); x.moveTo(...E); x.lineTo(...along(14)); x.stroke();
+      // the window this Hit call gets: 0 … tMax
+      if(cur>=0){ const tm=r.st[cur].tm, end=along(Math.min(tm,14)); x.strokeStyle="rgba(255,194,14,.28)"; x.lineWidth=12; x.lineCap="butt"; x.beginPath(); x.moveTo(...E); x.lineTo(...end); x.stroke(); x.lineCap="round";
+        if(tm<14) label(x,`tMax = ${tm.toFixed(2)}`,end[0]+10,end[1]-4,Y,12); }
+      r.st.forEach((q,i)=>{ if(q.t!==null){ const p=along(q.t); dot(x,...p,i===r.rec?7:5,i===r.rec?Y:MUTE); }
+        else if(q.any!==null){ const p=along(q.any); label(x,"✕",p[0],p[1]+5,RED,16,"center"); } });
+      dot(x,...E,6,INK); label(x,"eye",E[0]+12,E[1]+2,INK,12);
+      // the image
+      fitCanvas(iv); x=ctxOf(iv); W=iv.offsetWidth; H=iv.offsetHeight; x.imageSmoothingEnabled=false; x.drawImage(off,0,0,W,H);
+      const cx=(col+.5)/IW*W, cy=(IH/2+.5)/IH*H; x.strokeStyle="rgba(18,18,20,.5)"; x.setLineDash([4,4]); x.lineWidth=1; x.beginPath(); x.moveTo(cx,0); x.lineTo(cx,H); x.stroke(); x.setLineDash([]);
+      dot(x,cx,cy,6,"#121214"); dot(x,cx,cy,3.5,Y);
+      // readout + code
+      let html=row("record, hit = false, closest = 1000","ready");
+      OBJ.forEach((o,i)=>{ const q=r.st[i], on=i<r.st.length; let b="";
+        if(on) b=q.t!==null?`<span class="cG">true</span> · t = ${q.t.toFixed(2)} → closest = <b>${q.t.toFixed(2)}</b>`:q.any!==null?`<span class="cR">false</span> · its hit at t = ${q.any.toFixed(2)} is past tMax`:`<span class="cR">false</span> · the ray misses it`;
+        html+=row(`[${i}] ${nm(i)} · Hit(ray, 0, ${on?(bug?"1000":fmt(q.tm,2)):"…"})`,b,on); });
+      html+=row("color",k>=5?(r.rec>=0?`record.color · ${nm(r.rec)}`:"GetSkyColor(ray)"):"",k>=5);
+      const lines=k===0?[[15,17]]:k<=4?[[18,20]].concat(r.st[k-1].t!==null?[[22,23]]:[]):[[28,28],[31,31]];
+      const fr=full.rec, nearest=(()=>{ let b=-1,bt=1e9; OBJ.forEach((o,i)=>{ const t=raySphere([0,0,0],d,o.c,o.r,0,1000); if(t!==null&&t<bt){ bt=t; b=i; } }); return b; })();
+      const note=`pixel (${col}, ${IH/2}) → ${fr>=0?nm(fr):"sky"}`+(bug&&fr!==nearest?` <span class="cR">but ${nearest>=0?nm(nearest):"the sky"} is nearer!</span>`:"");
+      if(html+note!==last){ $("rnRead").innerHTML=html; $("rnNote").innerHTML=note; hlLines(pre,lines); last=html+note; } } }; })();
+
+/* ---------- Main.cpp: set it up, then render every frame ---------- */
+A.main=(()=>{ const iv=$("mnImg"), pre=$("mnCode"), tip=$("mnTip"), IW=400, IH=300; let k=0, extra=[], hov=null, built=null, last="";
+  const BASE={name:"red sphere",c:[0,0,-5],r:1,col:[1,0,0]};
+  const ADD={green:{name:"green sphere",c:[2,0,-6],r:1,col:[0,1,0],src:"glm::vec3{ 2, 0, -6 }, 1.0f, glm::vec3{ 0, 1, 0 }"},
+    blue:{name:"blue sphere",c:[-1,0,-3],r:.5,col:[0,0,1],src:"glm::vec3{ -1, 0, -3 }, 0.5f, glm::vec3{ 0, 0, 1 }"},
+    ground:{name:"ground sphere",c:[0,-101,-5],r:100,col:[.5,.5,.5],src:"glm::vec3{ 0, -101, -5 }, 100.0f, glm::vec3{ 0.5f }"}};
+  const TIPS=["<span class='k'>Main.cpp</span>Main only <b>sets things up</b>. All the ray tracing now happens inside <code>scene.Render</code>.",
+    "<span class='k'>includes</span><code>Scene.h</code> for the scene, and <code>Sphere.h</code> because <code>make_unique&lt;Sphere&gt;</code> needs the whole Sphere class. Renderer.h, Framebuffer.h and Camera.h are still included from before.",
+    "<span class='k'>the window</span>800 × 600 pixels, so <b>ASPECT_RATIO</b> = 1.333. The renderer opens the window; if that fails, log <code>SDL_GetError()</code> and quit.",
+    "<span class='k'>three pieces</span>The <b>framebuffer</b> holds the pixels, the <b>camera</b> turns each pixel into a ray, the <b>scene</b> holds what the rays can hit.",
+    "<span class='k'>AddObject</span>A red sphere at <b>(0, 0, −5)</b>, 5 units in front of the eye (the camera looks down −z), radius <b>1</b>. Try the buttons: each one is another <code>AddObject</code>.",
+    "<span class='k'>every frame</span><b>Clear</b> the pixels, <b>Render</b> the scene (one ray per pixel: 480,000 rays), <b>Update</b> the texture, <b>Present</b> it in the window."];
+  const SRC=CODE("cMain"), CUT=SRC.indexOf("\n\n    bool quit");
+  const objs=()=>[BASE,...extra.map(e=>ADD[e])];
+  function lines(){ const n=extra.length*2; return [[],[[1,2]],[[6,12]],[[14,16]],[[18,19+n]],[[26+n,29+n]]][k]; }
+  function show(){ const add=extra.map(e=>`\n    scene.AddObject(std::make_unique<Sphere>(\n        ${ADD[e].src}));`).join("");
+    setCode(pre,SRC.slice(0,CUT)+add+SRC.slice(CUT)); hlLines(pre,lines()); tip.innerHTML=TIPS[k];
+    $("mnBtns").querySelectorAll("button[data-k]").forEach(b=>{ if(b.dataset.k!=="reset") b.disabled=extra.includes(b.dataset.k); }); last=""; }
+  $("mnBtns").querySelectorAll("button").forEach(b=>b.onclick=()=>{ const e=b.dataset.k; if(e==="reset") extra=[]; else if(!extra.includes(e)) extra.push(e); k=4; show(); });
+  function nearest(d){ let closest=1000, rec=-1; objs().forEach((o,i)=>{ const t=raySphere([0,0,0],d,o.c,o.r,0,closest); if(t!==null){ closest=t; rec=i; } }); return {rec,t:closest}; }
+  const off=document.createElement("canvas");
+  function build(){ off.width=IW; off.height=IH; const x=off.getContext("2d"), im=x.createImageData(IW,IH), os=objs();
+    for(let j=0;j<IH;j++) for(let i=0;i<IW;i++){ const d=camDir((i+.5)/IW,1-(j+.5)/IH,4/3), h=nearest(d), c=h.rec>=0?os[h.rec].col:skyColor(d), q=(j*IW+i)*4; for(let z=0;z<3;z++) im.data[q+z]=Math.floor(clamp(c[z],0,1)*255); im.data[q+3]=255; }
+    x.putImageData(im,0,0); built=extra.join(); }
+  iv.addEventListener("pointermove",e=>{ const [mx,my]=localXY(e,iv); hov=[clamp(Math.floor(mx/iv.offsetWidth*800),0,799),clamp(Math.floor(my/iv.offsetHeight*600),0,599)]; });
+  iv.addEventListener("pointerleave",()=>hov=null);
+  return { enter(d){ k=d<0?5:0; extra=[]; hov=null; show(); }, step(){ if(k>=5) return false; k++; show(); return true; }, back(){ if(k<=0) return false; k--; show(); return true; },
+    tick(){ if(built!==extra.join()) build();
+      fitCanvas(iv); const x=ctxOf(iv), W=iv.offsetWidth, H=iv.offsetHeight; x.imageSmoothingEnabled=true; x.drawImage(off,0,0,W,H);
+      let cap="800 × 600 · hover a pixel";
+      if(hov){ const d=camDir((hov[0]+.5)/800,1-(hov[1]+.5)/600,4/3), h=nearest(d); cap=`pixel (${hov[0]}, ${hov[1]}) → ${h.rec>=0?`${objs()[h.rec].name} · t = ${h.t.toFixed(2)}`:"no hit: sky"}`;
+        const sx=(hov[0]+.5)/800*W, sy=(hov[1]+.5)/600*H; dot(x,sx,sy,6,"#121214"); dot(x,sx,sy,3.5,Y); }
+      if(cap!==last){ $("mnCap").textContent=cap; last=cap; } } }; })();
 
 /* ---------- navigation ---------- */
 const countEl=$("count"), prog=$("progress");

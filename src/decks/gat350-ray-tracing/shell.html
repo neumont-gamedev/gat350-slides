@@ -220,6 +220,15 @@
   .vrow b{color:var(--ink);text-align:right}
   .mrow{display:grid;grid-template-columns:200px 1fr;gap:10px}
   .mrow span:first-child{color:var(--mute)}
+  .eqs{display:flex;flex-direction:column;gap:9px}
+  .eqs>div{background:#0d0d0f;border:1px solid var(--line);border-radius:12px;padding:8px 16px;font-family:var(--mono);font-size:19px;line-height:1.45;color:var(--ink);opacity:.22;transition:opacity .4s,border-color .4s,background .4s}
+  .eqs>div.on{opacity:1;border-color:var(--y);background:rgba(255,194,14,.06)}
+  .eqs>div.done{opacity:.8}
+  .eqs .k{display:block;margin-bottom:2px;font-size:12px}
+  .eqs .sub{font-size:16px;color:#c9c6be;margin-top:2px}
+  .cA{color:var(--amber)}
+  .vbtns{display:flex;flex-direction:column;gap:10px}
+  .vbtns .btn{text-align:left;font-family:var(--mono);font-size:15px}
 </style>
 </head>
 <body>
@@ -684,7 +693,165 @@
     </div>
   </section>
 
-  <!-- 29 recap -->
+  <!-- ================= PART 3: objects ================= -->
+  <!-- 29 part 3 -->
+  <section class="slide" data-id="part3">
+    <canvas class="bg" id="p3Bg"></canvas>
+    <div class="vignette"></div>
+    <div class="content center">
+      <div class="eyebrow rise" style="--i:0">Part 3 · Hit something</div>
+      <h1 class="rise" style="--i:1">Rays meet <span>objects</span></h1>
+      <p class="lede rise" style="--i:2">An <b>Object</b> base class and a <b>Sphere</b>, the math of a ray hitting it, the <b>HitRecord</b> it fills in, and a <b>Scene</b> that keeps the nearest hit for every pixel.</p>
+    </div>
+  </section>
+
+  <!-- 30 Object.h -->
+  <section class="slide" data-id="object">
+    <h2 class="rise" style="--i:0"><span class="n">OBJECT.H</span>Anything a ray can hit</h2>
+    <div style="display:grid;grid-template-columns:780px minmax(0,1fr);gap:30px;margin-top:22px">
+      <div class="stack rise" style="--i:1;gap:16px">
+        <div><div class="codeHead"><span>Object.h</span><span class="tag t-y">hover a line or a class</span></div><pre class="src xs" data-code="cObject" id="obCode"></pre></div>
+        <div class="card tip" id="obTip" style="min-height:160px;font-size:19px"></div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:600px"><svg id="obSvg" viewBox="0 0 560 600"></svg></div>
+    </div>
+  </section>
+
+  <!-- 31 Sphere -->
+  <section class="slide" data-id="sphere">
+    <h2 class="rise" style="--i:0"><span class="n">SPHERE</span>Every point r from the center</h2>
+    <div style="display:grid;grid-template-columns:780px minmax(0,1fr);gap:30px;margin-top:22px">
+      <div class="stack rise" style="--i:1;gap:16px">
+        <div><div class="codeHead"><span>Sphere.h</span><span class="tag t-y">hover a line</span></div><pre class="src xs" data-code="cSphereH" id="sphCode"></pre></div>
+        <div class="card tip" id="sphTip" style="min-height:120px;font-size:19px"></div>
+        <div class="callout" style="font-size:19px">A vector dotted with itself is its <b>length²</b>. So a sphere is every point p where <code>(p − center) • (p − center) = r²</code></div>
+      </div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div class="stage-box grabbable" style="height:380px"><canvas id="sphCv"></canvas><div class="cap">a slice through the center · drag p or the center</div></div>
+        <div class="ctl" style="grid-template-columns:80px 1fr 60px"><span>radius</span><input type="range" id="sphR" min="0.5" max="2" step="0.01"><output id="sphRO"></output></div>
+        <div class="card readout" id="sphRead" style="font-size:16px;padding:12px 16px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 32 ray + sphere = quadratic -->
+  <section class="slide" data-id="rsderive">
+    <h2 class="rise" style="--i:0"><span class="n">RAY-SPHERE INTERSECTION</span>Put the ray into the sphere</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:30px;margin-top:20px">
+      <div class="stack rise" style="--i:1;gap:12px">
+        <div class="eqs" id="rdEqs">
+          <div><span class="k">1 · the sphere and the ray</span>(p − center) • (p − center) = r²<br>p(t) = o + d*t <span class="muted" style="font-size:15px">o = origin, d = direction</span></div>
+          <div><span class="k">2 · put the ray in for p</span>(o + d*t − center) • (o + d*t − center) = r²</div>
+          <div><span class="k">3 · call o − center “oc”</span>(oc + d*t) • (oc + d*t) = r²</div>
+          <div><span class="k">4 · multiply out, move r² over</span>(d • d) t² + 2(d • oc) t + (oc • oc − r²) = 0</div>
+          <div><span class="k">5 · it's a quadratic</span><span class="cB">a</span> t² + <span class="cG">b</span> t + <span class="cA">c</span> = 0<div class="sub"><span class="cB">a</span> = d • d &nbsp;&nbsp; <span class="cG">b</span> = 2 (d • oc) &nbsp;&nbsp; <span class="cA">c</span> = oc • oc − r²</div></div>
+          <div><span class="k">6 · solve for t</span>t = (−<span class="cG">b</span> ± √(<span class="cG">b</span>² − 4<span class="cB">a</span><span class="cA">c</span>)) / 2<span class="cB">a</span></div>
+        </div>
+        <div class="hint">→ one step at a time · • is the dot product</div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:610px"><canvas id="rdCv"></canvas><div class="cap top" id="rdCap"></div></div>
+    </div>
+  </section>
+
+  <!-- 33 discriminant -->
+  <section class="slide" data-id="discrim">
+    <div class="two" style="grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:36px">
+      <div class="stack" style="gap:12px">
+        <h2 class="rise" style="--i:0"><span class="n">THE DISCRIMINANT</span>How many hits?</h2>
+        <div class="card rise" style="--i:1;padding:12px 18px"><div style="font-size:23px"><b>dis·crim·i·nant</b> <span class="muted mono" style="font-size:16px">/dəˈskrimənənt/ · noun</span></div><p style="font-size:17px;margin-top:4px">The part under the square root, <code>b² − 4ac</code>. Its <b class="y">sign</b> says how many roots there are.</p></div>
+        <div class="types rise" style="--i:2" id="dsCards">
+          <div class="card hcard" data-k="2"><div class="nm"><span>b² − 4ac &gt; 0</span><span class="tag t-green">2 HITS</span></div><p>the ray goes in and comes out</p></div>
+          <div class="card hcard" data-k="1"><div class="nm"><span>b² − 4ac = 0</span><span class="tag t-y">1 HIT</span></div><p>the ray just grazes the edge (tangent)</p></div>
+          <div class="card hcard" data-k="0"><div class="nm"><span>b² − 4ac &lt; 0</span><span class="tag t-red">MISS</span></div><p>no real roots: the √ of a negative number</p></div>
+        </div>
+        <div class="ctl rise" style="--i:3;grid-template-columns:150px 1fr 60px"><span>sphere height</span><input type="range" id="dsH" min="0" max="2.2" step="0.01"><output id="dsHO"></output></div>
+        <div class="card readout rise" style="--i:3;font-size:15px;line-height:1.55;padding:10px 16px" id="dsRead"></div>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:660px"><canvas id="dsCv"></canvas><div class="cap top" id="dsCap"></div></div>
+    </div>
+  </section>
+
+  <!-- 34 Intersection.cpp -->
+  <section class="slide" data-id="rscode">
+    <h2 class="rise" style="--i:0"><span class="n">INTERSECTION.CPP</span>RaySphere, line by line</h2>
+    <div style="display:grid;grid-template-columns:770px minmax(0,1fr);gap:26px;margin-top:18px">
+      <div class="rise" style="--i:1"><div class="codeHead"><span>Intersection.cpp · namespace Intersection</span><span class="tag t-y">highlighted = the lines that ran</span></div><pre class="src xxs" data-code="cRaySphere" id="rsCode"></pre></div>
+      <div class="stack rise" style="--i:2;gap:10px">
+        <div class="stage-box" style="height:220px"><canvas id="rsCv"></canvas></div>
+        <div class="acts" id="rsPre"><span class="hint" style="margin-right:4px">try</span><button class="btn sm" data-k="front">in front</button><button class="btn sm" data-k="inside">inside</button><button class="btn sm" data-k="behind">behind</button><button class="btn sm" data-k="short">tMax 3</button><button class="btn sm" data-k="miss">miss</button></div>
+        <div class="ctl" style="grid-template-columns:110px 1fr 50px"><span>origin x</span><input type="range" id="rsO" min="0" max="9" step="0.1"><output id="rsOO"></output></div>
+        <div class="ctl" style="grid-template-columns:110px 1fr 50px"><span>tMax</span><input type="range" id="rsM" min="0.5" max="10" step="0.1"><output id="rsMO"></output></div>
+        <div class="card readout" id="rsRead" style="font-size:15px;line-height:1.55;padding:10px 16px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 35 HitRecord + Sphere::Hit -->
+  <section class="slide" data-id="hitrec">
+    <h2 class="rise" style="--i:0"><span class="n">HITRECORD</span>What a hit tells us</h2>
+    <div style="display:grid;grid-template-columns:770px minmax(0,1fr);gap:26px;margin-top:18px">
+      <div class="stack rise" style="--i:1;gap:12px">
+        <div><div class="codeHead"><span>Ray.h</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cHitRecord" id="hrRec"></pre></div>
+        <div><div class="codeHead"><span>Sphere.cpp</span></div><pre class="src xxs" data-code="cSphereHit" id="hrHit"></pre></div>
+      </div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div class="stage-box" style="height:300px;cursor:crosshair"><canvas id="hrCv"></canvas><div class="cap top">seen from above · move to aim</div></div>
+        <div class="acts"><button class="btn sm on" id="hrDiv">÷ radius: on</button><div class="ctl" style="grid-template-columns:70px 1fr 50px;flex:1"><span>radius</span><input type="range" id="hrR" min="0.5" max="2.5" step="0.01"><output id="hrRO"></output></div></div>
+        <div class="card readout" id="hrRead" style="font-size:15px;line-height:1.55;padding:10px 16px"></div>
+        <div class="card tip" id="hrTip" style="min-height:0;font-size:17px;padding:12px 16px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 36 Scene.h -->
+  <section class="slide" data-id="sceneh">
+    <h2 class="rise" style="--i:0"><span class="n">SCENE.H</span>A scene owns its objects</h2>
+    <div style="display:grid;grid-template-columns:600px minmax(0,1fr);gap:28px;margin-top:18px">
+      <div class="rise" style="--i:1"><div class="codeHead"><span>Scene.h</span><span class="tag t-y">hover a line</span></div><pre class="src xs" data-code="cSceneH" id="snCode"></pre></div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div class="stage-box" style="height:270px"><canvas id="snCv"></canvas><div class="cap r" id="snCap"></div></div>
+        <div><div class="codeHead"><span>AddObject</span><span class="hint">→ one step at a time</span></div><pre class="src xs" data-code="cAddObject" id="snAdd"></pre></div>
+        <div class="card tip" id="snTip" style="min-height:0;font-size:17px;padding:12px 16px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 37 Scene::Render -->
+  <section class="slide" data-id="render">
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) 590px;gap:24px;height:100%">
+      <div class="stack" style="gap:14px">
+        <h2 class="rise" style="--i:0"><span class="n">SCENE · RENDER</span>Keep the nearest hit</h2>
+        <div class="rise" style="--i:1;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px">
+          <div class="stage-box" style="height:390px"><canvas id="rnTop"></canvas><div class="cap">seen from above</div></div>
+          <div class="stack" style="gap:10px">
+            <div class="stage-box" style="height:225px;cursor:crosshair"><canvas id="rnImg"></canvas></div>
+            <span class="hint">hover the image to pick a column</span>
+            <button class="btn sm" id="rnBug">bug: pass 1000.0f, not closest</button>
+            <p id="rnNote" style="font-size:16px;line-height:1.4"></p>
+          </div>
+        </div>
+        <div class="card readout rise" style="--i:2;font-size:14px;line-height:1.5;padding:10px 16px" id="rnRead"></div>
+      </div>
+      <div class="rise" style="--i:2"><div class="codeHead"><span>Scene.cpp</span><span class="hint">→ one object at a time</span></div><pre class="src xxs" data-code="cRender" id="rnCode"></pre></div>
+    </div>
+  </section>
+
+  <!-- 38 Main.cpp -->
+  <section class="slide" data-id="main">
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) 560px;gap:28px;height:100%">
+      <div class="stack" style="gap:14px">
+        <h2 class="rise" style="--i:0"><span class="n">MAIN.CPP</span>Build a scene, render it</h2>
+        <div class="rise" style="--i:1;display:grid;grid-template-columns:560px minmax(0,1fr);gap:14px">
+          <div class="stage-box" style="height:420px;cursor:crosshair"><canvas id="mnImg"></canvas><div class="cap" id="mnCap"></div></div>
+          <div class="vbtns" id="mnBtns"><span class="k">try it</span><button class="btn sm" data-k="green">+ green sphere</button><button class="btn sm" data-k="blue">+ blue sphere</button><button class="btn sm" data-k="ground">+ ground sphere</button><button class="btn sm" data-k="reset">reset</button></div>
+        </div>
+        <div class="card tip rise" style="--i:2;min-height:0;font-size:18px;padding:12px 18px" id="mnTip"></div>
+      </div>
+      <div class="rise" style="--i:2"><div class="codeHead"><span>Main.cpp</span><span class="hint">→ one step at a time</span></div><pre class="src xxs" id="mnCode"></pre></div>
+    </div>
+  </section>
+
+  <!-- 39 recap -->
   <section class="slide" data-id="recap">
     <canvas class="bg" id="rcBg"></canvas>
     <div class="vignette"></div>
@@ -848,6 +1015,197 @@ for (int y = 0; y < HEIGHT; y++)
 {
     SDL_RenderTexture(m_renderer, texture, nullptr, nullptr);
     SDL_RenderPresent(m_renderer);
+}</script>
+<script type="text/plain" id="cObject">#pragma once
+#include "Ray.h"
+
+class Object
+{
+public:
+    Object(const glm::vec3& position, const glm::vec3& color) :
+        m_position{ position },
+        m_color{ color }
+    { }
+    virtual ~Object() = default;
+
+    virtual bool Hit(const Ray& ray, float tMin, float tMax, HitRecord& hit) const = 0;
+
+protected:
+    glm::vec3 m_position{};
+    glm::vec3 m_color{ 1, 1, 1 };
+};</script>
+<script type="text/plain" id="cSphereH">#pragma once
+#include "Object.h"
+
+class Sphere : public Object
+{
+public:
+    Sphere(const glm::vec3& position, float radius, const glm::vec3& color) :
+        Object{ position, color },
+        m_radius{ radius }
+    {}
+
+    bool Hit(const Ray& ray, float tMin, float tMax, HitRecord& hit) const override;
+
+private:
+    float m_radius{ 1 };
+};</script>
+<script type="text/plain" id="cRaySphere">bool RaySphere(const Ray& ray, const glm::vec3& center, float radius,
+               float tMin, float tMax, float& t)
+{
+    // compute direction vector (ray origin - sphere center)
+    glm::vec3 oc = ray.origin - center;
+
+    // quadratic coefficients for ray–sphere intersection
+    float a = glm::dot(ray.direction, ray.direction);
+    float b = 2 * glm::dot(ray.direction, oc);
+    float c = glm::dot(oc, oc) - (radius * radius);
+
+    // discriminant => b² - 4ac
+    float discriminant = (b * b) - (4 * a * c);
+
+    // < 0 no hit, = 0 tangent (one hit), > 0 two hits
+    if (discriminant >= 0) {
+        // use the smaller root first (closest hit along the ray)
+        t = (-b - sqrt(discriminant)) / (2 * a);
+        if (t > tMin && t < tMax) {
+            return true;
+        }
+        // if the nearest root wasn't valid, check the second one
+        t = (-b + sqrt(discriminant)) / (2 * a);
+        if (t > tMin && t < tMax) {
+            return true;
+        }
+    }
+
+    return false;
+}</script>
+<script type="text/plain" id="cHitRecord">struct HitRecord
+{
+    glm::vec3 point;
+    glm::vec3 normal;
+    float t;
+
+    glm::vec3 color;
+};</script>
+<script type="text/plain" id="cSphereHit">#include "Sphere.h"
+#include "Intersection.h"
+
+bool Sphere::Hit(const Ray& ray, float tMin, float tMax, HitRecord& hit) const
+{
+    float t;
+    // check ray intersection, returns true if ray intersects, t is distance to intersection
+    if (!Intersection::RaySphere(ray, m_position, m_radius, tMin, tMax, t)) return false;
+
+    // set hit parameters
+    hit.t = t;
+    hit.point = ray.At(t);
+    hit.normal = (hit.point - m_position) / m_radius;
+    hit.color = m_color;
+
+    return true;
+}</script>
+<script type="text/plain" id="cSceneH">#pragma once
+#include "Object.h"
+
+#include <glm/glm.hpp>
+#include <vector>
+#include <memory>
+
+struct Ray;
+class Framebuffer;
+class Camera;
+
+class Scene
+{
+public:
+    Scene() = default;
+
+    void Render(Framebuffer& framebuffer, Camera& camera);
+    void AddObject(std::unique_ptr<Object> object);
+
+private:
+    glm::vec3 GetSkyColor(const Ray& ray) const;
+
+private:
+    std::vector<std::unique_ptr<Object>> m_objects;
+    glm::vec3 m_skyTop{ 0.5f, 0.7f, 1.0f };
+    glm::vec3 m_skyBottom{ 1.0f, 1.0f, 1.0f };
+};</script>
+<script type="text/plain" id="cAddObject">// Main.cpp
+scene.AddObject(std::make_unique<Sphere>(...));
+
+// Scene.cpp
+void Scene::AddObject(std::unique_ptr<Object> object)
+{
+    m_objects.push_back(std::move(object));
+}</script>
+<script type="text/plain" id="cRender">void Scene::Render(Framebuffer& framebuffer, Camera& camera)
+{
+    for (int y = 0; y < framebuffer.GetHeight(); y++)
+    {
+        for (int x = 0; x < framebuffer.GetWidth(); x++)
+        {
+            // convert pixels to normalized uv coordinates
+            float u = (x + 0.5f) / framebuffer.GetWidth();
+            float v = 1 - ((y + 0.5f) / framebuffer.GetHeight());
+            glm::vec2 uv{ u, v };
+
+            // generate ray from camera through viewport
+            Ray ray = camera.GetRay(uv);
+
+            HitRecord record;
+            bool hit = false;
+            float closest = 1000.0f;
+            for (auto& object : m_objects)
+            {
+                if (object->Hit(ray, 0, closest, record))
+                {
+                    closest = record.t;
+                    hit = true;
+                }
+            }
+
+            // get color from ray
+            glm::vec3 color = (hit) ? record.color : GetSkyColor(ray);
+
+            // set the framebuffer pixel
+            framebuffer.SetPixel(x, y, color);
+        }
+    }
+}</script>
+<script type="text/plain" id="cMain">#include "Scene.h"
+#include "Sphere.h"
+
+int main(int argc, char* argv[])
+{
+    constexpr int WIDTH = 800;
+    constexpr int HEIGHT = 600;
+    constexpr float ASPECT_RATIO = (float)WIDTH / HEIGHT;
+
+    Renderer renderer;
+    if (!renderer.Initialize("Path Tracer", WIDTH, HEIGHT))
+        return 1;   // after SDL_Log(... SDL_GetError())
+
+    Framebuffer framebuffer(renderer.GetRenderer(), WIDTH, HEIGHT);
+    Camera camera(ASPECT_RATIO);
+    Scene scene;
+
+    scene.AddObject(std::make_unique<Sphere>(
+        glm::vec3{ 0, 0, -5 }, 1.0f, glm::vec3{ 1, 0, 0 }));
+
+    bool quit = false;
+    while (!quit)
+    {
+        // poll events: quit on window close or Escape
+
+        framebuffer.Clear();
+        scene.Render(framebuffer, camera);
+        framebuffer.Update();
+        renderer.Present(framebuffer.GetTexture());
+    }
+
+    return 0;
 }</script>
 <script>{{APP}}</script>
 </body>
