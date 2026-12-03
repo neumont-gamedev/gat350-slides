@@ -734,26 +734,57 @@
     </div>
   </section>
 
-  <!-- 32 ray + sphere = quadratic -->
-  <section class="slide" data-id="rsderive">
-    <h2 class="rise" style="--i:0"><span class="n">RAY-SPHERE INTERSECTION</span>Put the ray into the sphere</h2>
-    <div style="display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:30px;margin-top:20px">
-      <div class="stack rise" style="--i:1;gap:12px">
-        <div class="eqs" id="rdEqs">
+  <!-- 32 ray + sphere: the two equations -->
+  <section class="slide" data-id="rsray">
+    <h2 class="rise" style="--i:0"><span class="n">RAY-SPHERE INTERSECTION</span>Where does the ray meet the sphere?</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:30px;margin-top:20px">
+      <div class="stack rise" style="--i:1;gap:14px">
+        <div class="eqs" id="rrEqs">
           <div><span class="k">1 · the sphere and the ray</span>(p − center) • (p − center) = r²<br>p(t) = o + d*t <span class="muted" style="font-size:15px">o = origin, d = direction</span></div>
-          <div><span class="k">2 · put the ray in for p</span>(o + d*t − center) • (o + d*t − center) = r²</div>
-          <div><span class="k">3 · call o − center “oc”</span>(oc + d*t) • (oc + d*t) = r²</div>
-          <div><span class="k">4 · multiply out, move r² over</span>(d • d) t² + 2(d • oc) t + (oc • oc − r²) = 0</div>
-          <div><span class="k">5 · it's a quadratic</span><span class="cB">a</span> t² + <span class="cG">b</span> t + <span class="cA">c</span> = 0<div class="sub"><span class="cB">a</span> = d • d &nbsp;&nbsp; <span class="cG">b</span> = 2 (d • oc) &nbsp;&nbsp; <span class="cA">c</span> = oc • oc − r²</div></div>
-          <div><span class="k">6 · solve for t</span>t = (−<span class="cG">b</span> ± √(<span class="cG">b</span>² − 4<span class="cB">a</span><span class="cA">c</span>)) / 2<span class="cB">a</span></div>
+          <div><span class="k">2 · put the ray in for p</span>(o + d*t − center) • (o + d*t − center) = r²<div class="sub">the t values that make this true are where the ray is on the sphere</div></div>
         </div>
-        <div class="hint">→ one step at a time · • is the dot product</div>
+        <div class="ctl" style="grid-template-columns:110px 1fr 60px"><span>ray height</span><input type="range" id="rrY" min="-2.4" max="2.4" step="0.01"><output id="rrYO"></output></div>
+        <div class="card readout" id="rrRead" style="font-size:16px;padding:12px 16px;min-height:170px"></div>
+        <div class="hint">→ step 2 · drag the ray up and down · • is the dot product</div>
       </div>
-      <div class="stage-box rise" style="--i:2;height:610px"><canvas id="rdCv"></canvas><div class="cap top" id="rdCap"></div></div>
+      <div class="stage-box rise grabbable" style="--i:2;height:610px"><canvas id="rrCv"></canvas><div class="cap top" id="rrCap"></div></div>
     </div>
   </section>
 
-  <!-- 33 discriminant -->
+  <!-- 33 tidy it up: oc, multiply out -->
+  <section class="slide" data-id="rsexpand">
+    <h2 class="rise" style="--i:0"><span class="n">RAY-SPHERE INTERSECTION</span>Tidy it up</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:30px;margin-top:20px">
+      <div class="stack rise" style="--i:1;gap:14px">
+        <div class="eqs" id="rxEqs">
+          <div><span class="k">3 · call o − center “oc”</span>(oc + d*t) • (oc + d*t) = r²<div class="sub">oc points from the center to the ray's origin</div></div>
+          <div><span class="k">4 · multiply out, move r² over</span>(d • d) t² + 2(d • oc) t + (oc • oc − r²) = 0<div class="sub">(oc + d*t)•(oc + d*t) = d•d t² + 2 d•oc t + oc•oc</div></div>
+        </div>
+        <div class="card readout" id="rxRead" style="font-size:16px;padding:12px 16px;min-height:150px"></div>
+        <div class="hint">→ step 4 · • is the dot product</div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:610px"><canvas id="rxCv"></canvas><div class="cap top" id="rxCap"></div></div>
+    </div>
+  </section>
+
+  <!-- 34 it's a quadratic: a, b, c and the roots -->
+  <section class="slide" data-id="rssolve">
+    <h2 class="rise" style="--i:0"><span class="n">RAY-SPHERE INTERSECTION</span>It's a quadratic: solve for t</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:30px;margin-top:20px">
+      <div class="stack rise" style="--i:1;gap:14px">
+        <div class="eqs" id="rqEqs">
+          <div><span class="k">5 · it's a quadratic</span><span class="cB">a</span> t² + <span class="cG">b</span> t + <span class="cA">c</span> = 0<div class="sub"><span class="cB">a</span> = d • d &nbsp;&nbsp; <span class="cG">b</span> = 2 (d • oc) &nbsp;&nbsp; <span class="cA">c</span> = oc • oc − r²</div></div>
+          <div><span class="k">6 · solve for t</span>t = (−<span class="cG">b</span> ± √(<span class="cG">b</span>² − 4<span class="cB">a</span><span class="cA">c</span>)) / 2<span class="cB">a</span><div class="sub">− gives the nearer hit, + the farther one</div></div>
+        </div>
+        <div class="ctl" style="grid-template-columns:150px 1fr 60px"><span>sphere height</span><input type="range" id="rqH" min="0" max="2.2" step="0.01"><output id="rqHO"></output></div>
+        <div class="card readout" id="rqRead" style="font-size:16px;padding:12px 16px;min-height:150px"></div>
+        <div class="hint">→ step 6 · drag the sphere up and down</div>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:610px"><canvas id="rqCv"></canvas><div class="cap top" id="rqCap"></div></div>
+    </div>
+  </section>
+
+  <!-- 35 discriminant -->
   <section class="slide" data-id="discrim">
     <div class="two" style="grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:36px">
       <div class="stack" style="gap:12px">
@@ -771,7 +802,7 @@
     </div>
   </section>
 
-  <!-- 34 Intersection.cpp -->
+  <!-- 36 Intersection.cpp -->
   <section class="slide" data-id="rscode">
     <h2 class="rise" style="--i:0"><span class="n">INTERSECTION.CPP</span>RaySphere, line by line</h2>
     <div style="display:grid;grid-template-columns:770px minmax(0,1fr);gap:26px;margin-top:18px">
@@ -786,7 +817,7 @@
     </div>
   </section>
 
-  <!-- 35 HitRecord + Sphere::Hit -->
+  <!-- 37 HitRecord + Sphere::Hit -->
   <section class="slide" data-id="hitrec">
     <h2 class="rise" style="--i:0"><span class="n">HITRECORD</span>What a hit tells us</h2>
     <div style="display:grid;grid-template-columns:770px minmax(0,1fr);gap:26px;margin-top:18px">
@@ -803,7 +834,7 @@
     </div>
   </section>
 
-  <!-- 36 Scene.h -->
+  <!-- 38 Scene.h -->
   <section class="slide" data-id="sceneh">
     <h2 class="rise" style="--i:0"><span class="n">SCENE.H</span>A scene owns its objects</h2>
     <div style="display:grid;grid-template-columns:600px minmax(0,1fr);gap:28px;margin-top:18px">
@@ -816,7 +847,7 @@
     </div>
   </section>
 
-  <!-- 37 Scene::Render -->
+  <!-- 39 Scene::Render -->
   <section class="slide" data-id="render">
     <div style="display:grid;grid-template-columns:minmax(0,1fr) 590px;gap:24px;height:100%">
       <div class="stack" style="gap:14px">
@@ -836,7 +867,7 @@
     </div>
   </section>
 
-  <!-- 38 Main.cpp -->
+  <!-- 40 Main.cpp -->
   <section class="slide" data-id="main">
     <div style="display:grid;grid-template-columns:minmax(0,1fr) 560px;gap:28px;height:100%">
       <div class="stack" style="gap:14px">
@@ -851,7 +882,7 @@
     </div>
   </section>
 
-  <!-- 39 recap -->
+  <!-- 41 recap -->
   <section class="slide" data-id="recap">
     <canvas class="bg" id="rcBg"></canvas>
     <div class="vignette"></div>

@@ -735,26 +735,57 @@
     </div>
   </section>
 
-  <!-- 32 ray + sphere = quadratic -->
-  <section class="slide" data-id="rsderive">
-    <h2 class="rise" style="--i:0"><span class="n">RAY-SPHERE INTERSECTION</span>Put the ray into the sphere</h2>
-    <div style="display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:30px;margin-top:20px">
-      <div class="stack rise" style="--i:1;gap:12px">
-        <div class="eqs" id="rdEqs">
+  <!-- 32 ray + sphere: the two equations -->
+  <section class="slide" data-id="rsray">
+    <h2 class="rise" style="--i:0"><span class="n">RAY-SPHERE INTERSECTION</span>Where does the ray meet the sphere?</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:30px;margin-top:20px">
+      <div class="stack rise" style="--i:1;gap:14px">
+        <div class="eqs" id="rrEqs">
           <div><span class="k">1 · the sphere and the ray</span>(p − center) • (p − center) = r²<br>p(t) = o + d*t <span class="muted" style="font-size:15px">o = origin, d = direction</span></div>
-          <div><span class="k">2 · put the ray in for p</span>(o + d*t − center) • (o + d*t − center) = r²</div>
-          <div><span class="k">3 · call o − center “oc”</span>(oc + d*t) • (oc + d*t) = r²</div>
-          <div><span class="k">4 · multiply out, move r² over</span>(d • d) t² + 2(d • oc) t + (oc • oc − r²) = 0</div>
-          <div><span class="k">5 · it's a quadratic</span><span class="cB">a</span> t² + <span class="cG">b</span> t + <span class="cA">c</span> = 0<div class="sub"><span class="cB">a</span> = d • d &nbsp;&nbsp; <span class="cG">b</span> = 2 (d • oc) &nbsp;&nbsp; <span class="cA">c</span> = oc • oc − r²</div></div>
-          <div><span class="k">6 · solve for t</span>t = (−<span class="cG">b</span> ± √(<span class="cG">b</span>² − 4<span class="cB">a</span><span class="cA">c</span>)) / 2<span class="cB">a</span></div>
+          <div><span class="k">2 · put the ray in for p</span>(o + d*t − center) • (o + d*t − center) = r²<div class="sub">the t values that make this true are where the ray is on the sphere</div></div>
         </div>
-        <div class="hint">→ one step at a time · • is the dot product</div>
+        <div class="ctl" style="grid-template-columns:110px 1fr 60px"><span>ray height</span><input type="range" id="rrY" min="-2.4" max="2.4" step="0.01"><output id="rrYO"></output></div>
+        <div class="card readout" id="rrRead" style="font-size:16px;padding:12px 16px;min-height:170px"></div>
+        <div class="hint">→ step 2 · drag the ray up and down · • is the dot product</div>
       </div>
-      <div class="stage-box rise" style="--i:2;height:610px"><canvas id="rdCv"></canvas><div class="cap top" id="rdCap"></div></div>
+      <div class="stage-box rise grabbable" style="--i:2;height:610px"><canvas id="rrCv"></canvas><div class="cap top" id="rrCap"></div></div>
     </div>
   </section>
 
-  <!-- 33 discriminant -->
+  <!-- 33 tidy it up: oc, multiply out -->
+  <section class="slide" data-id="rsexpand">
+    <h2 class="rise" style="--i:0"><span class="n">RAY-SPHERE INTERSECTION</span>Tidy it up</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:30px;margin-top:20px">
+      <div class="stack rise" style="--i:1;gap:14px">
+        <div class="eqs" id="rxEqs">
+          <div><span class="k">3 · call o − center “oc”</span>(oc + d*t) • (oc + d*t) = r²<div class="sub">oc points from the center to the ray's origin</div></div>
+          <div><span class="k">4 · multiply out, move r² over</span>(d • d) t² + 2(d • oc) t + (oc • oc − r²) = 0<div class="sub">(oc + d*t)•(oc + d*t) = d•d t² + 2 d•oc t + oc•oc</div></div>
+        </div>
+        <div class="card readout" id="rxRead" style="font-size:16px;padding:12px 16px;min-height:150px"></div>
+        <div class="hint">→ step 4 · • is the dot product</div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:610px"><canvas id="rxCv"></canvas><div class="cap top" id="rxCap"></div></div>
+    </div>
+  </section>
+
+  <!-- 34 it's a quadratic: a, b, c and the roots -->
+  <section class="slide" data-id="rssolve">
+    <h2 class="rise" style="--i:0"><span class="n">RAY-SPHERE INTERSECTION</span>It's a quadratic: solve for t</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:30px;margin-top:20px">
+      <div class="stack rise" style="--i:1;gap:14px">
+        <div class="eqs" id="rqEqs">
+          <div><span class="k">5 · it's a quadratic</span><span class="cB">a</span> t² + <span class="cG">b</span> t + <span class="cA">c</span> = 0<div class="sub"><span class="cB">a</span> = d • d &nbsp;&nbsp; <span class="cG">b</span> = 2 (d • oc) &nbsp;&nbsp; <span class="cA">c</span> = oc • oc − r²</div></div>
+          <div><span class="k">6 · solve for t</span>t = (−<span class="cG">b</span> ± √(<span class="cG">b</span>² − 4<span class="cB">a</span><span class="cA">c</span>)) / 2<span class="cB">a</span><div class="sub">− gives the nearer hit, + the farther one</div></div>
+        </div>
+        <div class="ctl" style="grid-template-columns:150px 1fr 60px"><span>sphere height</span><input type="range" id="rqH" min="0" max="2.2" step="0.01"><output id="rqHO"></output></div>
+        <div class="card readout" id="rqRead" style="font-size:16px;padding:12px 16px;min-height:150px"></div>
+        <div class="hint">→ step 6 · drag the sphere up and down</div>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:610px"><canvas id="rqCv"></canvas><div class="cap top" id="rqCap"></div></div>
+    </div>
+  </section>
+
+  <!-- 35 discriminant -->
   <section class="slide" data-id="discrim">
     <div class="two" style="grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:36px">
       <div class="stack" style="gap:12px">
@@ -772,7 +803,7 @@
     </div>
   </section>
 
-  <!-- 34 Intersection.cpp -->
+  <!-- 36 Intersection.cpp -->
   <section class="slide" data-id="rscode">
     <h2 class="rise" style="--i:0"><span class="n">INTERSECTION.CPP</span>RaySphere, line by line</h2>
     <div style="display:grid;grid-template-columns:770px minmax(0,1fr);gap:26px;margin-top:18px">
@@ -787,7 +818,7 @@
     </div>
   </section>
 
-  <!-- 35 HitRecord + Sphere::Hit -->
+  <!-- 37 HitRecord + Sphere::Hit -->
   <section class="slide" data-id="hitrec">
     <h2 class="rise" style="--i:0"><span class="n">HITRECORD</span>What a hit tells us</h2>
     <div style="display:grid;grid-template-columns:770px minmax(0,1fr);gap:26px;margin-top:18px">
@@ -804,7 +835,7 @@
     </div>
   </section>
 
-  <!-- 36 Scene.h -->
+  <!-- 38 Scene.h -->
   <section class="slide" data-id="sceneh">
     <h2 class="rise" style="--i:0"><span class="n">SCENE.H</span>A scene owns its objects</h2>
     <div style="display:grid;grid-template-columns:600px minmax(0,1fr);gap:28px;margin-top:18px">
@@ -817,7 +848,7 @@
     </div>
   </section>
 
-  <!-- 37 Scene::Render -->
+  <!-- 39 Scene::Render -->
   <section class="slide" data-id="render">
     <div style="display:grid;grid-template-columns:minmax(0,1fr) 590px;gap:24px;height:100%">
       <div class="stack" style="gap:14px">
@@ -837,7 +868,7 @@
     </div>
   </section>
 
-  <!-- 38 Main.cpp -->
+  <!-- 40 Main.cpp -->
   <section class="slide" data-id="main">
     <div style="display:grid;grid-template-columns:minmax(0,1fr) 560px;gap:28px;height:100%">
       <div class="stack" style="gap:14px">
@@ -852,7 +883,7 @@
     </div>
   </section>
 
-  <!-- 39 recap -->
+  <!-- 41 recap -->
   <section class="slide" data-id="recap">
     <canvas class="bg" id="rcBg"></canvas>
     <div class="vignette"></div>
@@ -863,7 +894,7 @@
     </div>
   </section>
 
-  <div id="chrome"><span class="sp"></span><button class="nbtn" id="prev" aria-label="Previous">←</button><span class="ver" style="font-size:12px;opacity:.6;margin-right:8px">updated Dec 2, 8:04 PM</span><span id="count"></span><button class="nbtn" id="next" aria-label="Next">→</button><button class="nbtn" id="fs" aria-label="Fullscreen" title="Fullscreen (F)">⤢</button></div>
+  <div id="chrome"><span class="sp"></span><button class="nbtn" id="prev" aria-label="Previous">←</button><span class="ver" style="font-size:12px;opacity:.6;margin-right:8px">updated Dec 3, 8:23 AM</span><span id="count"></span><button class="nbtn" id="next" aria-label="Next">→</button><button class="nbtn" id="fs" aria-label="Fullscreen" title="Fullscreen (F)">⤢</button></div>
   <div id="progress"></div>
   <div id="livewrap"><span id="liveauth"></span><div id="livebar"></div></div>
   <div id="toast" role="status"></div>
@@ -2222,7 +2253,7 @@ A.sphere=(()=>{ const cv=$("sphCv"); let c=[0,0], p=[1.3,.75], r=1, drag=null, G
 function quadSolve(ox,cx,h,r){ const ocx=ox-cx, ocy=-h, a=1, b=2*ocx, c=ocx*ocx+ocy*ocy-r*r, D=b*b-4*a*c, s=D>=0?Math.sqrt(D):NaN;
   return {oc:[ocx,ocy,0],a,b,c,D,t1:(-b-s)/(2*a),t2:(-b+s)/(2*a)}; }
 function quadScene(cv,o){
-  const {ox=0,cx=5,h=.6,r=1.5,graph=true,sweep=null,trail=false,curve=false,roots=false,coef=false,win=null,pick=null}=o;
+  const {ox=0,cx=5,h=.6,r=1.5,graph=true,sweep=null,trail=false,curve=false,roots=false,coef=false,win=null,pick=null,ocv=false}=o;
   fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
   const q=quadSolve(ox,cx,h,r), f=t=>q.a*t*t+q.b*t+q.c, tan=Math.abs(q.D)<1e-6;
   const W0=-1.5, W1=10.5, L=30, RR=W-22, s=(RR-L)/(W1-W0), X=wx=>L+(wx-W0)*s;
@@ -2238,13 +2269,15 @@ function quadScene(cv,o){
   arrow2d(x,X(ox),yR,RR,yR,Y,2.5,12);
   for(let t=Math.ceil(W0-ox);t<=Math.floor(W1-ox);t++){ const px=X(ox+t); x.strokeStyle="rgba(243,241,234,.35)"; x.lineWidth=1; x.beginPath(); x.moveTo(px,yR-4); x.lineTo(px,yR+4); x.stroke(); if(t%2===0) label(x,String(t),px,yR+20,MUTE,11,"center"); }
   label(x,"t",RR-2,yR+20,Y,13,"right");
+  if(ocv){ const c0=[X(cx),Yw(h)], o0=[X(ox),yR]; x.setLineDash([7,5]); arrow2d(x,c0[0],c0[1],o0[0]+8,o0[1]-4,RED,2.5,12); x.setLineDash([]);
+    const m=[o0[0]+(c0[0]-o0[0])*.3,o0[1]+(c0[1]-o0[1])*.3]; label(x,"oc = o − center",m[0],m[1]-14,RED,14,"center"); }
   arrow2d(x,X(ox),yR,X(ox+1),yR,PURPLE,4,12); dot(x,X(ox),yR,6,INK); label(x,"origin",X(ox),yR+38,INK,13,"center");
   const R=[]; if(q.D>=0){ R.push(q.t1); if(!tan) R.push(q.t2); }
   if(roots) R.forEach((t,i)=>{ const px=X(ox+t); let c=Y, big=true, lab=tan?`t = ${t.toFixed(2)}`:`t${i+1} = ${t.toFixed(2)}`;
     if(pick){ const ok=pick.ok[i]; big=pick.ret===i; c=big?Y:ok?MUTE:RED; if(!ok) lab+=" ✕"; }
     if(px<0||px>W) return; dot(x,px,yR,big?7:5,c); if(tan) label(x,lab,px,yR-18,c,13,"center"); else label(x,lab,i?px+10:px-10,yR-14,c,13,i?"left":"right"); });
   if(sweep!==null){ const px=X(ox+sweep), v=f(sweep), on=Math.abs(v)<.15, c=on?GREEN:v<0?AMBER:INK;
-    dot(x,px,yR,8,c); label(x,on?"on the sphere":v<0?"inside":"outside",px,yR-52,c,13,"center"); }
+    dot(x,px,yR,8,c); if(!ocv) label(x,on?"on the sphere":v<0?"inside":"outside",px,yR-52,c,13,"center"); }
   if(graph){ const gy0=sceneH+6, gy1=H-10, yz=gy0+(gy1-gy0)*.58, fy=14;
     x.fillStyle="#111115"; x.fillRect(0,gy0,W,H-gy0); x.strokeStyle=LINE; x.lineWidth=1; x.beginPath(); x.moveTo(0,gy0); x.lineTo(W,gy0); x.stroke();
     x.strokeStyle=MUTE; x.lineWidth=1.5; x.beginPath(); x.moveTo(L,yz); x.lineTo(RR,yz); x.stroke(); label(x,"0",L-8,yz+4,MUTE,12,"right");
@@ -2252,20 +2285,90 @@ function quadScene(cv,o){
     if(tEnd!==null){
       x.save(); x.beginPath(); x.rect(0,gy0,W,H-gy0); x.clip(); x.strokeStyle=Y; x.lineWidth=2.5; x.beginPath();
       for(let t=W0-ox,first=true;t<=tEnd;t+=.04){ const px=X(ox+t), py=yz-f(t)*fy; if(first) x.moveTo(px,py); else x.lineTo(px,py); first=false; } x.stroke(); x.restore();
-      x.fillStyle="rgba(17,17,21,.9)"; x.beginPath(); x.roundRect(L-10,gy0+6,coef?300:220,coef?50:28,8); x.fill();
-      labelsRow(x,[["f(t) = ",INK],["a",BLUE],[" t² + ",INK],["b",GREEN],[" t + ",INK],["c",AMBER]],L,gy0+25,15);
+      x.fillStyle="rgba(17,17,21,.9)"; x.beginPath(); x.roundRect(L-10,gy0+6,coef?300:curve?220:400,coef?50:28,8); x.fill();
+      if(curve) labelsRow(x,[["f(t) = ",INK],["a",BLUE],[" t² + ",INK],["b",GREEN],[" t + ",INK],["c",AMBER]],L,gy0+25,15);
+      else label(x,"(oc + d*t) • (oc + d*t) − r²  as t grows",L,gy0+25,INK,15);
       if(coef) labelsRow(x,[["a = ",MUTE],[fmt(q.a,2),BLUE],["   b = ",MUTE],[fmt(q.b,2),GREEN],["   c = ",MUTE],[fmt(q.c,2),AMBER]],L,gy0+47,14);
-      label(x,"f < 0: inside the sphere",RR,yz+22,MUTE,12,"right"); }
+      label(x,"below 0: inside the sphere",RR,yz+22,MUTE,12,"right"); }
     if(roots) R.forEach(t=>{ const px=X(ox+t); x.setLineDash([4,5]); x.strokeStyle="rgba(255,194,14,.5)"; x.lineWidth=1.5; x.beginPath(); x.moveTo(px,yz); x.lineTo(px,yR+8); x.stroke(); x.setLineDash([]); dot(x,px,yz,6,Y); });
     if(sweep!==null&&tEnd!==null){ const py=yz-f(sweep)*fy; if(py>gy0&&py<H) dot(x,X(ox+sweep),py,5,INK); } }
   return {q,yR,s}; }
 
-/* ---------- put the ray into the sphere: step through the algebra ---------- */
-A.rsderive=(()=>{ const cv=$("rdCv"), eqs=[...$("rdEqs").children]; let k=0, t=-1.5;
-  const CAP=["p(t) slides along the ray: where is it on the sphere?","plug the ray in: the sphere test becomes a function of t, drawn below","oc is the first thing the code computes","the left side is a parabola in t","a, b and c are three plain numbers for each ray","the two roots are the two hits: in and out"];
-  function show(){ eqs.forEach((e,i)=>{ e.classList.toggle("on",i===k); e.classList.toggle("done",i<k); }); $("rdCap").textContent=CAP[k]; }
-  return { enter(d){ k=d<0?5:0; t=-1.5; show(); }, step(){ if(k>=5) return false; k++; show(); return true; }, back(){ if(k<=0) return false; k--; show(); return true; },
-    tick(dt){ t+=dt/1000*1.6; if(t>10.5) t=-1.5; quadScene(cv,{h:.6,sweep:t,trail:k>=1&&k<3,curve:k>=3,roots:k>=5,coef:k>=4}); } }; })();
+/* two-step equation lists: one module per slide, each owns two .eqs boxes */
+function eqSteps(listId,capId,caps,onShow){ const eqs=[...$(listId).children]; let k=0;
+  const show=()=>{ eqs.forEach((e,i)=>{ e.classList.toggle("on",i===k); e.classList.toggle("done",i<k); }); $(capId).textContent=caps[k]; onShow&&onShow(k); };
+  return { get k(){ return k; }, enter(d){ k=d<0?eqs.length-1:0; show(); },
+    step(){ if(k>=eqs.length-1) return false; k++; show(); return true; }, back(){ if(k<=0) return false; k--; show(); return true; } }; }
+const mrow=(w,a,b)=>`<div class="mrow" style="grid-template-columns:${w}px 1fr"><span>${a}</span><span>${b}</span></div>`;
+
+/* ---------- steps 1–2: the sphere, the ray, and a ray you drag up and down ---------- */
+A.rsray=(()=>{ const cv=$("rrCv"), R=1.5, CX=5; let y=.6, t=-1, drag=false, G=null, last="";
+  const E=eqSteps("rrEqs","rrCap",["p(t) slides along the ray: is it on the sphere?","plug p(t) in: which t values pass the sphere test?"],()=>last="");
+  const yS=slider("rrY",v=>v.toFixed(2),v=>{ y=Math.abs(Math.abs(v)-R)<.04?Math.sign(v)*R:v; });
+  function move(e){ if(!G) return; const [,my]=localXY(e,cv); yS.set(clamp((G.cy-my)/G.s,-2.4,2.4)); }
+  cv.addEventListener("pointerdown",e=>{ drag=true; cv.setPointerCapture(e.pointerId); move(e); });
+  cv.addEventListener("pointermove",e=>{ if(drag) move(e); }); cv.addEventListener("pointerup",()=>drag=false); cv.addEventListener("pointercancel",()=>drag=false);
+  return { enter(d){ t=-1; yS.set(.6); E.enter(d); }, step:()=>E.step(), back:()=>E.back(),
+    tick(dt){ t+=dt/1000*1.6; if(t>10.6) t=-.6; const k=E.k;
+      fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const s=(W-40)/11, X=wx=>20+(wx+.5)*s, cy=H*.45, Yw=wy=>cy-wy*s; G={cy,s};
+      x.strokeStyle="#1b1b20"; x.lineWidth=1; for(let i=0;i<=11;i++){ x.beginPath(); x.moveTo(X(i),0); x.lineTo(X(i),H); x.stroke(); }
+      for(let j=-5;j<=5;j++){ x.beginPath(); x.moveTo(0,Yw(j)); x.lineTo(W,Yw(j)); x.stroke(); }
+      // sphere: center, radius, r²
+      const sc=[X(CX),Yw(0)]; x.fillStyle="rgba(106,184,255,.1)"; x.strokeStyle=BLUE; x.lineWidth=2.5; x.beginPath(); x.arc(sc[0],sc[1],R*s,0,7); x.fill(); x.stroke();
+      const re=[X(CX+R*Math.cos(-.75)),Yw(R*Math.sin(-.75))]; x.setLineDash([5,5]); x.lineWidth=1.5; x.beginPath(); x.moveTo(...sc); x.lineTo(...re); x.stroke(); x.setLineDash([]);
+      label(x,"r = 1.5",(sc[0]+re[0])/2-8,(sc[1]+re[1])/2+16,BLUE,15,"right"); dot(x,...sc,6,BLUE); label(x,"center",sc[0]-10,sc[1]+22,BLUE,13,"right");
+      // the ray from the left edge
+      const yR=Yw(y), o=[X(0),yR], q=quadSolve(0,CX,-y,R), tan=Math.abs(q.D)<1e-6;
+      x.strokeStyle=Y; arrow2d(x,o[0],yR,W-14,yR,Y,2.5,13);
+      for(let i=1;i<=10;i++){ x.strokeStyle="rgba(243,241,234,.35)"; x.lineWidth=1; x.beginPath(); x.moveTo(X(i),yR-4); x.lineTo(X(i),yR+4); x.stroke(); if(i%2===0) label(x,"t="+i,X(i),yR+19,MUTE,11,"center"); }
+      arrow2d(x,o[0],yR,X(1),yR,PURPLE,4,12); label(x,"d",X(.5),yR-10,PURPLE,15,"center");
+      dot(x,...o,8,INK); label(x,"o",o[0]-12,yR+5,INK,16,"right");
+      label(x,"▲",o[0],yR-16,MUTE,11,"center"); label(x,"▼",o[0],yR+28,MUTE,11,"center");
+      // hits
+      const R2=[]; if(q.D>=0){ R2.push(q.t1); if(!tan) R2.push(q.t2); }
+      R2.forEach((tt,i)=>{ dot(x,X(tt),yR,7,GREEN); label(x,tan?`t = ${tt.toFixed(2)}`:`t${i+1} = ${tt.toFixed(2)}`,X(tt)+(tan?0:i?10:-10),yR-14,GREEN,13,tan?"center":i?"left":"right"); });
+      // p(t) sliding along the ray
+      const pt=[X(t),yR], v=(t-CX)**2+y*y, on=Math.abs(v-R*R)<.15, col=on?GREEN:v<R*R?AMBER:INK;
+      if(k>=1){ x.setLineDash([4,5]); x.strokeStyle=PURPLE; x.lineWidth=1.8; x.beginPath(); x.moveTo(...sc); x.lineTo(...pt); x.stroke(); x.setLineDash([]); }
+      if(t>-.05){ dot(x,...pt,8,col); label(x,"p(t)",pt[0],yR+(y>-.3&&y<1.8?-46:40),col,14,"center"); }
+      // legend
+      x.fillStyle="rgba(17,17,21,.9)"; x.beginPath(); x.roundRect(12,H-70,420,58,8); x.fill();
+      labelsRow(x,[["sphere  ",MUTE],["(p − center) • (p − center) = r²",BLUE]],24,H-46,15);
+      labelsRow(x,[["ray     ",MUTE],["p(t) = o + d*t",Y]],24,H-22,15);
+      const n=R2.length, hits=n===2?`<span class="cG">2</span>: in and out`:n===1?`<span class="cG">1</span>: just touches the edge`:`<span class="cR">none</span>: the ray misses`;
+      let html;
+      if(k===0) html=`<span class="k">the ray at height ${y.toFixed(2)}</span>`+mrow(150,"o (origin)",`(0, ${fmt(y,2)}, 0)`)+mrow(150,"d (direction)","(1, 0, 0)")+mrow(150,"hits",hits)
+        +mrow(150,"r²",`<b>${(R*R).toFixed(2)}</b>`);
+      else html=`<span class="k">p = p(t) at t = ${Math.max(t,0).toFixed(1)}</span>`
+        +mrow(310,"(p − center) • (p − center)",`<b style="color:${col}">${(on?R*R:v).toFixed(1)}</b>`)
+        +mrow(310,"r²",`<b>${(R*R).toFixed(2)}</b> <span style="color:${col}">${on?"equal: on the sphere":v<R*R?"less: inside":"more: outside"}</span>`)
+        +mrow(310,"true when t =",n?R2.map(tt=>`<b class="cG">${tt.toFixed(2)}</b>`).join(" and "):`<span class="cR">never: no hit</span>`);
+      if(html!==last){ $("rrRead").innerHTML=html; last=html; } } }; })();
+
+/* ---------- steps 3–4: oc, then multiply out into a parabola ---------- */
+A.rsexpand=(()=>{ const cv=$("rxCv"); let t=-1.5, last="";
+  const E=eqSteps("rxEqs","rxCap",["oc is the first thing the code computes: one vector from the center to the origin","the left side is a parabola in t: where it crosses 0, the ray is on the sphere"],()=>last="");
+  return { enter(d){ t=-1.5; E.enter(d); }, step:()=>E.step(), back:()=>E.back(),
+    tick(dt){ t+=dt/1000*1.6; if(t>10.5) t=-1.5; const k=E.k, {q}=quadScene(cv,{h:.6,sweep:t,trail:k===0,curve:k>=1,ocv:true});
+      let html=`<span class="k">this ray</span>`+mrow(230,"o − center",`(0, 0, 0) − (5, 0.6, 0)`)+mrow(230,"oc",`<b style="color:${RED}">${v3s(q.oc)}</b>`);
+      if(k>=1) html+=mrow(230,"d • d",`<b style="color:${BLUE}">${fmt(q.a,2)}</b> <span class="muted" style="font-size:14px">d is length 1</span>`)+mrow(230,"2 (d • oc)",`<b style="color:${GREEN}">${fmt(q.b,2)}</b>`)+mrow(230,"oc • oc − r²",`<b style="color:${AMBER}">${fmt(q.c,2)}</b>`);
+      if(html!==last){ $("rxRead").innerHTML=html; last=html; } } }; })();
+
+/* ---------- steps 5–6: a, b, c and the two roots; drag the sphere ---------- */
+A.rssolve=(()=>{ const cv=$("rqCv"), R=1.5; let h=.6, drag=false, geo=null, last="";
+  const E=eqSteps("rqEqs","rqCap",["a, b and c are three plain numbers for each ray","the two roots are the two hits: in and out"],()=>last="");
+  const hS=slider("rqH",v=>v.toFixed(2),v=>{ h=Math.abs(v-R)<.03?R:v; });
+  function move(e){ if(!geo) return; const [,my]=localXY(e,cv); hS.set(clamp((geo.yR-my)/geo.s,0,2.2)); }
+  cv.addEventListener("pointerdown",e=>{ drag=true; cv.setPointerCapture(e.pointerId); move(e); });
+  cv.addEventListener("pointermove",e=>{ if(drag) move(e); }); cv.addEventListener("pointerup",()=>drag=false); cv.addEventListener("pointercancel",()=>drag=false);
+  return { enter(d){ hS.set(.6); E.enter(d); }, step:()=>E.step(), back:()=>E.back(),
+    tick(){ const k=E.k; geo=quadScene(cv,{h,r:R,curve:true,coef:true,roots:k>=1}); const q=geo.q, n=Math.abs(q.D)<1e-6?1:q.D>0?2:0;
+      let html=`<span class="k">this ray</span>`+mrow(200,`<span class="cB">a</span> = d • d`,`<b style="color:${BLUE}">${fmt(q.a,2)}</b>`)+mrow(200,`<span class="cG">b</span> = 2 (d • oc)`,`<b style="color:${GREEN}">${fmt(q.b,2)}</b>`)+mrow(200,`<span class="cA">c</span> = oc • oc − r²`,`<b style="color:${AMBER}">${fmt(q.c,2)}</b>`);
+      if(k>=1) html+=n?mrow(200,"t = (−b ± √…) / 2a",`<b>${q.t1.toFixed(2)}</b>${n===2?` and <b>${q.t2.toFixed(2)}</b>`:" (just one)"}`)
+        :mrow(200,"t = (−b ± √…) / 2a",`<span class="cR">√ of a negative: no hit</span>`);
+      if(k>=1) html+=`<div class="muted" style="font-size:14px;margin-top:4px">The part under the √, <code>b² − 4ac</code>, decides how many: next slide.</div>`;
+      if(html!==last){ $("rqRead").innerHTML=html; last=html; } } }; })();
 
 /* ---------- the discriminant: two hits, one, or none ---------- */
 A.discrim=(()=>{ const cv=$("dsCv"), cards=[...$("dsCards").children], R=1.5; let h=.6, drag=false, geo=null, last="";
