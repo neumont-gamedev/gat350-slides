@@ -227,6 +227,7 @@
   .eqs .k{display:block;margin-bottom:2px;font-size:12px}
   .eqs .sub{font-size:16px;color:#c9c6be;margin-top:2px}
   .cA{color:var(--amber)}
+  .bul.sm{gap:10px} .bul.sm li{font-size:19px}
   .vbtns{display:flex;flex-direction:column;gap:10px}
   .vbtns .btn{text-align:left;font-family:var(--mono);font-size:15px}
 </style>
@@ -701,7 +702,7 @@
     <div class="content center">
       <div class="eyebrow rise" style="--i:0">Part 3 · Hit something</div>
       <h1 class="rise" style="--i:1">Rays meet <span>objects</span></h1>
-      <p class="lede rise" style="--i:2">An <b>Object</b> base class and a <b>Sphere</b>, the math of a ray hitting it, the <b>HitRecord</b> it fills in, and a <b>Scene</b> that keeps the nearest hit for every pixel.</p>
+      <p class="lede rise" style="--i:2">An <b>Object</b> base class, a <b>Sphere</b> and a <b>Plane</b>, the math of a ray hitting them, the <b>HitRecord</b> it fills in, and a <b>Scene</b> that keeps the nearest hit for every pixel.</p>
     </div>
   </section>
 
@@ -848,6 +849,113 @@
         <div class="acts"><button class="btn sm on" id="hrDiv">÷ radius: on</button><div class="ctl" style="grid-template-columns:70px 1fr 50px;flex:1"><span>radius</span><input type="range" id="hrR" min="0.5" max="2.5" step="0.01"><output id="hrRO"></output></div></div>
         <div class="card readout" id="hrRead" style="font-size:15px;line-height:1.55;padding:10px 16px"></div>
         <div class="card tip" id="hrTip" style="min-height:0;font-size:17px;padding:12px 16px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PLANE: Plane.h -->
+  <section class="slide" data-id="plane">
+    <h2 class="rise" style="--i:0"><span class="n">PLANE.H</span>A point and a normal</h2>
+    <div style="display:grid;grid-template-columns:740px minmax(0,1fr);gap:30px;margin-top:22px">
+      <div class="stack rise" style="--i:1;gap:16px">
+        <div><div class="codeHead"><span>Plane.h</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cPlaneH" id="plCode"></pre></div>
+        <div class="card tip" id="plTip" style="min-height:130px;font-size:19px"></div>
+        <div class="callout" style="font-size:19px">A plane is a flat surface that goes on <b>forever</b> in every direction. Its <b>normal</b> is a vector perpendicular to the surface.</div>
+      </div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div class="stage-box grabbable" style="height:420px"><canvas id="plCv"></canvas><div class="cap">drag to orbit</div></div>
+        <div class="acts" id="plBtns"><span class="hint">normal</span><button class="btn sm" data-k="0">{ 0, 1, 0 }</button><button class="btn sm" data-k="1">{ 0.4, 0.4, 0 }</button><button class="btn sm" data-k="2">{ 1, 0, 0 }</button></div>
+        <div class="card readout" id="plRead" style="font-size:16px;padding:12px 16px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PLANE: the plane equation -->
+  <section class="slide" data-id="planeeq">
+    <h2 class="rise" style="--i:0"><span class="n">THE PLANE EQUATION</span>Is p on the plane?</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:30px;margin-top:20px">
+      <div class="stack rise" style="--i:1;gap:14px">
+        <div class="eqs"><div class="on" style="font-size:26px"><span class="k">plane</span>(p − c) • n = 0<div class="sub">c = a point on the plane (<code>m_position</code>) · n = the normal</div></div></div>
+        <ul class="bul sm">
+          <li><span class="cP">p − c</span> is the arrow from c to p</li>
+          <li>if p is on the plane, that arrow lies <b>flat</b> in it, so it is perpendicular to <span class="cG">n</span></li>
+          <li>perpendicular vectors have a dot product of <b class="y">0</b></li>
+        </ul>
+        <div class="ctl" style="grid-template-columns:110px 1fr 60px"><span>tilt</span><input type="range" id="peA" min="-60" max="60" step="1"><output id="peAO"></output></div>
+        <div class="card readout" id="peRead" style="font-size:16px;padding:12px 16px;min-height:150px"></div>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:610px"><canvas id="peCv"></canvas><div class="cap top">a slice through the plane · drag p or c</div></div>
+    </div>
+  </section>
+
+  <!-- PLANE: solve for t -->
+  <section class="slide" data-id="rpray">
+    <h2 class="rise" style="--i:0"><span class="n">RAY-PLANE INTERSECTION</span>Solve for t</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:30px;margin-top:20px">
+      <div class="stack rise" style="--i:1;gap:12px">
+        <div class="eqs" id="rpEqs">
+          <div><span class="k">1 · the plane and the ray</span>(p − c) • n = 0<br>p(t) = o + d*t <span class="muted" style="font-size:15px">o = origin, d = direction</span></div>
+          <div><span class="k">2 · put the ray in for p</span>(o + d*t − c) • n = 0</div>
+          <div><span class="k">3 · split the dot product</span>(o − c) • n + t * (d • n) = 0<div class="sub">• spreads over + just like ×</div></div>
+          <div><span class="k">4 · solve for t</span>t = (c − o) • n / (d • n)<div class="sub">one equation, one answer: no quadratic this time</div></div>
+        </div>
+        <div class="ctl" style="grid-template-columns:110px 1fr 70px"><span>ray angle</span><input type="range" id="rpA" min="-70" max="75" step="0.5"><output id="rpAO"></output></div>
+        <div class="card readout" id="rpRead" style="font-size:16px;padding:12px 16px;min-height:120px"></div>
+        <div class="hint">→ step through · drag in the picture to aim the ray</div>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:610px"><canvas id="rpCv"></canvas><div class="cap top" id="rpCap"></div></div>
+    </div>
+  </section>
+
+  <!-- PLANE: Intersection::RayPlane -->
+  <section class="slide" data-id="rpcode">
+    <h2 class="rise" style="--i:0"><span class="n">INTERSECTION.CPP</span>RayPlane, line by line</h2>
+    <div style="display:grid;grid-template-columns:770px minmax(0,1fr);gap:26px;margin-top:18px">
+      <div class="stack rise" style="--i:1;gap:14px">
+        <div><div class="codeHead"><span>Intersection.cpp · namespace Intersection</span><span class="tag t-y">highlighted = the lines that ran</span></div><pre class="src sm" data-code="cRayPlane" id="rcpCode"></pre></div>
+        <div class="callout" style="font-size:18px">Compare <b>RaySphere</b>: a ray can hit a sphere twice (two roots). It hits a plane <b>once</b>, or never if it runs parallel.</div>
+      </div>
+      <div class="stack rise" style="--i:2;gap:10px">
+        <div class="stage-box" style="height:250px"><canvas id="rcpCv"></canvas></div>
+        <div class="acts" id="rcpPre"><span class="hint" style="margin-right:4px">try</span><button class="btn sm" data-k="hit">hit</button><button class="btn sm" data-k="par">parallel</button><button class="btn sm" data-k="away">pointing away</button><button class="btn sm" data-k="short">tMax 3</button><button class="btn sm" data-k="back">from behind</button></div>
+        <div class="ctl" style="grid-template-columns:110px 1fr 60px"><span>origin x</span><input type="range" id="rcpO" min="-3.6" max="3.6" step="0.1"><output id="rcpOO"></output></div>
+        <div class="ctl" style="grid-template-columns:110px 1fr 60px"><span>ray angle</span><input type="range" id="rcpA" min="-180" max="180" step="0.5"><output id="rcpAO"></output></div>
+        <div class="ctl" style="grid-template-columns:110px 1fr 60px"><span>tMax</span><input type="range" id="rcpM" min="0.5" max="10" step="0.1"><output id="rcpMO"></output></div>
+        <div class="card readout" id="rcpRead" style="font-size:15px;line-height:1.55;padding:10px 16px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PLANE: epsilon -->
+  <section class="slide" data-id="epsilon">
+    <h2 class="rise" style="--i:0"><span class="n">EPSILON</span>Is it really zero?</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:30px;margin-top:20px">
+      <div class="stack rise" style="--i:1;gap:16px">
+        <div class="card" style="padding:12px 18px"><div style="font-size:23px"><b>ep·si·lon</b> <span class="muted mono" style="font-size:16px">/ˈepsəˌlän/ · noun</span></div><p style="font-size:17px;margin-top:4px">A tiny tolerance. Two floats closer together than epsilon count as <b class="y">equal</b>.</p></div>
+        <p style="font-size:20px;line-height:1.45;color:#d6d3cb">Floats have limited precision, so every step rounds a little. Math that should give exactly <b>0</b> can give <code>0.0000000298</code>, and <code>== 0</code> says no.</p>
+        <div><div class="codeHead"><span>comparing floats</span></div><pre class="src xs" data-code="cEpsilon"></pre></div>
+      </div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div class="acts" id="epBtns"><span class="hint" style="margin-right:4px">rays along a sloped plane</span><button class="btn sm" data-k="0">A</button><button class="btn sm" data-k="1">B</button><button class="btn sm" data-k="2">C</button><button class="btn sm" data-k="3">tilted 5°</button></div>
+        <div class="stage-box" style="height:190px"><canvas id="epCv"></canvas></div>
+        <div class="card readout" id="epRead" style="font-size:16px;line-height:1.6;padding:12px 16px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PLANE: Plane::Hit -->
+  <section class="slide" data-id="planehit">
+    <h2 class="rise" style="--i:0"><span class="n">PLANE.CPP</span>Plane::Hit fills the HitRecord</h2>
+    <div style="display:grid;grid-template-columns:770px minmax(0,1fr);gap:26px;margin-top:18px">
+      <div class="stack rise" style="--i:1;gap:12px">
+        <div><div class="codeHead"><span>Plane.cpp</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cPlaneHit" id="phCode"></pre></div>
+        <div><div class="codeHead"><span>Main.cpp</span></div><pre class="src xxs" id="phAdd"></pre></div>
+        <div class="card tip" id="phTip" style="min-height:0;font-size:17px;padding:12px 16px"></div>
+      </div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div class="stage-box" style="height:330px;cursor:crosshair"><canvas id="phCv"></canvas><div class="cap" id="phCap"></div></div>
+        <div class="acts"><button class="btn sm on" id="phOn">plane: on</button><div class="ctl" style="grid-template-columns:90px 1fr 56px;flex:1"><span>center.y</span><input type="range" id="phY" min="-2" max="-0.3" step="0.05"><output id="phYO"></output></div></div>
+        <div class="card readout" id="phRead" style="font-size:15px;line-height:1.55;padding:10px 16px"></div>
       </div>
     </div>
   </section>
@@ -1150,6 +1258,64 @@ bool Sphere::Hit(const Ray& ray, float tMin, float tMax, HitRecord& hit) const
     hit.t = t;
     hit.point = ray.At(t);
     hit.normal = (hit.point - m_position) / m_radius;
+    hit.color = m_color;
+
+    return true;
+}</script>
+<script type="text/plain" id="cPlaneH">#pragma once
+#include "Object.h"
+
+class Plane : public Object
+{
+public:
+    Plane(const glm::vec3& position, const glm::vec3& normal, const glm::vec3& color) :
+        Object{ position, color },
+        m_normal{ glm::normalize(normal) }
+    {}
+
+    bool Hit(const Ray& ray, float tMin, float tMax, HitRecord& hit) const override;
+
+private:
+    glm::vec3 m_normal{ 0, 1, 0 };
+};</script>
+<script type="text/plain" id="cRayPlane">bool RayPlane(const Ray& ray, const glm::vec3& center, const glm::vec3& normal,
+              float tMin, float tMax, float& t)
+{
+    // how much the ray points along the normal (d • n)
+    float denominator = glm::dot(ray.direction, normal);
+
+    // 0 = the ray runs parallel to the plane: no hit
+    if (std::abs(denominator) < std::numeric_limits<float>::epsilon()) {
+        return false;
+    }
+
+    // t = (c - o) • n / (d • n)
+    t = glm::dot(center - ray.origin, normal) / denominator;
+
+    // a plane behind the ray gives t < 0, so tMin rejects it too
+    return (t > tMin && t < tMax);
+}</script>
+<script type="text/plain" id="cEpsilon">// <cfloat>: smallest float where 1.0f + FLT_EPSILON != 1.0f
+#define FLT_EPSILON 1.192092896e-07F
+
+// C++ <limits>: the same value
+std::numeric_limits<float>::epsilon()
+
+if (denominator == 0)                  // misses 0.0000000298
+if (std::abs(denominator) < epsilon)   // catches it</script>
+<script type="text/plain" id="cPlaneHit">#include "Plane.h"
+#include "Intersection.h"
+
+bool Plane::Hit(const Ray& ray, float tMin, float tMax, HitRecord& hit) const
+{
+    float t;
+    // check ray intersection, returns true if ray intersects, t is distance to intersection
+    if (!Intersection::RayPlane(ray, m_position, m_normal, tMin, tMax, t)) return false;
+
+    // set hit parameters
+    hit.t = t;
+    hit.point = ray.At(t);
+    hit.normal = m_normal;
     hit.color = m_color;
 
     return true;

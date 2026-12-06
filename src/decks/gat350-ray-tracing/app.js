@@ -206,7 +206,7 @@ function whitted(cv,{yaw=.35,pitch=.28,dist=7.2,split=-1,depth=4,shadows=1,raste
 function rtBg(id){ const cv=$(id); let t=0;
   return { enter(){}, tick(dt){ t+=dt/1000; whitted(cv,{yaw:.35+t*.08,pitch:.25,dist:7.6,dim:.75,scale:.5}); } }; }
 A.title=rtBg("tiBg"); A.recap=rtBg("rcBg");
-$("rcChips").innerHTML=["rasterization","ray tracing","object order","image order","shadow ray","reflection ray","refraction ray","P(t) = o + t·d","backward ray tracing","view plane","nearest hit","recursion · max depth","Whitted (1980)","distributed (1984)","path tracing (1986)","samples per pixel","Ray: origin + direction","SDL_Color 0–255","vec3 color 0.0–1.0","clamp × 255","framebuffer","y * width + x","pitch","lowerLeft","pixel → uv","one ray per pixel","aspect ratio","ray-object collision","Object · virtual Hit = 0","Sphere: center + radius","(p − c) • (p − c) = r²","a t² + b t + c = 0","discriminant b² − 4ac","tMin < t < tMax","HitRecord","normal = (p − c) / r","unique_ptr · std::move","closest = record.t"]
+$("rcChips").innerHTML=["rasterization","ray tracing","object order","image order","shadow ray","reflection ray","refraction ray","P(t) = o + t·d","backward ray tracing","view plane","nearest hit","recursion · max depth","Whitted (1980)","distributed (1984)","path tracing (1986)","samples per pixel","Ray: origin + direction","SDL_Color 0–255","vec3 color 0.0–1.0","clamp × 255","framebuffer","y * width + x","pitch","lowerLeft","pixel → uv","one ray per pixel","aspect ratio","ray-object collision","Object · virtual Hit = 0","Sphere: center + radius","(p − c) • (p − c) = r²","a t² + b t + c = 0","discriminant b² − 4ac","tMin < t < tMax","HitRecord","normal = (p − c) / r","Plane: point + normal","(p − c) • n = 0","t = (c − o) • n / (d • n)","epsilon","unique_ptr · std::move","closest = record.t"]
   .map(t=>`<span class="tag t-y">${t}</span>`).join("");
 
 /* ---------- holy grail: rasterized | ray traced ---------- */
@@ -542,10 +542,10 @@ A.part2=rtBg("p2Bg");
 
 /* ---------- code listings: highlight + line helpers ---------- */
 const KW=new Set("struct class public private return void const static if else for while true false nullptr bool int float auto operator inline sizeof using default this constexpr typedef throw virtual override namespace protected".split(" "));
-const TY=/^(Uint8|Ray|Camera|Framebuffer|Renderer|Object|Sphere|Scene|HitRecord|Intersection|unique_ptr|vec2|vec3|vec4|vector|SDL_[A-Z][A-Za-z]*[a-z][A-Za-z]*)$/;
+const TY=/^(Uint8|Ray|Camera|Framebuffer|Renderer|Object|Sphere|Plane|Scene|HitRecord|Intersection|unique_ptr|vec2|vec3|vec4|vector|SDL_[A-Z][A-Za-z]*[a-z][A-Za-z]*)$/;
 function highlight(src){
   return src.split("\n").map(line=>{
-    let out="", m; const re=/(\/\/.*$)|("[^"]*")|(\b0x[0-9A-Fa-f]+\b|\b\d+(?:\.\d+)?f?\b)|([A-Za-z_][A-Za-z0-9_]*)|([^A-Za-z0-9_"\/]+|\/)/g;
+    let out="", m; const re=/(\/\/.*$)|("[^"]*")|(\b0x[0-9A-Fa-f]+\b|\b\d+(?:\.\d+)?(?:e[-+]?\d+)?[fF]?\b)|([A-Za-z_][A-Za-z0-9_]*)|([^A-Za-z0-9_"\/]+|\/)/g;
     while((m=re.exec(line))){
       if(m[1]) out+=`<span class="c">${esc(m[1])}</span>`;
       else if(m[2]) out+=`<span class="s">${esc(m[2])}</span>`;
@@ -1392,6 +1392,213 @@ A.main=(()=>{ const iv=$("mnImg"), pre=$("mnCode"), tip=$("mnTip"), IW=400, IH=3
       if(hov){ const d=camDir((hov[0]+.5)/800,1-(hov[1]+.5)/600,4/3), h=nearest(d); cap=`pixel (${hov[0]}, ${hov[1]}) → ${h.rec>=0?`${objs()[h.rec].name} · t = ${h.t.toFixed(2)}`:"no hit: sky"}`;
         const sx=(hov[0]+.5)/800*W, sy=(hov[1]+.5)/600*H; dot(x,sx,sy,6,"#121214"); dot(x,sx,sy,3.5,Y); }
       if(cap!==last){ $("mnCap").textContent=cap; last=cap; } } }; })();
+
+/* =================== planes =================== */
+const dot2=(a,b)=>a[0]*b[0]+a[1]*b[1], nrm2=a=>{ const l=Math.hypot(a[0],a[1])||1; return [a[0]/l,a[1]/l]; };
+const v2s=v=>`(${fmt(Math.abs(v[0])<5e-3?0:v[0],2)}, ${fmt(Math.abs(v[1])<5e-3?0:v[1],2)}, 0)`;
+// a 2D slice through the scene: grid, S (world → screen) and Wd (screen → world)
+function pvSetup(cv,span,ox=0,oy=0){ fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+  const s=Math.min(W,H)/span, cx=W/2-ox*s, cy=H/2+oy*s, G={x,W,H,s,cx,cy,S:p=>[cx+p[0]*s,cy-p[1]*s],Wd:(mx,my)=>[(mx-cx)/s,(cy-my)/s]};
+  x.strokeStyle="#1b1b20"; x.lineWidth=1;
+  for(let i=Math.floor(-cx/s);i<=Math.ceil((W-cx)/s);i++){ const gx=cx+i*s; x.beginPath(); x.moveTo(gx,0); x.lineTo(gx,H); x.stroke(); }
+  for(let j=Math.floor((cy-H)/s);j<=Math.ceil(cy/s);j++){ const gy=cy-j*s; x.beginPath(); x.moveTo(0,gy); x.lineTo(W,gy); x.stroke(); }
+  return G; }
+// the plane seen edge-on: a line through c, hatched on the back, with its normal
+function pvPlane(G,c,n,{nLen=1,labels=true}={}){ const x=G.x, tg=[-n[1],n[0]], L=(G.W+G.H)/G.s;
+  x.strokeStyle="rgba(106,184,255,.22)"; x.lineWidth=1.5;
+  for(let k=-80;k<=80;k++){ const p=[c[0]+tg[0]*k*.3,c[1]+tg[1]*k*.3], a=G.S(p), b=G.S([p[0]-n[0]*.2-tg[0]*.14,p[1]-n[1]*.2-tg[1]*.14]); x.beginPath(); x.moveTo(...a); x.lineTo(...b); x.stroke(); }
+  const a=G.S([c[0]-tg[0]*L,c[1]-tg[1]*L]), b=G.S([c[0]+tg[0]*L,c[1]+tg[1]*L]); x.strokeStyle=BLUE; x.lineWidth=3; x.beginPath(); x.moveTo(...a); x.lineTo(...b); x.stroke();
+  const cs=G.S(c), ne=G.S([c[0]+n[0]*nLen,c[1]+n[1]*nLen]); arrow2d(x,cs[0],cs[1],ne[0],ne[1],GREEN,3.5,13);
+  dot(x,cs[0],cs[1],7,INK);
+  if(labels){ label(x,"n",ne[0]+n[0]*16,ne[1]-n[1]*16+6,GREEN,17,"center"); label(x,"c",cs[0]-n[0]*24,cs[1]+n[1]*24+6,INK,16,"center"); } }
+
+/* ---------- Plane.h: a point and a normal ---------- */
+A.plane=(()=>{ const cv=$("plCv"), st=orbit(cv,{yaw:.6,pitch:.35},{minP:-.4,maxP:1.3}), RAW=[[0,1,0],[.4,.4,0],[1,0,0]];
+  const NOTE=["points straight up: a <b>floor</b>","tilted 45°: a <b>ramp</b>","points along +x: a <b>wall</b>"]; let k=0, last="";
+  codeTips($("plCode"),$("plTip"),[
+    [4,4,"<span class='k'>: public Object</span>Like Sphere, a Plane <b>is an</b> Object, so the scene keeps it in the same list."],
+    [7,8,"<span class='k'>constructor</span>Position and color go up to <code>Object</code>. For a plane, <code>m_position</code> is <b>any point on the plane</b>: the <b>c</b> in the math."],
+    [9,9,"<span class='k'>glm::normalize</span>The math needs a <b>unit</b> normal (length 1). Normalizing here lets callers pass any length, like <code>{ 0.4, 0.4, 0 }</code>."],
+    [12,12,"<span class='k'>override</span>Plane's own Hit, with the same signature as Object's."],
+    [15,15,"<span class='k'>m_normal</span>Which way the plane faces. <code>{ 0, 1, 0 }</code> points up: a floor."]],
+    "Hover a line of <b>Plane.h</b>. A plane needs just two things: a <b>point</b> on it and a <b>normal</b>.");
+  const setK=tabs($("plBtns"),v=>{ k=+v; last=""; });
+  const row=(a,b)=>`<div class="mrow" style="grid-template-columns:210px 1fr"><span>${a}</span><span>${b}</span></div>`;
+  return { enter(){ st.yaw=.6; st.pitch=.35; st.moved=false; k=0; setK("0"); last=""; },
+    tick(dt){ if(!st.moved) st.yaw+=dt/1000*.2;
+      fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const P=view3(W,H,st.yaw,st.pitch,Math.min(W,H)/6.4), raw=RAW[k], n=V3.norm(raw), c=[0,0,0], E=2.4;
+      [[1,0,0],[0,1,0],[0,0,1]].forEach((a,i)=>{ line3(x,P,mul3(a,-2.6),mul3(a,2.6),"#2a2a31",1.5,[4,5]); label3(x,P,mul3(a,2.75),"xyz"[i],MUTE,14,-4,4); });
+      const h=Math.abs(n[1])<.9?[0,1,0]:[1,0,0], u=V3.norm(V3.cross(h,n)), v=V3.cross(n,u), at=(a,b)=>add3(c,add3(mul3(u,a),mul3(v,b)));
+      poly3(x,P,[at(-E,-E),at(E,-E),at(E,E),at(-E,E)],"rgba(106,184,255,.10)");
+      for(let i=-6;i<=6;i++){ const a=`rgba(106,184,255,${(.5*(1-Math.abs(i)/7)).toFixed(2)})`, g=i*E/6; line3(x,P,at(g,-E),at(g,E),a,1.2); line3(x,P,at(-E,g),at(E,g),a,1.2); }
+      const len=Math.hypot(...raw);
+      if(Math.abs(len-1)>.01){ arrow3(x,P,c,mul3(raw,1.6),AMBER,3,12,[5,5]); }
+      arrow3(x,P,c,mul3(n,1.6),GREEN,4,14); label3(x,P,mul3(n,1.75),"normal",GREEN,15,8,0);
+      dot3(x,P,c,7,INK); label3(x,P,c,"m_position (c)",INK,14,-12,22,"right");
+      const html=row("normal passed in",`${v3s(raw)} · length ${len.toFixed(2)}`+(Math.abs(len-1)>.01?` <span class="cA">(dashed)</span>`:""))
+        +row("glm::normalize →",`<b>${v3s(n)}</b> · length 1`)+`<div style="margin-top:6px;font-size:15px;color:#c9c6be">${NOTE[k]}</div>`;
+      if(html!==last){ $("plRead").innerHTML=html; last=html; } } }; })();
+
+/* ---------- the plane equation: drag p, see (p − c) • n ---------- */
+A.planeeq=(()=>{ const cv=$("peCv"); let c=[0,-.6], p=[1.5,1.2], ang=0, drag=null, G=null, last="";
+  const aS=slider("peA",v=>v+"°",v=>ang=v);
+  const nOf=()=>{ const r=ang*Math.PI/180; return [-Math.sin(r),Math.cos(r)]; };
+  function move(e){ const [mx,my]=localXY(e,cv), w=G.Wd(mx,my), lx=G.W/2/G.s-.2, ly=G.H/2/G.s-.2, q=[clamp(w[0],-lx,lx),clamp(w[1],-ly,ly)];
+    if(drag==="c"){ c=q; return; }
+    const n=nOf(), dd=dot2([q[0]-c[0],q[1]-c[1]],n); p=Math.abs(dd)<.08?[q[0]-n[0]*dd,q[1]-n[1]*dd]:q; }   // snap onto the plane
+  cv.addEventListener("pointerdown",e=>{ if(!G) return; const [mx,my]=localXY(e,cv), sp=G.S(p), sc=G.S(c);
+    drag=Math.hypot(mx-sp[0],my-sp[1])<26?"p":Math.hypot(mx-sc[0],my-sc[1])<26?"c":"p"; cv.setPointerCapture(e.pointerId); move(e); });
+  cv.addEventListener("pointermove",e=>{ if(drag) move(e); });
+  cv.addEventListener("pointerup",()=>drag=null); cv.addEventListener("pointercancel",()=>drag=null);
+  const row=(a,b)=>`<div class="mrow" style="grid-template-columns:150px 1fr"><span>${a}</span><span>${b}</span></div>`;
+  return { enter(){ c=[0,-.6]; p=[1.5,1.2]; aS.set(0); last=""; },
+    tick(){ G=pvSetup(cv,6.4); const x=G.x, n=nOf(), tg=[-n[1],n[0]];
+      pvPlane(G,c,n,{nLen:1.2});
+      const v=[p[0]-c[0],p[1]-c[1]], dd=dot2(v,n), on=Math.abs(dd)<.005, col=on?GREEN:dd>0?AMBER:RED, sp=G.S(p), sc=G.S(c);
+      if(!on){ const f=G.S([p[0]-n[0]*dd,p[1]-n[1]*dd]); x.setLineDash([5,5]); x.strokeStyle=col; x.lineWidth=2; x.beginPath(); x.moveTo(...sp); x.lineTo(...f); x.stroke(); x.setLineDash([]);
+        const m=[(sp[0]+f[0])/2,(sp[1]+f[1])/2], side=tg[0]>=0?1:-1; label(x,dd.toFixed(2),m[0]+tg[0]*16*side,m[1]-tg[1]*16*side+5,col,15,side*tg[0]>=0?"left":"right"); }
+      if(Math.hypot(...v)>.25){ arrow2d(x,sc[0],sc[1],sp[0],sp[1],PURPLE,3,12); const vx=sp[0]-sc[0], vy=sp[1]-sc[1], L=Math.hypot(vx,vy); let ox=vy/L, oy=-vx/L; if(oy>0){ ox=-ox; oy=-oy; }
+        label(x,"p − c",(sc[0]+sp[0])/2+ox*16,(sc[1]+sp[1])/2+oy*16+4,PURPLE,14,ox<0?"right":"left"); }
+      dot(x,sp[0],sp[1],9,col); label(x,"p",sp[0]+14,sp[1]-10,col,18);
+      const html=row("p − c",v2s(v))+row("n",v2s(n))+row("(p − c) • n",`<b>${on?"0.00":dd.toFixed(2)}</b>`)
+        +`<div style="margin-top:6px;color:${col}">${on?"= 0: p is on the plane":dd>0?"&gt; 0: p is in front (the side n points to)":"&lt; 0: p is behind the plane"}</div>`
+        +`<div style="margin-top:4px;font-size:14px;color:var(--mute)">n has length 1, so the dot is also how far p is from the plane.</div>`;
+      if(html!==last){ $("peRead").innerHTML=html; last=html; } } }; })();
+
+/* ---------- ray-plane: solve for t, step by step ---------- */
+const RP={c:[1.4,-1.2],n:nrm2([-.9,.45])}, RP_PAR=Math.atan2(-RP.n[0],RP.n[1])*180/Math.PI;   // the angle where d • n = 0
+A.rpray=(()=>{ const cv=$("rpCv"), o=[-3.6,0]; let ang=0, tA=0, drag=false, G=null, last="";
+  const E=eqSteps("rpEqs","rpCap",["p(t) slides along the ray: when is it on the plane?","plug p(t) into the plane test: which t makes it 0?","(o − c) • n = how far o is from the plane · d • n = how fast the ray closes in","t = distance ÷ speed"],()=>last="");
+  const el=$("rpA"), out=$("rpAO"); function setA(v){ ang=Math.abs(v-RP_PAR)<.8?RP_PAR:v; el.value=ang; out.textContent=ang.toFixed(1)+"°"; }
+  el.addEventListener("input",()=>setA(+el.value));
+  function move(e){ if(!G) return; const [mx,my]=localXY(e,cv), w=G.Wd(mx,my); if(Math.hypot(w[0]-o[0],w[1]-o[1])<.3) return; setA(clamp(Math.atan2(w[1]-o[1],w[0]-o[0])*180/Math.PI,-70,75)); }
+  cv.addEventListener("pointerdown",e=>{ drag=true; cv.setPointerCapture(e.pointerId); move(e); });
+  cv.addEventListener("pointermove",e=>{ if(drag) move(e); }); cv.addEventListener("pointerup",()=>drag=false); cv.addEventListener("pointercancel",()=>drag=false);
+  const row=(a,b)=>`<div class="mrow" style="grid-template-columns:220px 1fr"><span>${a}</span><span>${b}</span></div>`;
+  return { enter(d){ tA=0; setA(0); E.enter(d); }, step:()=>E.step(), back:()=>E.back(),
+    tick(dt){ tA+=dt/1000*1.6; if(tA>10.5) tA=-.4; const k=E.k;
+      G=pvSetup(cv,9); const x=G.x, {c,n}=RP, r=ang*Math.PI/180, d=[Math.cos(r),Math.sin(r)];
+      pvPlane(G,c,n,{nLen:1.2});
+      const os=G.S(o), at=t=>[o[0]+d[0]*t,o[1]+d[1]*t], den=dot2(d,n), num=dot2([o[0]-c[0],o[1]-c[1]],n), par=Math.abs(den)<1e-6, t=par?NaN:-num/den;
+      const pf=G.S(at(14)); x.strokeStyle=Y; x.lineWidth=2.5; x.beginPath(); x.moveTo(...os); x.lineTo(...pf); x.stroke();
+      const pr=[-d[1],d[0]];
+      for(let i=1;i<=12;i++){ const q=G.S(at(i)); x.strokeStyle="rgba(243,241,234,.35)"; x.lineWidth=1; x.beginPath(); x.moveTo(q[0]-pr[0]*4,q[1]+pr[1]*4); x.lineTo(q[0]+pr[0]*4,q[1]-pr[1]*4); x.stroke();
+        if(i%2===0) label(x,"t="+i,q[0]+pr[0]*18,q[1]-pr[1]*18+4,MUTE,11,"center"); }
+      if(k>=2){ // (o − c) • n: o's distance from the plane · d • n: d's part along n
+        const f=G.S([o[0]-n[0]*num,o[1]-n[1]*num]); x.setLineDash([5,5]); x.strokeStyle=AMBER; x.lineWidth=2; x.beginPath(); x.moveTo(...os); x.lineTo(...f); x.stroke(); x.setLineDash([]);
+        const lp=[n[1],n[0]]; label(x,`(o − c) • n = ${num.toFixed(2)}`,(os[0]+f[0])/2-lp[0]*14,(os[1]+f[1])/2+lp[1]*14+10,AMBER,14,"right");
+        const de=G.S([o[0]+n[0]*den,o[1]+n[1]*den]); if(!par){ arrow2d(x,os[0],os[1],de[0],de[1],PURPLE,5,12); label(x,`d • n = ${den.toFixed(2)}`,os[0]-14,os[1]+26,PURPLE,14,"right"); } }
+      arrow2d(x,os[0],os[1],...G.S(at(1)),PURPLE,4,12); const dl=G.S(at(.55)); label(x,"d",dl[0]+pr[0]*16,dl[1]-pr[1]*16+5,PURPLE,15,"center");
+      dot(x,os[0],os[1],8,INK); label(x,"o",os[0]-12,os[1]+5,INK,16,"right");
+      let pt=null, val=0;
+      if(k<2&&tA>-.05){ pt=at(tA); val=dot2([pt[0]-c[0],pt[1]-c[1]],n); const ps=G.S(pt), col=Math.abs(val)<.1?GREEN:val>0?INK:RED;
+        if(k===1){ const cs=G.S(c); x.setLineDash([4,5]); x.strokeStyle=PURPLE; x.lineWidth=1.8; x.beginPath(); x.moveTo(...cs); x.lineTo(...ps); x.stroke(); x.setLineDash([]); }
+        dot(x,ps[0],ps[1],8,col); label(x,"p(t)",ps[0]-pr[0]*26,ps[1]+pr[1]*26+5,col,14,"center"); }
+      if(k===3){ if(par) label(x,"parallel: the ray never reaches the plane",G.W/2,G.H-40,RED,16,"center");
+        else { const hs=G.S(at(t)); if(t<0){ x.setLineDash([5,6]); x.strokeStyle="rgba(255,90,78,.55)"; x.lineWidth=2; x.beginPath(); x.moveTo(...os); x.lineTo(...hs); x.stroke(); x.setLineDash([]); }
+          dot(x,hs[0],hs[1],8,t>0?GREEN:RED); label(x,`t = ${t.toFixed(2)}`+(t<0?" (behind o)":""),hs[0]+pr[0]*38+22,hs[1]-pr[1]*38+5,t>0?GREEN:RED,15); } }
+      let html;
+      if(k<2){ html=pt?row("t",tA.toFixed(2))+row("p(t) = o + d*t",v2s(pt))+row("(p(t) − c) • n",`<b>${val.toFixed(2)}</b> ${Math.abs(val)<.1?"<span class='cG'>≈ 0: on the plane!</span>":val>0?"in front":"<span class='cR'>behind</span>"}`):`<span class="muted">…</span>`; }
+      else if(k===2) html=row("(o − c) • n",`<b>${num.toFixed(2)}</b>`)+row("d • n",`<b>${den.toFixed(2)}</b>`)+row("so",`${num.toFixed(2)} + t * ${den<0?`(${den.toFixed(2)})`:den.toFixed(2)} = 0`);
+      else html=row("(c − o) • n",`<b>${(-num).toFixed(2)}</b>`)+row("d • n",`<b>${den.toFixed(2)}</b>`+(par?" <span class='cR'>÷ 0!</span>":""))
+        +row("t",par?"<span class='cR'>none: the ray is parallel</span>":`${(-num).toFixed(2)} / ${den.toFixed(2)} = <b>${t.toFixed(2)}</b> ${t>0?"<span class='cG'>hit</span>":"<span class='cR'>behind the origin</span>"}`);
+      if(html!==last){ $("rpRead").innerHTML=html; last=html; } } }; })();
+
+/* ---------- Intersection::RayPlane, line by line ---------- */
+A.rpcode=(()=>{ const cv=$("rcpCv"), pre=$("rcpCode"), EPS=1.192092896e-7; let ox=-3.6, ang=0, tMax=10, last="";
+  const oS=slider("rcpO",v=>v.toFixed(1),v=>ox=v), mS=slider("rcpM",v=>v.toFixed(1),v=>tMax=v);
+  const el=$("rcpA"), out=$("rcpAO"); function setA(v){ ang=[RP_PAR,RP_PAR-180].find(p=>Math.abs(v-p)<.8)??v; el.value=ang; out.textContent=ang.toFixed(1)+"°"; }
+  el.addEventListener("input",()=>setA(+el.value));
+  const PRE={hit:[-3.6,0,10],par:[-3.6,RP_PAR,10],away:[-3.6,180,10],short:[-3.6,0,3],back:[3.4,180,10]};
+  $("rcpPre").querySelectorAll("button").forEach(b=>b.onclick=()=>{ const p=PRE[b.dataset.k]; oS.set(p[0]); setA(p[1]); mS.set(p[2]); });
+  const row=(a,b)=>`<div class="mrow" style="grid-template-columns:230px 1fr"><span>${a}</span><span>${b}</span></div>`;
+  return { enter(){ oS.set(-3.6); setA(0); mS.set(10); last=""; },
+    tick(){ const {c,n}=RP, o=[ox,0], r=ang*Math.PI/180, d=[Math.cos(r),Math.sin(r)], den=dot2(d,n), par=Math.abs(den)<EPS, cn=dot2([c[0]-o[0],c[1]-o[1]],n), t=par?NaN:cn/den, ok=!par&&t>0&&t<tMax;
+      const lines=[[5,5],[8,8]]; if(par) lines.push([9,9]); else lines.push([13,13],[16,16]);
+      const G=pvSetup(cv,5.2), x=G.x, os=G.S(o), at=s=>G.S([o[0]+d[0]*s,o[1]+d[1]*s]);
+      pvPlane(G,c,n,{nLen:.8});
+      if(!par&&t<0){ x.setLineDash([5,6]); x.strokeStyle="rgba(255,90,78,.55)"; x.lineWidth=2; x.beginPath(); x.moveTo(...os); x.lineTo(...at(t)); x.stroke(); x.setLineDash([]); }
+      const end=ok?t:Math.min(tMax,16); x.strokeStyle=Y; x.lineWidth=2.5; x.beginPath(); x.moveTo(...os); x.lineTo(...at(end)); x.stroke();
+      if(!ok&&tMax<16){ x.setLineDash([4,6]); x.strokeStyle="rgba(255,194,14,.25)"; x.lineWidth=1.5; x.beginPath(); x.moveTo(...at(tMax)); x.lineTo(...at(16)); x.stroke(); x.setLineDash([]);
+        const m=at(tMax), pr=[-d[1],d[0]]; x.strokeStyle=Y; x.lineWidth=2; x.beginPath(); x.moveTo(m[0]-pr[0]*7,m[1]+pr[1]*7); x.lineTo(m[0]+pr[0]*7,m[1]-pr[1]*7); x.stroke(); label(x,"tMax",m[0]+pr[0]*20,m[1]-pr[1]*20+4,Y,12,"center"); }
+      arrow2d(x,os[0],os[1],...at(.9),PURPLE,3.5,11); dot(x,os[0],os[1],6,INK); label(x,"o",os[0]-10,os[1]+16,INK,14,"right");
+      if(!par){ const hs=at(t), on=hs[0]>-20&&hs[0]<G.W+20&&hs[1]>-20&&hs[1]<G.H+20; if(on){ dot(x,hs[0],hs[1],7,ok?GREEN:RED); label(x,`t = ${t.toFixed(2)}`,hs[0]+10,hs[1]-10,ok?GREEN:RED,13); } }
+      const why=par?"<span class='cR'>parallel: no hit</span>":t<=0?"<span class='cR'>t ≤ tMin: the plane is behind the ray</span>":t>=tMax?"<span class='cR'>t ≥ tMax: too far</span>":"";
+      let html=row("denominator = d • n",`<b>${(Math.abs(den)<5e-3?0:den).toFixed(2)}</b> ${par?"<span class='cR'>≈ 0: parallel</span>":""}`);
+      if(!par) html+=row("t = (c − o) • n / den.",`${cn.toFixed(2)} / ${den.toFixed(2)} = <b>${t.toFixed(2)}</b>`)+row("t > tMin (0) && t < tMax",ok?"<span class='cG'>yes</span>":"<span class='cR'>no</span>");
+      html+=`<div style="margin-top:6px;font-size:17px">${ok?`<span class="cG" style="font-weight:600">return true</span> · t = <b>${t.toFixed(2)}</b>${den>0?` <span class="muted" style="font-size:14px">hit from behind: still a hit</span>`:""}`:`<span class="cR" style="font-weight:600">return false</span> · ${why}`}</div>`;
+      const key=html+JSON.stringify(lines);
+      if(key!==last){ $("rcpRead").innerHTML=html; hlLines(pre,lines); last=key; } } }; })();
+
+/* ---------- epsilon: float math that should be 0 isn't ---------- */
+A.epsilon=(()=>{ const cv=$("epCv"), EPS=1.192092896e-7, f=Math.fround;
+  const fdot=(a,b)=>f(f(f(a[0]*b[0])+f(a[1]*b[1]))+f(a[2]*b[2])), fnorm=v=>{ const s=f(1/Math.sqrt(fdot(v,v))); return v.map(q=>f(q*s)); };
+  const fcross=(a,b)=>[f(f(a[1]*b[2])-f(a[2]*b[1])),f(f(a[2]*b[0])-f(a[0]*b[2])),f(f(a[0]*b[1])-f(a[1]*b[0]))];
+  const CASES=[[[0,1,.3],[1,.2,0]],[[.3,1,.2],[1,0,0]],[[1,2,3],[3,1,0]],[[0,1,.3],[1,.2,0],5]].map(([raw,k,tilt])=>{
+    const n=fnorm(raw.map(f)); let d=fnorm(fcross(n,k.map(f)));
+    if(tilt){ const a=tilt*Math.PI/180; d=fnorm(d.map((q,i)=>f(f(q*f(Math.cos(a)))-f(n[i]*f(Math.sin(a)))))); }
+    const den=fdot(d,n), num=fdot([0,-1,0],n); return {raw,k,tilt,n,d,den,num,t:den?f(num/den):Infinity}; });
+  let k=0, last="";
+  const setK=tabs($("epBtns"),v=>{ k=+v; last=""; });
+  const v3f=v=>`(${v.map(q=>q.toFixed(3)).join(", ")})`, sci=v=>v===0?"0":Math.abs(v)<1e-3?v.toExponential(2):v.toFixed(3);
+  const row=(a,b)=>`<div class="mrow" style="grid-template-columns:200px 1fr"><span>${a}</span><span>${b}</span></div>`;
+  return { enter(){ k=0; setK("0"); last=""; },
+    tick(){ const C=CASES[k];
+      fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const m=40, X=e=>m+(e+10)/10*(W-2*m), ay=H-58, ex=X(Math.log10(EPS));
+      label(x,"|d • n| on a log scale",m,30,MUTE,14);
+      x.fillStyle="rgba(255,194,14,.08)"; x.fillRect(m,ay-56,ex-m,56); label(x,"counts as 0 → parallel",m+8,ay-38,Y,13);
+      x.strokeStyle="#3a3a42"; x.lineWidth=2; x.beginPath(); x.moveTo(m,ay); x.lineTo(W-m,ay); x.stroke();
+      for(let e=-10;e<=0;e++){ const px=X(e); x.strokeStyle="#3a3a42"; x.lineWidth=1.5; x.beginPath(); x.moveTo(px,ay-5); x.lineTo(px,ay+5); x.stroke(); if(e%2===0) label(x,e?`1e${e}`:"1",px,ay+24,MUTE,12,"center"); }
+      x.strokeStyle=Y; x.lineWidth=2; x.beginPath(); x.moveTo(ex,ay-60); x.lineTo(ex,ay+8); x.stroke(); label(x,"epsilon 1.19e-7",ex,ay+44,Y,13,"center");
+      const v=Math.abs(C.den), vx=v===0?m:X(clamp(Math.log10(v),-10,0)), col=v<EPS?(C.tilt?RED:GREEN):(C.tilt?GREEN:RED);
+      dot(x,vx,ay,8,col); label(x,sci(v),vx,ay-16,col,14,vx>W-90?"right":"center");
+      const big=Math.abs(C.t), tStr=Math.abs(C.t)>=1e4?comma(C.t):C.t.toFixed(2);
+      const eq0=C.den===0?"<span class='cG'>true</span>":C.tilt?`false → t = ${tStr} <span class="cG">a real hit</span>`:`<span class="cR">false</span> → t = ${C.num.toFixed(3)} / ${sci(C.den)} = <b>${tStr}</b> <span class="cR">${C.t>0?`a hit ${comma(big)} units away!`:"behind: rejected only by luck"}</span>`;
+      const eps=v<EPS?"<span class='cG'>true → return false: parallel ✓</span>":"false → go on and compute t ✓";
+      const html=row("n = normalize",`${v3s(C.raw)} → ${v3f(C.n)}`)+row(C.tilt?"d, tilted 5°":"d = normalize(cross)",`${v3f(C.d)} <span class="muted" style="font-size:14px">${C.tilt?"aims a little into the plane":"lies along the plane"}</span>`)
+        +row("d • n (floats)",`<b>${sci(C.den)}</b> <span class="muted" style="font-size:14px">${C.tilt?"":"exact math says 0"}</span>`)+row("d • n == 0",eq0)+row("abs(d • n) &lt; epsilon",eps);
+      if(html!==last){ $("epRead").innerHTML=html; last=html; } } }; })();
+
+/* ---------- Plane::Hit: flat normal, and a plane in the scene ---------- */
+A.planehit=(()=>{ const cv=$("phCv"), pre=$("phCode"), tip=$("phTip"), add=$("phAdd"), SPH={c:[0,0,-5],r:1,col:[1,0,0]}, PN=[0,1,0], PCOL=[.5,.5,.5];
+  let on=true, py=-1, hov=null, built="", last="";
+  const IDLE="Hover a line. <b>Plane::Hit</b> has the same shape as <b>Sphere::Hit</b>: only the test and the normal change.";
+  codeTips(pre,tip,[
+    [4,4,"<span class='k'>Plane::Hit</span>The same signature as Sphere::Hit, so the scene treats both the same way."],
+    [6,8,"<span class='k'>ask RayPlane</span>Pass this plane's point (<code>m_position</code>) and <code>m_normal</code>. No hit between tMin and tMax? <b>return false</b> and leave <code>hit</code> alone."],
+    [11,11,"<span class='k'>hit.t</span>How far along the ray. The scene keeps the <b>nearest</b> t, so the sphere can stand in front of the plane."],
+    [12,12,"<span class='k'>hit.point</span>Put t back into the ray: <code>origin + direction * t</code>."],
+    [13,13,"<span class='k'>hit.normal = m_normal</span>A plane is flat, so the normal is the <b>same at every point</b>. No math (the sphere had to compute it). Hover the image to compare."],
+    [14,14,"<span class='k'>hit.color</span>The plane's color. Without lighting, the whole plane is one flat gray."],
+    [16,16,"<span class='k'>return true</span>The ray hit the plane and <code>hit</code> is filled in."]],IDLE);
+  const yS=slider("phY",v=>fmt(v,2),v=>py=v);
+  const lit=v=>Number.isInteger(v)?String(v):fmt(v,2)+"f";
+  function showAdd(){ setCode(add,`#include "Plane.h"\n...\nscene.AddObject(std::make_unique<Sphere>(\n    glm::vec3{ 0, 0, -5 }, 1.0f, glm::vec3{ 1, 0, 0 }));`+(on?`\nscene.AddObject(std::make_unique<Plane>(\n    glm::vec3{ 0, ${lit(py)}, 0 }, glm::vec3{ 0, 1, 0 }, glm::vec3{ 0.5f }));`:"")); if(on) hlLines(add,[[5,6]]); }
+  $("phOn").onclick=()=>{ on=!on; $("phOn").classList.toggle("on",on); $("phOn").textContent="plane: "+(on?"on":"off"); };
+  function nearest(d){ let closest=1000, rec=null; const ts=raySphere([0,0,0],d,SPH.c,SPH.r,0,closest); if(ts!==null){ closest=ts; rec="sphere"; }
+    if(on){ const den=V3.dot(d,PN); if(Math.abs(den)>=1.192092896e-7){ const t=V3.dot([0,py,0],PN)/den; if(t>0&&t<closest){ closest=t; rec="plane"; } } }
+    return {rec,t:closest}; }
+  const off=document.createElement("canvas");
+  function build(W,H){ const IW=240, IH=Math.round(IW*H/W), a=W/H; off.width=IW; off.height=IH; const x=off.getContext("2d"), im=x.createImageData(IW,IH);
+    for(let j=0;j<IH;j++) for(let i=0;i<IW;i++){ const d=camDir((i+.5)/IW,1-(j+.5)/IH,a), h=nearest(d), c=h.rec==="sphere"?SPH.col:h.rec==="plane"?PCOL:skyColor(d), q=(j*IW+i)*4;
+      for(let z=0;z<3;z++) im.data[q+z]=Math.floor(clamp(c[z],0,1)*255); im.data[q+3]=255; }
+    x.putImageData(im,0,0); }
+  cv.addEventListener("pointermove",e=>hov=localXY(e,cv)); cv.addEventListener("pointerleave",()=>hov=null);
+  const row=(a,b)=>`<div class="mrow" style="grid-template-columns:140px 1fr"><span>${a}</span><span>${b}</span></div>`;
+  return { enter(){ on=true; $("phOn").classList.add("on"); $("phOn").textContent="plane: on"; yS.set(-1); hov=null; built=""; tip.innerHTML=IDLE; },
+    tick(){ fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight, key=[on,py,W,H].join();
+      if(key!==built){ build(W,H); showAdd(); built=key; }
+      x.imageSmoothingEnabled=true; x.drawImage(off,0,0,W,H);
+      let html, cap="flat colors, no lighting yet · hover a pixel";
+      if(hov){ const u=clamp(hov[0]/W,0,1), v=1-clamp(hov[1]/H,0,1), d=camDir(u,v,W/H), h=nearest(d);
+        dot(x,hov[0],hov[1],6,"#121214"); dot(x,hov[0],hov[1],3.5,Y);
+        if(h.rec){ const p=mul3(d,h.t), n=h.rec==="sphere"?mul3(V3.sub(p,SPH.c),1/SPH.r):PN, cl=h.rec==="sphere"?"cR":"";
+          html=row("hit",`<span class="${cl}" style="font-weight:600">${h.rec}</span> · t = <b>${h.t.toFixed(2)}</b>`)+row("hit.point",v3s(p))+row("hit.normal",`<b>${v3s(n)}</b> <span class="muted" style="font-size:13px">${h.rec==="plane"?"same everywhere":"changes with the point"}</span>`); }
+        else html=row("hit","<span class='muted'>nothing: sky color</span>"); }
+      else html=`<span class="muted">Hover the image. Compare <b>hit.normal</b> on the plane and on the sphere.</span>`;
+      if(html!==last){ $("phRead").innerHTML=html; $("phCap").textContent=cap; last=html; } } }; })();
 
 /* ---------- navigation ---------- */
 const countEl=$("count"), prog=$("progress");
