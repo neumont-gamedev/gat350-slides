@@ -132,7 +132,7 @@
   .readout b{color:var(--y);font-weight:600}
   .readout .k{display:block;margin-bottom:4px}
   .grabbable{cursor:grab} .grabbable:active{cursor:grabbing}
-  .cR{color:var(--red)} .cG{color:var(--green)} .cB{color:var(--blue)} .cP{color:var(--purple)}
+  .cR{color:var(--red)} .cY{color:var(--y)} .cG{color:var(--green)} .cB{color:var(--blue)} .cP{color:var(--purple)}
   .chips{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;max-width:1250px}
   .chips .tag{font-size:20px;padding:8px 16px}
 
@@ -706,6 +706,24 @@
     </div>
   </section>
 
+  <!-- 29b the core principle: ray-object collision paints the image -->
+  <section class="slide" data-id="collide">
+    <h2 class="rise" style="--i:0"><span class="n">THE CORE PRINCIPLE</span>Draw the scene by ray-object collision</h2>
+    <div style="display:grid;grid-template-columns:520px minmax(0,1fr);gap:30px;margin-top:20px">
+      <div class="stack rise" style="--i:1;gap:14px">
+        <div class="callout" style="font-size:21px">Ray tracing draws the scene by <b class="y">colliding rays with objects</b>. A pixel lights up only where its ray hits something.</div>
+        <ul class="bul" style="font-size:19px;line-height:1.4">
+          <li>one ray per pixel, from the eye through the pixel</li>
+          <li>test it against <b>every</b> object: <span class="cY">sphere</span>, <span class="cB">plane</span>, <span class="cG">triangle</span></li>
+          <li>keep the <b>nearest</b> hit and color the pixel</li>
+        </ul>
+        <div class="card readout" id="coRead" style="font-size:16px;line-height:1.55;padding:12px 16px;min-height:196px"></div>
+        <div class="acts"><button class="btn sm" id="coAll">trace every pixel</button><button class="btn sm" id="coClr">clear</button><span class="hint">or press →</span></div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:600px;cursor:none"><canvas id="coCv"></canvas><div class="cap top">move the mouse: each pixel shoots a ray</div></div>
+    </div>
+  </section>
+
   <!-- 30 Object.h -->
   <section class="slide" data-id="object">
     <h2 class="rise" style="--i:0"><span class="n">OBJECT.H</span>Anything a ray can hit</h2>
@@ -894,7 +912,7 @@
     </div>
   </section>
 
-  <div id="chrome"><span class="sp"></span><button class="nbtn" id="prev" aria-label="Previous">←</button><span class="ver" style="font-size:12px;opacity:.6;margin-right:8px">updated Dec 3, 8:23 AM</span><span id="count"></span><button class="nbtn" id="next" aria-label="Next">→</button><button class="nbtn" id="fs" aria-label="Fullscreen" title="Fullscreen (F)">⤢</button></div>
+  <div id="chrome"><span class="sp"></span><button class="nbtn" id="prev" aria-label="Previous">←</button><span class="ver" style="font-size:12px;opacity:.6;margin-right:8px">updated Dec 6, 2:58 PM</span><span id="count"></span><button class="nbtn" id="next" aria-label="Next">→</button><button class="nbtn" id="fs" aria-label="Fullscreen" title="Fullscreen (F)">⤢</button></div>
   <div id="progress"></div>
   <div id="livewrap"><span id="liveauth"></span><div id="livebar"></div></div>
   <div id="toast" role="status"></div>
@@ -1447,7 +1465,7 @@ function whitted(cv,{yaw=.35,pitch=.28,dist=7.2,split=-1,depth=4,shadows=1,raste
 function rtBg(id){ const cv=$(id); let t=0;
   return { enter(){}, tick(dt){ t+=dt/1000; whitted(cv,{yaw:.35+t*.08,pitch:.25,dist:7.6,dim:.75,scale:.5}); } }; }
 A.title=rtBg("tiBg"); A.recap=rtBg("rcBg");
-$("rcChips").innerHTML=["rasterization","ray tracing","object order","image order","shadow ray","reflection ray","refraction ray","P(t) = o + t·d","backward ray tracing","view plane","nearest hit","recursion · max depth","Whitted (1980)","distributed (1984)","path tracing (1986)","samples per pixel","Ray: origin + direction","SDL_Color 0–255","vec3 color 0.0–1.0","clamp × 255","framebuffer","y * width + x","pitch","lowerLeft","pixel → uv","one ray per pixel","aspect ratio","Object · virtual Hit = 0","Sphere: center + radius","(p − c) • (p − c) = r²","a t² + b t + c = 0","discriminant b² − 4ac","tMin < t < tMax","HitRecord","normal = (p − c) / r","unique_ptr · std::move","closest = record.t"]
+$("rcChips").innerHTML=["rasterization","ray tracing","object order","image order","shadow ray","reflection ray","refraction ray","P(t) = o + t·d","backward ray tracing","view plane","nearest hit","recursion · max depth","Whitted (1980)","distributed (1984)","path tracing (1986)","samples per pixel","Ray: origin + direction","SDL_Color 0–255","vec3 color 0.0–1.0","clamp × 255","framebuffer","y * width + x","pitch","lowerLeft","pixel → uv","one ray per pixel","aspect ratio","ray-object collision","Object · virtual Hit = 0","Sphere: center + radius","(p − c) • (p − c) = r²","a t² + b t + c = 0","discriminant b² − 4ac","tMin < t < tMax","HitRecord","normal = (p − c) / r","unique_ptr · std::move","closest = record.t"]
   .map(t=>`<span class="tag t-y">${t}</span>`).join("");
 
 /* ---------- holy grail: rasterized | ray traced ---------- */
@@ -2158,6 +2176,68 @@ A.sky=(()=>{ const cv=$("skCv"), pre=$("skCode"), WD=800, HT=600, a=WD/HT, white
 
 /* =================== PART 3: objects =================== */
 A.part3=rtBg("p3Bg");
+/* ---------- the core principle: move the mouse, every pixel under it shoots a ray, hits light up ---------- */
+A.collide=(()=>{ const cv=$("coCv"), GW=166, GH=120, N=GW*GH, BR=4.5, aspect=GW/GH;
+  const L=V3.norm([-.5,1,.7]);
+  const SPH={c:[-.85,-.15,-3.3],r:.85}, TRI=[[.25,-1,-3.1],[1.85,-1,-3.6],[1.05,.95,-3.3]], PLY=-1;
+  const NAMES=["sphere","plane","triangle"], COLS=[[1,.76,.06],[.42,.72,1],[.37,.84,.54]], CSS=["cY","cB","cG"];
+  const rgb=new Float32Array(N*3), st=new Uint8Array(N), born=new Float32Array(N);   // st: 0 not traced, 1 miss, 2+k hit object k
+  const off=document.createElement("canvas"); off.width=GW; off.height=GH; const ox=off.getContext("2d"), im=ox.createImageData(GW,GH);
+  let hov=null, info=null, last="", fillRow=-1, now0=0, rays=0, hits=[0,0,0];
+  function rayTri(o,d){ const [a,b,c]=TRI, e1=V3.sub(b,a), e2=V3.sub(c,a), p=V3.cross(d,e2), det=V3.dot(e1,p); if(Math.abs(det)<1e-8) return null;
+    const s=V3.sub(o,a), u=V3.dot(s,p)/det; if(u<0||u>1) return null; const q=V3.cross(s,e1), v=V3.dot(d,q)/det; if(v<0||u+v>1) return null;
+    const t=V3.dot(e2,q)/det; return t>.001?t:null; }
+  function rayPlane(o,d){ if(Math.abs(d[1])<1e-8) return null; const t=(PLY-o[1])/d[1]; return t>.001&&t<40?t:null; }
+  // shoot the ray for pixel (i,j): test every object, keep the nearest
+  function trace(i,j){ const o=[0,.6,0], d=V3.norm([(2*(i+.5)/GW-1)*aspect,1-2*(j+.5)/GH-.35,-1]);
+    const ts=[raySphere(o,d,SPH.c,SPH.r,.001,1e9),rayPlane(o,d),rayTri(o,d)];
+    let k=-1; ts.forEach((t,q)=>{ if(t!==null&&(k<0||t<ts[k])) k=q; });
+    let col=null; if(k>=0){ const p=add3(o,mul3(d,ts[k])); let n;
+      if(k===0) n=V3.norm(V3.sub(p,SPH.c)); else if(k===1) n=[0,1,0]; else { n=V3.norm(V3.cross(V3.sub(TRI[1],TRI[0]),V3.sub(TRI[2],TRI[0]))); if(V3.dot(n,d)>0) n=mul3(n,-1); }
+      const lit=.3+.7*Math.max(0,V3.dot(n,L)); let base=COLS[k];
+      if(k===1){ const chk=(Math.floor(p[0]*1.5)+Math.floor(p[2]*1.5))&1, f=lerp(chk?1:.55,.775,clamp((ts[k]-4)/10,0,1)); base=base.map(v=>v*f); }
+      col=base.map(v=>v*lit); }
+    return {ts,k,col}; }
+  function shoot(i,j,now){ const id=j*GW+i; if(st[id]) return; const r=trace(i,j); rays++;
+    if(r.k<0){ st[id]=1; } else { st[id]=2+r.k; hits[r.k]++; rgb.set(r.col,id*3); born[id]=now; } }
+  function clear(){ st.fill(0); rays=0; hits=[0,0,0]; fillRow=-1; $("coAll").classList.remove("on"); }
+  function startFill(){ fillRow=0; $("coAll").classList.add("on"); }
+  $("coAll").onclick=startFill; $("coClr").onclick=clear;
+  const cell=e=>{ const [mx,my]=localXY(e,cv); return [mx/cv.offsetWidth*GW,my/cv.offsetHeight*GH]; };
+  cv.addEventListener("pointermove",e=>hov=cell(e)); cv.addEventListener("pointerdown",e=>hov=cell(e)); cv.addEventListener("pointerleave",()=>hov=null);
+  function paint(now){ const D=im.data;
+    for(let id=0;id<N;id++){ const s=st[id], k=id*4; let r,g,b;
+      if(s===0){ r=g=b=17; }
+      else if(s===1){ r=27; g=27; b=34; }
+      else { const f=1-ease((now-born[id])/450); r=lerp(rgb[id*3],1,f*.85)*255; g=lerp(rgb[id*3+1],1,f*.85)*255; b=lerp(rgb[id*3+2],1,f*.85)*255; }
+      D[k]=r; D[k+1]=g; D[k+2]=b; D[k+3]=255; }
+    ox.putImageData(im,0,0); }
+  function readout(){ const row=(a,b)=>`<div class="mrow" style="grid-template-columns:150px 1fr"><span>${a}</span><span>${b}</span></div>`;
+    let h; if(info){ const {i,j,r}=info;
+      h=row("pixel",`(${i}, ${j}) → shoot a ray`)+r.ts.map((t,q)=>row(`<span class="${CSS[q]}">${NAMES[q]}</span>`,t===null?`<span style="color:var(--mute)">miss</span>`:`hit at t = ${t.toFixed(2)}${q===r.k?` <b>← nearest</b>`:""}`)).join("")
+        +row("pixel color",r.k<0?`<span style="color:var(--mute)">nothing hit: background</span>`:`<span class="${CSS[r.k]}">${NAMES[r.k]}</span> <span style="display:inline-block;width:20px;height:20px;border-radius:5px;vertical-align:-4px;margin-left:6px;border:1px solid #3a3a42;background:rgb(${r.col.map(v=>Math.round(v*255)).join(",")})"></span>`); }
+    else h=`<div style="color:var(--mute)">Move the mouse over the image. Each pixel under it shoots one ray into the scene.</div>`;
+    const tot=hits[0]+hits[1]+hits[2];
+    h+=`<div style="font-size:14px;color:var(--mute);margin-top:6px">rays ${comma(rays)} / ${comma(N)} · hits ${comma(tot)} · misses ${comma(rays-tot)}</div>`;
+    if(h!==last){ $("coRead").innerHTML=h; last=h; } }
+  return { enter(){ clear(); hov=null; info=null; },
+    step(){ if(fillRow<0&&rays<N){ startFill(); return true; } return false; },
+    back(){ if(rays>0){ clear(); return true; } return false; },
+    tick(dt,now){
+      if(hov){ const [cx,cy]=hov; for(let j=Math.max(0,Math.floor(cy-BR));j<=Math.min(GH-1,Math.ceil(cy+BR));j++) for(let i=Math.max(0,Math.floor(cx-BR));i<=Math.min(GW-1,Math.ceil(cx+BR));i++)
+          if((i+.5-cx)**2+(j+.5-cy)**2<=BR*BR) shoot(i,j,now);
+        const i=clamp(Math.floor(cx),0,GW-1), j=clamp(Math.floor(cy),0,GH-1); info={i,j,r:trace(i,j)}; }
+      if(fillRow>=0){ const rows=Math.max(1,Math.round(dt/1000*GH/2)); for(let q=0;q<rows&&fillRow<GH;q++,fillRow++) for(let i=0;i<GW;i++) shoot(i,fillRow,now);
+        if(fillRow>=GH){ fillRow=-1; $("coAll").classList.remove("on"); } }
+      paint(now);
+      fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.imageSmoothingEnabled=false; x.drawImage(off,0,0,W,H);
+      const sx=W/GW, sy=H/GH;
+      if(fillRow>=0){ x.fillStyle="rgba(255,194,14,.8)"; x.fillRect(0,fillRow*sy,W,2); }
+      if(hov){ const px=hov[0]*sx, py=hov[1]*sy; x.strokeStyle="rgba(255,255,255,.7)"; x.lineWidth=1.5; x.beginPath(); x.arc(px,py,BR*sx,0,7); x.stroke();
+        const k=info.r.k; x.strokeStyle=Y; x.lineWidth=2; x.strokeRect(info.i*sx,info.j*sy,sx,sy);
+        const lr=px>W-140, tx=lr?px-BR*sx-8:px+BR*sx+8, tw=k<0?40:80; x.fillStyle="rgba(13,13,15,.75)"; x.fillRect(lr?tx-tw-6:tx-6,py-13,tw+12,24); label(x,k<0?"miss":NAMES[k],lr?px-BR*sx-8:px+BR*sx+8,py+5,k<0?MUTE:INK,15,lr?"right":"left"); }
+      readout(); } }; })();
+
 const spanC=(t,cl)=>`<span class="${cl}" style="font-weight:600">${t}</span>`;
 // colored text pieces drawn one after another
 function labelsRow(x,parts,px,py,size=14){ x.font=`${size}px "JetBrains Mono",monospace`; x.textAlign="left"; parts.forEach(([t,c])=>{ x.fillStyle=c; x.fillText(t,px,py); px+=x.measureText(t).width; }); }
