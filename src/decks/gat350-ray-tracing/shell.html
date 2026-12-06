@@ -1008,6 +1008,315 @@
     </div>
   </section>
 
+  <!-- ================= PART 4: materials ================= -->
+  <section class="slide" data-id="part4">
+    <canvas class="bg" id="p4Bg"></canvas>
+    <div class="vignette"></div>
+    <div class="content center">
+      <div class="eyebrow rise" style="--i:0">Part 4 · Materials</div>
+      <h1 class="rise" style="--i:1">How surfaces treat <span>light</span></h1>
+      <p class="lede rise" style="--i:2">A <b>Material</b> decides what a ray does when it hits: <b>diffuse</b> surfaces scatter it, <b>metal</b> reflects it, <b>glass</b> bends it, and <b>emissive</b> surfaces give off light of their own.</p>
+    </div>
+  </section>
+
+  <!-- M1 light -->
+  <section class="slide" data-id="lightcolor">
+    <h2 class="rise" style="--i:0"><span class="n">LIGHT</span>Color is the light that bounces back</h2>
+    <div style="display:grid;grid-template-columns:560px minmax(0,1fr);gap:30px;margin-top:20px">
+      <div class="stack rise" style="--i:1;gap:14px">
+        <p style="font-size:20px;line-height:1.45;color:#d6d3cb">Visible light is <b class="y">430–750 THz</b> (one THz = a trillion, 10¹², cycles per second). White light holds every color. A surface <b>absorbs</b> some colors and <b>reflects</b> the rest, and the rest is the color we see.</p>
+        <figure class="fig" style="height:150px"><img src="{{IMG:light-spectrum.png}}" alt="the electromagnetic spectrum with the small visible band"></figure>
+        <div class="acts" id="ltAlb"><span class="hint">surface</span><button class="btn sm" data-k="leaf">leaf</button><button class="btn sm" data-k="apple">apple</button><button class="btn sm" data-k="snow">snow</button><button class="btn sm" data-k="coal">coal</button></div>
+        <div class="acts" id="ltLight"><span class="hint">light</span><button class="btn sm" data-k="sun">white sun</button><button class="btn sm" data-k="red">red lamp</button><button class="btn sm" data-k="blue">blue lamp</button></div>
+        <div class="card readout" id="ltRead" style="font-size:16px;padding:12px 16px"></div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:610px"><canvas id="ltCv"></canvas></div>
+    </div>
+  </section>
+
+  <!-- M2 micro-facets -->
+  <section class="slide" data-id="micro">
+    <h2 class="rise" style="--i:0"><span class="n">MATERIAL SURFACES</span>Smooth or rough: micro-facets</h2>
+    <div style="display:grid;grid-template-columns:520px minmax(0,1fr);gap:30px;margin-top:20px">
+      <div class="stack rise" style="--i:1;gap:16px">
+        <p style="font-size:20px;line-height:1.45;color:#d6d3cb">Up close, every surface is made of tiny flat <b>micro-facets</b>. Each one reflects light in a single direction, set by its own <span class="cG">normal</span>.</p>
+        <ul class="bul sm">
+          <li><b>smooth</b>: the facet normals barely vary, so the rays leave together: a <b class="y">mirror</b></li>
+          <li><b>rough</b>: the normals vary a lot, so the rays spread out: <b class="y">matte</b></li>
+        </ul>
+        <div class="ctl" style="grid-template-columns:110px 1fr 60px"><span>roughness</span><input type="range" id="mfR" min="0" max="1" step="0.01"><output id="mfRO"></output></div>
+        <div class="callout" style="font-size:18px" id="mfNote"></div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:610px"><canvas id="mfCv"></canvas><div class="cap top">a surface, magnified · light comes in from the top left</div></div>
+    </div>
+  </section>
+
+  <!-- M3 diffuse -->
+  <section class="slide" data-id="diffuse">
+    <h2 class="rise" style="--i:0"><span class="n">DIFFUSE MATERIAL</span>It takes its color from the world</h2>
+    <div style="display:grid;grid-template-columns:520px minmax(0,1fr);gap:30px;margin-top:20px">
+      <div class="stack rise" style="--i:1;gap:16px">
+        <p style="font-size:20px;line-height:1.45;color:#d6d3cb">A diffuse object gives off <b>no light</b>. It picks up the colors around it (here, the sky) and multiplies them by its own color. The light it reflects leaves in a <b class="y">random direction</b>.</p>
+        <div class="acts" id="dfSky"><span class="hint">sky</span><button class="btn sm" data-k="blue">blue sky</button><button class="btn sm" data-k="sunset">sunset</button><button class="btn sm" data-k="green">green</button></div>
+        <div class="callout" style="font-size:18px">The sphere is white in every picture. Only the sky changes, and the sphere follows.</div>
+        <div class="hint">a live path-traced render: it starts noisy and cleans up as samples add up</div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:610px"><canvas id="dfCv"></canvas><div class="cap" id="dfCap"></div></div>
+    </div>
+  </section>
+
+  <!-- M4 lambertian reflectance -->
+  <section class="slide" data-id="lambert">
+    <h2 class="rise" style="--i:0"><span class="n">LAMBERTIAN REFLECTANCE</span>The ideal matte surface</h2>
+    <div style="display:grid;grid-template-columns:560px minmax(0,1fr);gap:30px;margin-top:20px">
+      <div class="stack rise" style="--i:1;gap:14px">
+        <p style="font-size:19px;line-height:1.45;color:#d6d3cb">A <b>Lambertian</b> surface looks <b class="y">equally bright from every viewing angle</b>. Named after Johann Heinrich Lambert, who described perfect diffusion in <i>Photometria</i> (1760).</p>
+        <div class="card" style="padding:12px 18px"><div style="font-size:23px"><b>i·so·trop·ic</b> <span class="muted mono" style="font-size:16px">/ˌīsəˈträpik/ · adjective</span></div><p style="font-size:17px;margin-top:4px">Having the same value when measured in <b class="y">every direction</b>. A Lambertian surface's brightness is isotropic.</p></div>
+        <div class="acts"><button class="btn sm" id="lbOne">+1 ray</button><button class="btn sm" id="lbMany">+100 rays</button><button class="btn sm" id="lbClr">clear</button></div>
+        <div class="card readout" id="lbRead" style="font-size:16px;padding:12px 16px"></div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:610px"><canvas id="lbCv"></canvas><div class="cap top">scattered rays from one point, seen from the side</div></div>
+    </div>
+  </section>
+
+  <!-- M5 albedo -->
+  <section class="slide" data-id="albedo">
+    <h2 class="rise" style="--i:0"><span class="n">ALBEDO</span>How much of each color bounces</h2>
+    <div style="display:grid;grid-template-columns:560px minmax(0,1fr);gap:30px;margin-top:20px">
+      <div class="stack rise" style="--i:1;gap:14px">
+        <p style="font-size:19px;line-height:1.45;color:#d6d3cb"><b>Albedo</b> is the fraction of incoming light a surface reflects, for red, green and blue. It is the object's <b class="y">pure color</b>, with no lighting baked in. (Older "diffuse" maps mixed color and shading together.)</p>
+        <div class="vbtns" id="abBtns"><button class="btn sm mono" data-k="0">glm::vec3 albedo{ 0, 0, 0 };</button><button class="btn sm mono" data-k="1">glm::vec3 albedo{ 1, 1, 1 };</button><button class="btn sm mono" data-k="2">glm::vec3 albedo{ 1, 0, 0 };</button><button class="btn sm mono" data-k="3">glm::vec3 albedo{ 0, 1, 0 };</button><button class="btn sm mono" data-k="4">glm::vec3 albedo{ 0, 0, 1 };</button><button class="btn sm mono" data-k="5">glm::vec3 albedo{ 0.5f, 0.5f, 0.5f };</button></div>
+        <div class="card readout" id="abRead" style="font-size:16px;padding:12px 16px"></div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:610px"><canvas id="abCv"></canvas><div class="cap" id="abCap"></div></div>
+    </div>
+  </section>
+
+  <!-- M6 Material.h -->
+  <section class="slide" data-id="material">
+    <h2 class="rise" style="--i:0"><span class="n">MATERIAL.H</span>One question: what happens at a hit?</h2>
+    <div style="display:grid;grid-template-columns:740px minmax(0,1fr);gap:26px;margin-top:18px">
+      <div class="stack rise" style="--i:1;gap:12px">
+        <div><div class="codeHead"><span>Material.h</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cMaterial" id="mtCode"></pre></div>
+        <div class="card tip" id="mtTip" style="min-height:150px;font-size:18px;padding:14px 18px"></div>
+      </div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div class="stage-box" style="height:230px"><canvas id="mtCv"></canvas></div>
+        <div><div class="codeHead"><span>what else changes</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cMatChanges" id="mtChg"></pre></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- M7 Scene::Trace -->
+  <section class="slide" data-id="trace">
+    <h2 class="rise" style="--i:0"><span class="n">SCENE::TRACE</span>A ray that bounces</h2>
+    <div style="display:grid;grid-template-columns:720px minmax(0,1fr);gap:26px;margin-top:18px">
+      <div class="rise" style="--i:1"><div class="codeHead"><span>Scene.cpp</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cTrace" id="trCode"></pre></div>
+      <div class="stack rise" style="--i:2;gap:10px">
+        <div class="stage-box" style="height:300px"><canvas id="trCv"></canvas><div class="cap" id="trCap"></div></div>
+        <div class="ctl" style="grid-template-columns:110px 1fr 50px"><span>max depth</span><input type="range" id="trD" min="1" max="10" step="1"><output id="trDO"></output></div>
+        <div><div class="codeHead"><span>Scene::Render</span></div><pre class="src xxs" data-code="cTraceRender"></pre></div>
+        <div class="card tip" id="trTip" style="min-height:0;font-size:16px;padding:10px 16px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- M8 Lambertian::Scatter -->
+  <section class="slide" data-id="lambscatter">
+    <h2 class="rise" style="--i:0"><span class="n">LAMBERTIAN.H</span>Scatter in a random direction</h2>
+    <div style="display:grid;grid-template-columns:740px minmax(0,1fr);gap:26px;margin-top:18px">
+      <div class="stack rise" style="--i:1;gap:12px">
+        <div><div class="codeHead"><span>Lambertian.h</span><span class="tag t-y">hover a line</span></div><pre class="src xs" data-code="cLambert" id="lsCode"></pre></div>
+        <div class="card tip" id="lsTip" style="min-height:140px;font-size:18px;padding:14px 18px"></div>
+      </div>
+      <div class="stack rise" style="--i:2;gap:10px">
+        <div class="stage-box" style="height:460px"><canvas id="lsCv"></canvas><div class="cap top">a slice: the real sphere is 3D</div></div>
+        <div class="acts"><button class="btn sm" id="lsNext">next random point</button><span class="hint">a new one every second</span></div>
+        <div class="card readout" id="lsRead" style="font-size:15px;padding:10px 16px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- M9 random in unit sphere -->
+  <section class="slide" data-id="randsphere">
+    <h2 class="rise" style="--i:0"><span class="n">RANDOM IN UNIT SPHERE</span>Throw darts, keep the ones inside</h2>
+    <div style="display:grid;grid-template-columns:720px minmax(0,1fr);gap:26px;margin-top:18px">
+      <div class="stack rise" style="--i:1;gap:12px">
+        <div><div class="codeHead"><span>Random.h</span><span class="tag t-y">hover a line</span></div><pre class="src xs" data-code="cRandom" id="rsdCode"></pre></div>
+        <div class="card tip" id="rsdTip" style="min-height:130px;font-size:18px;padding:14px 18px"></div>
+      </div>
+      <div class="stack rise" style="--i:2;gap:10px">
+        <div class="stage-box" style="height:460px"><canvas id="rsdCv"></canvas><div class="cap top">a slice: the cube from −1 to +1</div></div>
+        <div class="acts"><button class="btn sm" id="rsdNorm">normalize: off</button><button class="btn sm" id="rsdClr">restart</button></div>
+        <div class="card readout" id="rsdRead" style="font-size:15px;padding:10px 16px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- M10 metal -->
+  <section class="slide" data-id="metal">
+    <h2 class="rise" style="--i:0"><span class="n">METAL MATERIAL</span>It shows what the reflection ray hits</h2>
+    <div style="display:grid;grid-template-columns:520px minmax(0,1fr);gap:30px;margin-top:20px">
+      <div class="stack rise" style="--i:1;gap:16px">
+        <p style="font-size:20px;line-height:1.45;color:#d6d3cb">A metal <b>reflects</b> the ray instead of scattering it. Its color comes from whatever the <b class="y">reflection ray</b> hits, tinted by the metal's albedo. The smoother the metal, the sharper the reflection.</p>
+        <div class="acts" id="mlBtns"><span class="hint">middle sphere</span><button class="btn sm" data-k="0">diffuse</button><button class="btn sm" data-k="1">metal</button></div>
+        <div class="callout" style="font-size:18px">Same white sphere, same place. As a metal it shows its <span class="cR">red</span> and <span class="cB">blue</span> neighbors, the floor and the sky.</div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:610px"><canvas id="mlCv"></canvas><div class="cap" id="mlCap"></div></div>
+    </div>
+  </section>
+
+  <!-- M11 reflect -->
+  <section class="slide" data-id="reflect">
+    <h2 class="rise" style="--i:0"><span class="n">REFLECT</span>r = v − (n * dot(n, v)) * 2</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:30px;margin-top:20px">
+      <div class="stack rise" style="--i:1;gap:12px">
+        <div class="eqs" id="rfEqs">
+          <div><span class="k">1 · how much v points into the surface</span>dot(n, v)<div class="sub">negative: v is heading down, against n</div></div>
+          <div><span class="k">2 · the part of v along the normal</span>n * dot(n, v)</div>
+          <div><span class="k">3 · twice that, flipped</span>−(n * dot(n, v)) * 2</div>
+          <div><span class="k">4 · add it to v</span>r = v − (n * dot(n, v)) * 2<div class="sub">the sideways part stays, the down part turns up</div></div>
+        </div>
+        <div><pre class="src xs" data-code="cReflect"></pre></div>
+        <div class="hint">→ step through · drag in the picture to aim v</div>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:610px"><canvas id="rfCv"></canvas><div class="cap top" id="rfCap"></div></div>
+    </div>
+  </section>
+
+  <!-- M12 Metal::Scatter -->
+  <section class="slide" data-id="metalscatter">
+    <h2 class="rise" style="--i:0"><span class="n">METAL.H</span>Reflect, then add some fuzz</h2>
+    <div style="display:grid;grid-template-columns:740px minmax(0,1fr);gap:26px;margin-top:18px">
+      <div class="stack rise" style="--i:1;gap:12px">
+        <div><div class="codeHead"><span>Metal.h</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cMetal" id="msCode"></pre></div>
+        <div class="card tip" id="msTip" style="min-height:130px;font-size:18px;padding:14px 18px"></div>
+      </div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div class="stage-box" style="height:400px"><canvas id="msCv"></canvas><div class="cap" id="msCap"></div></div>
+        <div class="ctl" style="grid-template-columns:70px 1fr 50px"><span>fuzz</span><input type="range" id="msF" min="0" max="1" step="0.01"><output id="msFO"></output></div>
+        <div class="acts" id="msAlb"><span class="hint">albedo</span><button class="btn sm" data-k="silver">silver</button><button class="btn sm" data-k="gold">gold</button><button class="btn sm" data-k="copper">copper</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- M13 dielectric -->
+  <section class="slide" data-id="dielectric">
+    <h2 class="rise" style="--i:0"><span class="n">DIELECTRIC MATERIAL</span>Reflect and refract at once</h2>
+    <div style="display:grid;grid-template-columns:560px minmax(0,1fr);gap:30px;margin-top:20px">
+      <div class="stack rise" style="--i:1;gap:16px">
+        <p style="font-size:20px;line-height:1.45;color:#d6d3cb">A <b>dielectric</b> reflects some light and lets the rest pass <b>through</b>, bending it on the way: <b class="y">refraction</b>. Clear materials like water, glass and diamond are dielectrics.</p>
+        <ul class="bul sm">
+          <li>each hit chooses: <b>reflect</b> or <b>refract</b></li>
+          <li>how much it bends: the <b class="y">index of refraction</b></li>
+          <li>how often it reflects: the <b class="y">angle</b> (Schlick)</li>
+        </ul>
+      </div>
+      <figure class="fig rise" style="--i:2;height:610px"><img src="{{IMG:diamond.gif}}" alt="a spinning diamond sparkling with reflected and refracted light"></figure>
+    </div>
+  </section>
+
+  <!-- M14 refraction + index of refraction -->
+  <section class="slide" data-id="refraction">
+    <h2 class="rise" style="--i:0"><span class="n">REFRACTION</span>Light bends when it changes medium</h2>
+    <div style="display:grid;grid-template-columns:520px minmax(0,1fr);gap:30px;margin-top:20px">
+      <div class="stack rise" style="--i:1;gap:12px">
+        <p style="font-size:19px;line-height:1.45;color:#d6d3cb"><b>Refraction</b> is the change in direction of light passing from one medium into another. The <b class="y">index of refraction</b> says how much it bends.</p>
+        <div class="types" id="irList">
+          <div class="card hcard" data-k="1.0"><div class="nm"><span>vacuum</span><span>1.0</span></div></div>
+          <div class="card hcard" data-k="1.0003"><div class="nm"><span>air</span><span>1.0003</span></div></div>
+          <div class="card hcard" data-k="1.309"><div class="nm"><span>ice</span><span>1.309</span></div></div>
+          <div class="card hcard" data-k="1.333"><div class="nm"><span>water</span><span>1.333</span></div></div>
+          <div class="card hcard" data-k="1.5"><div class="nm"><span>glass</span><span>1.4 – 1.8</span></div></div>
+          <div class="card hcard" data-k="2.42"><div class="nm"><span>diamond</span><span>2.42</span></div></div>
+        </div>
+      </div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div style="display:grid;grid-template-columns:260px minmax(0,1fr);gap:12px">
+          <figure class="fig" style="height:300px"><img src="{{IMG:pencil-glass.jpg}}" alt="a pencil in a glass of water looks broken at the water line"></figure>
+          <div class="stage-box" style="height:300px"><canvas id="irCv"></canvas></div>
+        </div>
+        <div class="card readout" id="irRead" style="font-size:16px;padding:12px 16px"></div>
+        <div class="callout" style="font-size:18px">The pencil isn't broken: light from the part under water bends at the surface on its way to your eye.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- M15 Snell's law -->
+  <section class="slide" data-id="snell">
+    <h2 class="rise" style="--i:0"><span class="n">SNELL'S LAW</span>n₁ sin(θ₁) = n₂ sin(θ₂)</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:30px;margin-top:20px">
+      <div class="stack rise" style="--i:1;gap:14px">
+        <p style="font-size:19px;line-height:1.45;color:#d6d3cb">Named after Dutch astronomer <b>Willebrord Snellius</b> (1580–1626). The sines of the two angles, measured from the <b>normal</b>, are in the ratio of the two indices.</p>
+        <div class="acts" id="slwBtns"><button class="btn sm" data-k="0">air → water</button><button class="btn sm" data-k="1">air → glass</button><button class="btn sm" data-k="2">air → diamond</button><button class="btn sm" data-k="3">glass → air</button><button class="btn sm" data-k="4">water → air</button></div>
+        <div class="card readout" id="slwRead" style="font-size:16px;padding:12px 16px;min-height:150px"></div>
+        <div class="callout" style="font-size:18px">Going into a <b>slower</b> medium (bigger n), light bends <b>toward</b> the normal. Coming out, it bends away, and past a <b class="y">critical angle</b> it can't get out at all: total internal reflection.</div>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:610px"><canvas id="slwCv"></canvas><div class="cap top">drag in the top half to aim the ray</div></div>
+    </div>
+  </section>
+
+  <!-- M16 Schlick -->
+  <section class="slide" data-id="schlick">
+    <h2 class="rise" style="--i:0"><span class="n">SCHLICK</span>Glass turns into a mirror at a steep angle</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:30px;margin-top:20px">
+      <div class="stack rise" style="--i:1;gap:14px">
+        <p style="font-size:19px;line-height:1.45;color:#d6d3cb">Real glass reflects more at grazing angles: look along a window and it becomes a mirror. The exact equation is big and ugly, so nearly everyone uses <b>Christophe Schlick</b>'s cheap and surprisingly accurate approximation.</p>
+        <div><div class="codeHead"><span>Schlick</span></div><pre class="src xs" data-code="cSchlick"></pre></div>
+        <div class="ctl" style="grid-template-columns:150px 1fr 60px"><span>index (ior)</span><input type="range" id="slI" min="1" max="2.5" step="0.01"><output id="slIO"></output></div>
+        <div class="card readout" id="slRead" style="font-size:16px;padding:12px 16px"></div>
+      </div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div class="stage-box grabbable" style="height:300px"><canvas id="slCv"></canvas><div class="cap top r">drag along the curve</div></div>
+        <figure class="fig" style="height:290px"><img src="{{IMG:lake-schlick.jpg}}" alt="a lake: far away it mirrors the mountains, close up you see through to the stones"><figcaption>far: strong reflection · near: you see through</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- M17 Dielectric::Scatter -->
+  <section class="slide" data-id="dielscatter">
+    <h2 class="rise" style="--i:0"><span class="n">DIELECTRIC.H</span>Reflect or refract?</h2>
+    <div style="display:grid;grid-template-columns:740px minmax(0,1fr);gap:26px;margin-top:18px">
+      <div class="rise" style="--i:1"><div class="codeHead"><span>Dielectric.h</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cDielectric" id="dsCode2"></pre></div>
+      <div class="stack rise" style="--i:2;gap:10px">
+        <div class="stage-box" style="height:330px"><canvas id="dlCv"></canvas><div class="cap" id="dlCap"></div></div>
+        <div class="acts" id="dlBtns"><span class="hint">ior</span><button class="btn sm" data-k="1">1.0</button><button class="btn sm" data-k="1.333">water 1.33</button><button class="btn sm" data-k="1.5">glass 1.5</button><button class="btn sm" data-k="2.42">diamond 2.42</button></div>
+        <div class="card tip" id="dlTip" style="min-height:0;font-size:16px;padding:12px 16px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- M18 emissive -->
+  <section class="slide" data-id="emissive">
+    <h2 class="rise" style="--i:0"><span class="n">EMISSIVE MATERIAL</span>Surfaces that glow</h2>
+    <div style="display:grid;grid-template-columns:520px minmax(0,1fr);gap:30px;margin-top:20px">
+      <div class="stack rise" style="--i:1;gap:16px">
+        <p style="font-size:20px;line-height:1.45;color:#d6d3cb">An <b>emissive</b> surface gives off its own light, so it shows up with no other light in the scene: neon signs, screens, lava. In a path tracer it is a real <b class="y">light source</b>: rays that bounce into it carry its light back to the other objects.</p>
+        <div class="ctl" style="grid-template-columns:100px 1fr 50px"><span>intensity</span><input type="range" id="emI" min="0" max="12" step="0.1"><output id="emIO"></output></div>
+        <div class="acts" id="emCol"><span class="hint">color</span><button class="btn sm" data-k="warm">warm</button><button class="btn sm" data-k="cool">cool</button><button class="btn sm" data-k="pink">pink</button></div>
+        <div class="callout" style="font-size:18px">The sky is turned almost off. All the light on the floor and the other spheres comes from the glowing one.</div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:610px"><canvas id="emCv"></canvas><div class="cap" id="emCap"></div></div>
+    </div>
+  </section>
+
+  <!-- M19 Emissive class + every material -->
+  <section class="slide" data-id="emissivecode">
+    <h2 class="rise" style="--i:0"><span class="n">EMISSIVE.H</span>Scatter returns false</h2>
+    <div style="display:grid;grid-template-columns:740px minmax(0,1fr);gap:26px;margin-top:18px">
+      <div class="stack rise" style="--i:1;gap:12px">
+        <div><div class="codeHead"><span>Emissive.h</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cEmissive" id="ecCode"></pre></div>
+        <div><div class="codeHead"><span>Scene::Trace</span></div><pre class="src xxs" data-code="cEmTrace" id="ecTrace"></pre></div>
+        <div class="card tip" id="ecTip" style="min-height:0;font-size:16px;padding:12px 16px"></div>
+      </div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div class="stage-box" style="height:420px"><canvas id="ecCv"></canvas><div class="cap" id="ecCap"></div></div>
+        <div class="ctl" style="grid-template-columns:70px 1fr 50px"><span>sky</span><input type="range" id="ecS" min="0" max="1" step="0.01"><output id="ecSO"></output></div>
+        <div class="hint">all four materials: <span class="cR">Lambertian</span>, Metal, Dielectric, <span class="cY">Emissive</span></div>
+      </div>
+    </div>
+  </section>
+
   <!-- 41 recap -->
   <section class="slide" data-id="recap">
     <canvas class="bg" id="rcBg"></canvas>
@@ -1422,6 +1731,198 @@ int main(int argc, char* argv[])
 
     return 0;
 }</script>
+<script type="text/plain" id="cMaterial">#pragma once
+#include "Ray.h"
+
+class Material
+{
+public:
+    Material(const glm::vec3& albedo) : m_albedo{ albedo } {}
+    virtual ~Material() = default;
+
+    // incident: the ray that hit · hit: where, and which way the surface faces
+    // attenuation: how much of each color survives · scattered: the next ray
+    virtual bool Scatter(const Ray& incident, const HitRecord& hit,
+                         glm::vec3& attenuation, Ray& scattered) const = 0;
+
+    // light the material gives off by itself (only Emissive overrides it)
+    virtual glm::vec3 GetEmissive() const { return glm::vec3{ 0 }; }
+
+protected:
+    glm::vec3 m_albedo{ 1, 1, 1 };
+};</script>
+<script type="text/plain" id="cMatChanges">// Object.h: an object owns a material instead of a color
+std::shared_ptr<Material> m_material;
+
+// Ray.h
+struct HitRecord
+{
+    glm::vec3 point;
+    glm::vec3 normal;
+    float t;
+    Material* material;   // was: glm::vec3 color
+};
+
+// Sphere::Hit and Plane::Hit
+hit.material = m_material.get();
+
+// Main.cpp
+auto red = std::make_shared<Lambertian>(glm::vec3{ 1, 0, 0 });
+scene.AddObject(std::make_unique<Sphere>(
+    glm::vec3{ 0, 0, -5 }, 1.0f, red));</script>
+<script type="text/plain" id="cTrace">glm::vec3 Scene::Trace(const Ray& ray, int depth)
+{
+    // out of bounces: no more light
+    if (depth <= 0) return glm::vec3{ 0 };
+
+    HitRecord record;
+    bool hit = false;
+    float closest = 1000.0f;
+    for (auto& object : m_objects)
+    {
+        if (object->Hit(ray, 0.001f, closest, record))
+        {
+            closest = record.t;
+            hit = true;
+        }
+    }
+
+    // missed everything: the sky lights the ray
+    if (!hit) return GetSkyColor(ray);
+
+    glm::vec3 attenuation;
+    Ray scattered;
+    if (record.material->Scatter(ray, record, attenuation, scattered))
+    {
+        // keep the part of the bounced light this surface reflects
+        return attenuation * Trace(scattered, depth - 1);
+    }
+
+    // absorbed (or a light): no bounce
+    return record.material->GetEmissive();
+}</script>
+<script type="text/plain" id="cTraceRender">Ray ray = camera.GetRay(uv);
+glm::vec3 color = Trace(ray, 10);   // was: record.color
+framebuffer.SetPixel(x, y, color);</script>
+<script type="text/plain" id="cLambert">class Lambertian : public Material
+{
+public:
+    Lambertian(const glm::vec3& albedo) : Material{ albedo } {}
+
+    bool Scatter(const Ray& incident, const HitRecord& hit,
+                 glm::vec3& attenuation, Ray& scattered) const override
+    {
+        // a random direction, more likely near the normal
+        glm::vec3 direction = hit.normal + RandomOnUnitSphere();
+        scattered = Ray{ hit.point, direction };
+        attenuation = m_albedo;
+        return true;
+    }
+};</script>
+<script type="text/plain" id="cRandom">#include <glm/gtx/norm.hpp>   // glm::length2
+
+inline glm::vec3 RandomInUnitSphere()
+{
+    glm::vec3 p;
+    do
+    {
+        // a random point in the cube from -1 to 1
+        p = glm::vec3{ random(-1, 1), random(-1, 1), random(-1, 1) };
+    } while (glm::length2(p) >= 1.0f);   // outside? try again
+    return p;
+}
+
+inline glm::vec3 RandomOnUnitSphere()
+{
+    return glm::normalize(RandomInUnitSphere());
+}</script>
+<script type="text/plain" id="cReflect">inline glm::vec3 Reflect(const glm::vec3& v, const glm::vec3& n)
+{
+    return v - (n * glm::dot(n, v)) * 2.0f;
+}</script>
+<script type="text/plain" id="cMetal">class Metal : public Material
+{
+public:
+    Metal(const glm::vec3& albedo, float fuzz) : Material{ albedo }, m_fuzz{ fuzz } {}
+
+    bool Scatter(const Ray& incident, const HitRecord& hit,
+                 glm::vec3& attenuation, Ray& scattered) const override
+    {
+        glm::vec3 reflected = Reflect(glm::normalize(incident.direction), hit.normal);
+        // fuzz 0 = a mirror, 1 = very rough
+        scattered = Ray{ hit.point, reflected + (RandomOnUnitSphere() * m_fuzz) };
+        attenuation = m_albedo;
+        // fuzz can push the ray under the surface: then it's absorbed
+        return glm::dot(scattered.direction, hit.normal) > 0;
+    }
+
+private:
+    float m_fuzz{ 0 };
+};</script>
+<script type="text/plain" id="cSchlick">// reflectance at this angle (Schlick, 1994)
+inline float Schlick(float cosine, float ior)
+{
+    float r0 = (1 - ior) / (1 + ior);
+    r0 = r0 * r0;   // reflectance looking straight on
+    return r0 + (1 - r0) * std::pow(1 - cosine, 5.0f);
+}</script>
+<script type="text/plain" id="cDielectric">class Dielectric : public Material
+{
+public:
+    Dielectric(const glm::vec3& albedo, float ior) : Material{ albedo }, m_ior{ ior } {}
+
+    bool Scatter(const Ray& incident, const HitRecord& hit,
+                 glm::vec3& attenuation, Ray& scattered) const override
+    {
+        glm::vec3 v = glm::normalize(incident.direction);
+        // entering (against the normal) or leaving the object?
+        bool entering = glm::dot(v, hit.normal) < 0;
+        glm::vec3 normal = entering ? hit.normal : -hit.normal;
+        float eta = entering ? (1.0f / m_ior) : m_ior;   // n1 / n2
+
+        float cosine = std::min(glm::dot(-v, normal), 1.0f);
+        float sine = std::sqrt(1.0f - cosine * cosine);
+
+        // Snell has no answer: total internal reflection
+        bool cannotRefract = eta * sine > 1.0f;
+        if (cannotRefract || Schlick(cosine, eta) > random01())
+            scattered = Ray{ hit.point, Reflect(v, normal) };
+        else
+            scattered = Ray{ hit.point, glm::refract(v, normal, eta) };
+
+        attenuation = m_albedo;
+        return true;
+    }
+
+private:
+    float m_ior{ 1.5f };
+};</script>
+<script type="text/plain" id="cEmissive">class Emissive : public Material
+{
+public:
+    Emissive(const glm::vec3& albedo, float intensity = 1) :
+        Material{ albedo },
+        m_intensity{ intensity }
+    {}
+
+    // a light doesn't bounce the ray: the path ends here
+    bool Scatter(const Ray& incident, const HitRecord& hit,
+                 glm::vec3& attenuation, Ray& scattered) const override { return false; }
+
+    glm::vec3 GetEmissive() const override { return m_albedo * m_intensity; }
+
+private:
+    float m_intensity{ 1 };
+};</script>
+<script type="text/plain" id="cEmTrace">if (record.material->Scatter(ray, record, attenuation, scattered))
+{
+    return attenuation * Trace(scattered, depth - 1);
+}
+
+// Scatter returned false: an Emissive returns its light,
+// anything else (a metal ray under the surface) returns black
+return record.material->GetEmissive();</script>
+
 <script>{{APP}}</script>
 </body>
 </html>

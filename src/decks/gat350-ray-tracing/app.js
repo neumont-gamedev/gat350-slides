@@ -72,7 +72,7 @@ const GL=(()=>{
   if(!gl){ console.warn("WebGL2 not available"); return null; }
   const FLOAT=!!gl.getExtension("EXT_color_buffer_float");
   const VS=`out vec2 vUV; void main(){ vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); vUV=p; gl_Position=vec4(p*2.-1.,0.,1.); }`;
-  const SETTER={[gl.FLOAT]:"uniform1f",[gl.FLOAT_VEC2]:"uniform2fv",[gl.FLOAT_VEC3]:"uniform3fv",[gl.INT]:"uniform1i",[gl.BOOL]:"uniform1i",[gl.SAMPLER_2D]:"uniform1i"};
+  const SETTER={[gl.FLOAT]:"uniform1f",[gl.FLOAT_VEC2]:"uniform2fv",[gl.FLOAT_VEC3]:"uniform3fv",[gl.FLOAT_VEC4]:"uniform4fv",[gl.INT]:"uniform1i",[gl.BOOL]:"uniform1i",[gl.SAMPLER_2D]:"uniform1i"};
   function program(fs){ const p=gl.createProgram();
     for(const [t,s] of [[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,fs]]){ const sh=gl.createShader(t); gl.shaderSource(sh,"#version 300 es\nprecision highp float;\nprecision highp int;\n"+s); gl.compileShader(sh);
       if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); gl.attachShader(p,sh); }
@@ -206,7 +206,7 @@ function whitted(cv,{yaw=.35,pitch=.28,dist=7.2,split=-1,depth=4,shadows=1,raste
 function rtBg(id){ const cv=$(id); let t=0;
   return { enter(){}, tick(dt){ t+=dt/1000; whitted(cv,{yaw:.35+t*.08,pitch:.25,dist:7.6,dim:.75,scale:.5}); } }; }
 A.title=rtBg("tiBg"); A.recap=rtBg("rcBg");
-$("rcChips").innerHTML=["rasterization","ray tracing","object order","image order","shadow ray","reflection ray","refraction ray","P(t) = o + t·d","backward ray tracing","view plane","nearest hit","recursion · max depth","Whitted (1980)","distributed (1984)","path tracing (1986)","samples per pixel","Ray: origin + direction","SDL_Color 0–255","vec3 color 0.0–1.0","clamp × 255","framebuffer","y * width + x","pitch","lowerLeft","pixel → uv","one ray per pixel","aspect ratio","ray-object collision","Object · virtual Hit = 0","Sphere: center + radius","(p − c) • (p − c) = r²","a t² + b t + c = 0","discriminant b² − 4ac","tMin < t < tMax","HitRecord","normal = (p − c) / r","Plane: point + normal","(p − c) • n = 0","t = (c − o) • n / (d • n)","epsilon","unique_ptr · std::move","closest = record.t"]
+$("rcChips").innerHTML=["rasterization","ray tracing","object order","image order","shadow ray","reflection ray","refraction ray","P(t) = o + t·d","backward ray tracing","view plane","nearest hit","recursion · max depth","Whitted (1980)","distributed (1984)","path tracing (1986)","samples per pixel","Ray: origin + direction","SDL_Color 0–255","vec3 color 0.0–1.0","clamp × 255","framebuffer","y * width + x","pitch","lowerLeft","pixel → uv","one ray per pixel","aspect ratio","ray-object collision","Object · virtual Hit = 0","Sphere: center + radius","(p − c) • (p − c) = r²","a t² + b t + c = 0","discriminant b² − 4ac","tMin < t < tMax","HitRecord","normal = (p − c) / r","Plane: point + normal","(p − c) • n = 0","t = (c − o) • n / (d • n)","epsilon","unique_ptr · std::move","closest = record.t","albedo","Lambertian","Material::Scatter","attenuation","Trace(ray, depth)","normal + RandomOnUnitSphere()","r = v − (n * dot(n, v)) * 2","fuzz","index of refraction","Snell: n₁ sin θ₁ = n₂ sin θ₂","Schlick","emissive"]
   .map(t=>`<span class="tag t-y">${t}</span>`).join("");
 
 /* ---------- holy grail: rasterized | ray traced ---------- */
@@ -542,7 +542,7 @@ A.part2=rtBg("p2Bg");
 
 /* ---------- code listings: highlight + line helpers ---------- */
 const KW=new Set("struct class public private return void const static if else for while true false nullptr bool int float auto operator inline sizeof using default this constexpr typedef throw virtual override namespace protected".split(" "));
-const TY=/^(Uint8|Ray|Camera|Framebuffer|Renderer|Object|Sphere|Plane|Scene|HitRecord|Intersection|unique_ptr|vec2|vec3|vec4|vector|SDL_[A-Z][A-Za-z]*[a-z][A-Za-z]*)$/;
+const TY=/^(Uint8|Ray|Camera|Framebuffer|Renderer|Object|Sphere|Plane|Scene|Material|Lambertian|Metal|Dielectric|Emissive|shared_ptr|HitRecord|Intersection|unique_ptr|vec2|vec3|vec4|vector|SDL_[A-Z][A-Za-z]*[a-z][A-Za-z]*)$/;
 function highlight(src){
   return src.split("\n").map(line=>{
     let out="", m; const re=/(\/\/.*$)|("[^"]*")|(\b0x[0-9A-Fa-f]+\b|\b\d+(?:\.\d+)?(?:e[-+]?\d+)?[fF]?\b)|([A-Za-z_][A-Za-z0-9_]*)|([^A-Za-z0-9_"\/]+|\/)/g;
@@ -1599,6 +1599,389 @@ A.planehit=(()=>{ const cv=$("phCv"), pre=$("phCode"), tip=$("phTip"), add=$("ph
         else html=row("hit","<span class='muted'>nothing: sky color</span>"); }
       else html=`<span class="muted">Hover the image. Compare <b>hit.normal</b> on the plane and on the sphere.</span>`;
       if(html!==last){ $("phRead").innerHTML=html; $("phCap").textContent=cap; last=html; } } }; })();
+
+/* =================== PART 4: materials =================== */
+A.part4=rtBg("p4Bg");
+// the course's Scene::Trace on the GPU: up to 6 spheres + a floor, Lambertian (0), Metal (1), Dielectric (2), Emissive (3)
+const SRC_MAT=`
+uniform vec2 uRes; uniform int uFrame, uN, uDepth, uChk; uniform sampler2D uPrev;
+uniform vec4 uS[6], uA[6], uP[6];      // center + radius · albedo + material · fuzz, ior, emission
+uniform vec3 uEye, uTarget, uSkyTop, uSkyBot; uniform float uSky, uFov;
+out vec4 o;
+uint seed;
+float rnd(){ seed=seed*747796405u+2891336453u; uint w=((seed>>((seed>>28u)+4u))^seed)*277803737u; return float((w>>22u)^w)/4294967295.; }
+vec3 onSphere(){ float z=rnd()*2.-1., a=rnd()*6.2831853, r=sqrt(max(0.,1.-z*z)); return vec3(r*cos(a),r*sin(a),z); }
+struct Hit{ float t; vec3 n; int i; };
+Hit scene(vec3 ro, vec3 rd){ Hit h; h.t=1e9; h.i=-1;
+  for(int k=0;k<6;k++){ if(k>=uN) break; vec4 s=uS[k]; vec3 oc=ro-s.xyz; float a=dot(rd,rd), b=dot(oc,rd), c=dot(oc,oc)-s.w*s.w, d=b*b-a*c; if(d<0.) continue;
+    float q=sqrt(d), t=(-b-q)/a; if(t<1e-3) t=(-b+q)/a; if(t<1e-3||t>=h.t) continue; h.t=t; h.n=(ro+rd*t-s.xyz)/s.w; h.i=k; }
+  if(uChk>=0&&abs(rd.y)>1e-6){ float t=-ro.y/rd.y; if(t>1e-3&&t<h.t){ h.t=t; h.n=vec3(0,1,0); h.i=6; } }
+  return h; }
+vec3 sky(vec3 d){ float t=(normalize(d).y+1.)*.5; return mix(uSkyBot,uSkyTop,t)*uSky; }
+float schlick(float c, float e){ float r0=(1.-e)/(1.+e); r0*=r0; return r0+(1.-r0)*pow(1.-c,5.); }
+vec3 trace(vec3 ro, vec3 rd){ vec3 att=vec3(1);
+  for(int b=0;b<14;b++){ if(b>=uDepth) return vec3(0);
+    Hit h=scene(ro,rd); if(h.i<0) return att*sky(rd);
+    vec3 p=ro+rd*h.t, n=h.n; vec4 A, P=vec4(0,1.5,0,0);
+    if(h.i==6){ float g=uChk==1?(mod(floor(p.x)+floor(p.z),2.)<.5?.72:.32):.5; A=vec4(vec3(g),0.); }
+    else { A=uA[h.i]; P=uP[h.i]; }
+    int m=int(A.w+.5); vec3 d;
+    if(m==3) return att*A.rgb*P.z;
+    if(m==0){ d=n+onSphere(); if(dot(d,d)<1e-8) d=n; }
+    else if(m==1){ d=reflect(normalize(rd),n)+onSphere()*P.x; if(dot(d,n)<=0.) return vec3(0); }
+    else { vec3 v=normalize(rd); bool ent=dot(v,n)<0.; vec3 nn=ent?n:-n; float eta=ent?1./P.y:P.y, c=min(dot(-v,nn),1.), s=sqrt(max(0.,1.-c*c));
+      d=(eta*s>1.||schlick(c,eta)>rnd())?reflect(v,nn):refract(v,nn,eta); }
+    att*=A.rgb; ro=p; rd=d; }
+  return vec3(0); }
+void main(){
+  seed=uint(gl_FragCoord.x)*1973u+uint(gl_FragCoord.y)*9277u+uint(uFrame)*26699u+1u; rnd();
+  vec3 f=normalize(uTarget-uEye), r=normalize(cross(f,vec3(0,1,0))), u=cross(r,f);
+  vec2 q=((gl_FragCoord.xy+vec2(rnd(),rnd())-.5)/uRes*2.-1.)*vec2(uRes.x/uRes.y,1.)*tan(radians(uFov)*.5);
+  vec3 c=trace(uEye,normalize(f+r*q.x+u*q.y)); if(any(isnan(c))||any(isinf(c))) c=vec3(0);
+  vec3 prev=texelFetch(uPrev,ivec2(gl_FragCoord.xy),0).rgb;
+  o=vec4(uFrame==0?c:mix(prev,c,1./float(uFrame+1)),1.); }`;
+const SRC_SHOW_G=`in vec2 vUV; uniform sampler2D uTex; out vec4 o; void main(){ o=vec4(pow(clamp(texture(uTex,vUV).rgb,0.,1.),vec3(1./2.2)),1.); }`;
+if(GL){ try{ P.mat=GL.program(SRC_MAT); P.showG=GL.program(SRC_SHOW_G); }catch(e){ console.error(e); } }
+// a progressive path-traced view: pass the scene each frame; it starts over whenever the scene changes
+function ptView(cv){ let a=null, b=null, frame=0, key="";
+  const D={eye:[0,1.4,4.8],target:[0,.9,0],fov:38,sky:1,skyTop:[.5,.7,1],skyBot:[1,1,1],depth:8,chk:1,max:1200};
+  return { get frame(){ return frame; }, reset(){ frame=0; },
+    tick(cfg){ if(!GL||!P.mat){ noGL(cv); return; } if(!a){ a=GL.target(); b=GL.target(); }
+      const c=Object.assign({},D,cfg), k=JSON.stringify(c); if(k!==key){ key=k; frame=0; }
+      const S=new Float32Array(24), Al=new Float32Array(24), Pp=new Float32Array(24);
+      c.spheres.forEach((s,i)=>{ S.set([...s.c,s.r],i*4); Al.set([...s.alb,s.m||0],i*4); Pp.set([s.fuzz||0,s.ior||1.5,s.emit||0,0],i*4); });
+      GL.render(cv,Math.min(1,1/(devicePixelRatio||1))*.7,(w,h)=>{ if(a.size(w,h)|b.size(w,h)) frame=0;
+        if(frame<c.max){ GL.bindTarget(b); GL.tex(0,a.tex);
+          GL.use(P.mat,{uRes:[w,h],uFrame:frame,uPrev:0,uN:c.spheres.length,uDepth:c.depth,uChk:c.chk,uEye:c.eye,uTarget:c.target,uFov:c.fov,uSky:c.sky,uSkyTop:c.skyTop,uSkyBot:c.skyBot,"uS[0]":S,"uA[0]":Al,"uP[0]":Pp});
+          GL.draw(); [a,b]=[b,a]; frame++; }
+        GL.bindTarget(null,w,h); GL.tex(0,a.tex); GL.use(P.showG,{uTex:0}); GL.draw(); }); } }; }
+const sppTxt=n=>`${comma(n)} sample${n===1?"":"s"} per pixel`;
+const rgbS=(c,a=1)=>`rgba(${c.map(v=>Math.round(clamp(v,0,1)*255)).join(",")},${a})`;
+const swatch=c=>`<span style="display:inline-block;width:20px;height:20px;border-radius:5px;vertical-align:-4px;margin-left:6px;border:1px solid #3a3a42;background:${rgbS(c)}"></span>`;
+
+/* ---------- light: color is what a surface reflects ---------- */
+A.lightcolor=(()=>{ const cv=$("ltCv"), ALB={leaf:[.15,.7,.15],apple:[.85,.1,.08],snow:[.95,.95,.95],coal:[.05,.05,.05]}, LIT={sun:[1,1,1],red:[1,.15,.1],blue:[.15,.35,1]};
+  const CH=["#ff5a4e","#5fd68a","#6ab8ff"], NM=["red","green","blue"]; let alb="leaf", lit="sun", t=0, last="";
+  const sA=tabs($("ltAlb"),k=>alb=k), sL=tabs($("ltLight"),k=>lit=k);
+  function beam(x,a,b,ints,dash){ const dx=b[0]-a[0], dy=b[1]-a[1], L=Math.hypot(dx,dy), px=-dy/L, py=dx/L;
+    ints.forEach((v,i)=>{ if(v<.03) return; const o=(i-1)*7; x.strokeStyle=CH[i]; x.globalAlpha=clamp(v,0,1); x.lineWidth=3.5; x.setLineDash([14,10]); x.lineDashOffset=-dash;
+      x.beginPath(); x.moveTo(a[0]+px*o,a[1]+py*o); x.lineTo(b[0]+px*o,b[1]+py*o); x.stroke(); }); x.globalAlpha=1; x.setLineDash([]); }
+  return { enter(){ alb="leaf"; lit="sun"; sA("leaf"); sL("sun"); last=""; },
+    tick(dt){ t+=dt/1000; fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const L=LIT[lit], Al=ALB[alb], out=L.map((v,i)=>v*Al[i]), src=[120,130], hit=[W*.5,H*.7], eye=[W-130,150];
+      for(let k=0;k<12;k++){ const a=k/12*Math.PI*2+t*.3; x.strokeStyle=rgbS(L,.6); x.lineWidth=2; x.beginPath(); x.moveTo(src[0]+Math.cos(a)*44,src[1]+Math.sin(a)*44); x.lineTo(src[0]+Math.cos(a)*58,src[1]+Math.sin(a)*58); x.stroke(); }
+      dot(x,...src,34,rgbS(L)); label(x,lit==="sun"?"white light: every color":lit+" lamp",src[0]-10,src[1]-74,MUTE,14,"left");
+      beam(x,src,hit,L,t*40); beam(x,hit,eye,out,t*40);
+      x.fillStyle=rgbS(Al); x.beginPath(); x.roundRect(W*.16,hit[1],W*.68,30,8); x.fill(); x.strokeStyle="#3a3a42"; x.lineWidth=1; x.stroke();
+      label(x,`surface albedo ${v3s(Al)}`,W/2,hit[1]+58,INK,15,"center");
+      const gone=L.map((v,i)=>v>.3&&Al[i]<.4?NM[i]:null).filter(Boolean); if(gone.length) label(x,`absorbed: ${gone.join(", ")}`,hit[0],hit[1]+84,MUTE,14,"center");
+      // the eye and what it sees
+      x.strokeStyle=INK; x.lineWidth=2; x.beginPath(); x.ellipse(eye[0],eye[1],30,16,0,0,7); x.stroke(); dot(x,eye[0],eye[1],9,rgbS(out)); dot(x,eye[0],eye[1],3.5,"#0d0d0f");
+      x.fillStyle=rgbS(out); x.strokeStyle="#3a3a42"; x.beginPath(); x.roundRect(eye[0]-36,eye[1]+34,72,44,8); x.fill(); x.stroke(); label(x,"what you see",eye[0],eye[1]+100,MUTE,14,"center");
+      const html=mrow(150,"light",`${v3s(L)}${swatch(L)}`)+mrow(150,"× albedo",`${v3s(Al)}${swatch(Al)}`)+mrow(150,"= seen",`<b>${v3s(out)}</b>${swatch(out)}`)
+        +`<div style="font-size:14px;color:var(--mute);margin-top:6px">Each color is multiplied on its own. A green leaf under a red lamp looks almost black: there's no green light to reflect.</div>`;
+      if(html!==last){ $("ltRead").innerHTML=html; last=html; } } }; })();
+
+/* ---------- micro-facets: roughness spreads the reflected rays ---------- */
+A.micro=(()=>{ const cv=$("mfCv"), R=srand(11), N=28, G=Array.from({length:N+1},()=>gauss(R)); let rough=.1, lastN="";
+  const rS=slider("mfR",v=>v.toFixed(2),v=>rough=v);
+  return { enter(){ rS.set(0); lastN=""; },
+    tick(){ fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const y0=H*.72, pts=G.map((g,i)=>[i/N*W,y0-g*Math.pow(rough,1.5)*46]);
+      x.fillStyle="#24242a"; x.beginPath(); x.moveTo(0,H); pts.forEach(p=>x.lineTo(...p)); x.lineTo(W,H); x.closePath(); x.fill();
+      x.strokeStyle="#9b988f"; x.lineWidth=2; x.beginPath(); pts.forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p)); x.stroke();
+      for(let i=0;i<N;i++){ const a=pts[i], b=pts[i+1], dx=b[0]-a[0], dy=b[1]-a[1], L=Math.hypot(dx,dy), m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+        x.strokeStyle="rgba(95,214,138,.75)"; x.lineWidth=1.5; x.beginPath(); x.moveTo(...m); x.lineTo(m[0]+dy/L*16,m[1]-dx/L*16); x.stroke(); }
+      const d=(()=>{ const l=Math.hypot(.8,1); return [.8/l,1/l]; })();
+      for(let k=0;k<10;k++){ const tx=W*.24+k*W*.055, s0=[tx-d[0]*900,y0-d[1]*900]; let best=null;
+        for(let i=0;i<N;i++){ const a=pts[i], b=pts[i+1], e=[b[0]-a[0],b[1]-a[1]], den=d[0]*e[1]-d[1]*e[0]; if(Math.abs(den)<1e-9) continue;
+          const w=[a[0]-s0[0],a[1]-s0[1]], s=(w[0]*e[1]-w[1]*e[0])/den, u=(w[0]*d[1]-w[1]*d[0])/den; if(s>0&&u>=0&&u<=1&&(!best||s<best.s)) best={s,i}; }
+        if(!best) continue; const hp=[s0[0]+d[0]*best.s,s0[1]+d[1]*best.s], a=pts[best.i], b=pts[best.i+1], L=Math.hypot(b[0]-a[0],b[1]-a[1]), n=[(b[1]-a[1])/L,-(b[0]-a[0])/L];
+        const dn=d[0]*n[0]+d[1]*n[1], r=[d[0]-2*dn*n[0],d[1]-2*dn*n[1]];
+        x.strokeStyle="rgba(255,194,14,.85)"; x.lineWidth=2; x.beginPath(); x.moveTo(...s0); x.lineTo(...hp); x.stroke();
+        arrow2d(x,hp[0],hp[1],hp[0]+r[0]*330,hp[1]+r[1]*330,"rgba(255,138,31,.9)",2,10); }
+      label(x,"facet normals",W-20,y0+46,GREEN,14,"right");
+      const note=rough<.2?"<b>Smooth</b>: the rays leave side by side, like a mirror. That's a metal with no fuzz.":rough>.6?"<b>Rough</b>: the rays leave in every direction. That's a diffuse, matte surface.":"<b>In between</b>: a glossy surface with a blurry reflection.";
+      if(note!==lastN){ $("mfNote").innerHTML=note; lastN=note; } } }; })();
+
+/* ---------- diffuse: the sphere takes the sky's color ---------- */
+A.diffuse=(()=>{ const cv=$("dfCv"), pt=ptView(cv), SKY={blue:[[.5,.7,1],[1,1,1]],sunset:[[1,.42,.18],[1,.85,.6]],green:[[.25,.8,.35],[.85,1,.85]]}; let sky="blue";
+  const set=tabs($("dfSky"),k=>sky=k);
+  return { enter(){ sky="blue"; set("blue"); },
+    tick(){ pt.tick({spheres:[{c:[0,1,0],r:1,alb:[.85,.85,.85],m:0}],chk:0,skyTop:SKY[sky][0],skyBot:SKY[sky][1]}); $("dfCap").textContent="white diffuse sphere · "+sppTxt(pt.frame); } }; })();
+
+/* ---------- Lambertian reflectance: more rays near the normal ---------- */
+A.lambert=(()=>{ const cv=$("lbCv"); let rays=[], R=srand(5), last="";
+  function add(n){ for(let i=0;i<n&&rays.length<3000;i++){ const z=R()*2-1, a=R()*6.2831853, s=Math.sqrt(1-z*z), d=V3.norm([s*Math.cos(a),1+s*Math.sin(a),z]); rays.push(d); } }
+  $("lbOne").onclick=()=>add(1); $("lbMany").onclick=()=>add(100); $("lbClr").onclick=()=>{ rays=[]; R=srand(5); };
+  return { enter(){ rays=[]; R=srand(5); last=""; },
+    tick(){ if(rays.length<300) add(2);
+      fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const p=[W/2,H*.82], Rl=Math.min(W*.42,H*.68);
+      [30,60].forEach(deg=>{ const a=deg*Math.PI/180; [-1,1].forEach(sg=>{ x.setLineDash([4,6]); x.strokeStyle="#3a3a42"; x.lineWidth=1.5; x.beginPath(); x.moveTo(...p); x.lineTo(p[0]+sg*Math.sin(a)*Rl*1.05,p[1]-Math.cos(a)*Rl*1.05); x.stroke(); x.setLineDash([]); });
+        label(x,deg+"°",p[0]+Math.sin(a)*Rl*1.1,p[1]-Math.cos(a)*Rl*1.1,MUTE,13,"left"); });
+      x.strokeStyle="rgba(255,194,14,.2)"; x.lineWidth=1.5; rays.forEach(d=>{ x.beginPath(); x.moveTo(...p); x.lineTo(p[0]+d[0]*Rl,p[1]-d[1]*Rl); x.stroke(); });
+      x.strokeStyle="#9b988f"; x.lineWidth=3; x.beginPath(); x.moveTo(30,p[1]); x.lineTo(W-30,p[1]); x.stroke();
+      arrow2d(x,p[0],p[1],p[0],p[1]-Rl*.35,GREEN,3.5,13); label(x,"normal",p[0]+10,p[1]-Rl*.35+4,GREEN,15); dot(x,...p,6,INK);
+      const n=rays.length, pc=c=>n?Math.round(rays.filter(d=>d[1]>Math.cos(c*Math.PI/180)).length/n*100):0;
+      const html=mrow(250,"rays",`<b>${comma(n)}</b>`)+mrow(250,"within 30° of the normal",`<b>${pc(30)}%</b> <span class="muted">(expect 25%; 13% if uniform)</span>`)
+        +mrow(250,"within 60° of the normal",`<b>${pc(60)}%</b> <span class="muted">(expect 75%; 50% if uniform)</span>`)
+        +`<div style="font-size:14px;color:var(--mute);margin-top:6px">Fewer rays leave at grazing angles (cos θ), but from there you also see the surface squashed, so it looks equally bright from any angle.</div>`;
+      if(html!==last){ $("lbRead").innerHTML=html; last=html; } } }; })();
+
+/* ---------- albedo ---------- */
+A.albedo=(()=>{ const cv=$("abCv"), pt=ptView(cv), AL=[[0,0,0],[1,1,1],[1,0,0],[0,1,0],[0,0,1],[.5,.5,.5]]; let k=2, last="";
+  const NOTE=["Absorbs <b>everything</b>: pure black. Real charcoal still reflects about 4%.","Reflects <b>everything</b>, forever: brighter than anything real (fresh snow is about 0.9).","Reflects only <b>red</b>. Green and blue light die at the first bounce.","Reflects only <b>green</b>.","Reflects only <b>blue</b>.","Reflects <b>half</b> of every color: a mid gray."];
+  const set=tabs($("abBtns"),v=>{ k=+v; last=""; });
+  return { enter(){ k=2; set("2"); last=""; },
+    tick(){ pt.tick({spheres:[{c:[0,1,0],r:1,alb:AL[k],m:0}]}); $("abCap").textContent=sppTxt(pt.frame);
+      const html=mrow(120,"albedo",`<b>${v3s(AL[k])}</b>${swatch(AL[k])}`)+`<div style="margin-top:6px;font-size:16px;color:#c9c6be">${NOTE[k]}</div>`;
+      if(html!==last){ $("abRead").innerHTML=html; last=html; } } }; })();
+
+/* ---------- Material.h ---------- */
+A.material=(()=>{ const cv=$("mtCv"), tip=$("mtTip"); let t=0;
+  const IDLE="Hover a line. Every material answers one question: <b>what happens to a ray at a hit?</b>";
+  codeTips($("mtCode"),tip,[
+    [4,4,"<span class='k'>class Material</span>The base class for <b>Lambertian</b>, <b>Metal</b>, <b>Dielectric</b> and <b>Emissive</b>."],
+    [7,8,"<span class='k'>constructor</span>Every material has an <b>albedo</b>. The destructor is virtual because materials are deleted through a <code>Material</code> pointer."],
+    [10,13,"<span class='k'>Scatter</span><b>Pure virtual</b>: each material writes its own. Given the <code>incident</code> ray and the <code>hit</code>, fill in <code>attenuation</code> (the fraction of red, green and blue that survives) and <code>scattered</code> (the next ray). Return <b>false</b> if the ray stops here."],
+    [15,16,"<span class='k'>GetEmissive</span>Light the material gives off by itself. Black for everything except <b>Emissive</b>."],
+    [19,19,"<span class='k'>m_albedo</span>Protected, so each material can use it, usually as the attenuation."]],IDLE);
+  codeTips($("mtChg"),tip,[
+    [1,2,"<span class='k'>shared_ptr&lt;Material&gt;</span>It replaces <code>m_color</code>. Many objects can share one material (ten spheres, one red Lambertian), so the object holds a <b>shared_ptr</b>."],
+    [4,11,"<span class='k'>HitRecord</span>The hit remembers <b>which material</b> it hit, so Trace can call its Scatter. A plain pointer: the record only borrows it for a moment."],
+    [13,14,"<span class='k'>.get()</span>Hit hands the raw pointer inside the shared_ptr to the record."],
+    [16,19,"<span class='k'>Main.cpp</span>Make the material once, then pass it to as many objects as you like."]],IDLE);
+  return { enter(){ tip.innerHTML=IDLE; },
+    tick(dt){ t+=dt/1000; fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const p=[W/2,H*.78], L=H*.62, a=Math.PI*.24, inS=[p[0]-Math.sin(a)*L*1.2,p[1]-Math.cos(a)*L], outE=[p[0]+Math.sin(a+.25)*L*1.1,p[1]-Math.cos(a+.25)*L];
+      x.fillStyle="#24242a"; x.fillRect(20,p[1],W-40,H-p[1]-10); x.strokeStyle="#9b988f"; x.lineWidth=2; x.beginPath(); x.moveTo(20,p[1]); x.lineTo(W-20,p[1]); x.stroke();
+      x.setLineDash([12,8]); x.lineDashOffset=-t*30; x.strokeStyle=INK; x.lineWidth=3; x.beginPath(); x.moveTo(...inS); x.lineTo(...p); x.stroke();
+      x.strokeStyle=RED; x.beginPath(); x.moveTo(...p); x.lineTo(...outE); x.stroke(); x.setLineDash([]);
+      arrow2d(x,p[0],p[1],p[0],p[1]-L*.55,GREEN,3,11); dot(x,...p,6,INK);
+      label(x,"incident",inS[0]-8,inS[1]+4,INK,14,"right"); label(x,"scattered",outE[0]+8,outE[1]+4,RED,14);
+      label(x,"hit.normal",p[0]+8,p[1]-L*.55+6,GREEN,13); label(x,"hit.point",p[0]+10,p[1]+22,MUTE,13);
+      label(x,"attenuation = m_albedo (1, 0.2, 0.2)",W/2,H-12,RED,13,"center"); } }; })();
+
+/* ---------- Scene::Trace: recursion and max depth ---------- */
+A.trace=(()=>{ const cv=$("trCv"), pt=ptView(cv), tip=$("trTip"); let depth=4;
+  const idle=()=>depth===1?"<b>max depth 1</b>: every hit calls <code>Trace(scattered, 0)</code>, which returns black. Only rays that miss and reach the sky have color."
+    :depth===2?"<b>max depth 2</b>: one bounce. Surfaces see the sky directly; no light bounces from one object onto another."
+    :depth<6?`<b>max depth ${depth}</b>: light bounces between objects: soft shadows under the spheres, and color bleeding onto the floor.`
+    :`<b>max depth ${depth}</b>: barely different from 5. Each bounce keeps only part of the light, so deep bounces add very little.`;
+  const dS=slider("trD",v=>String(v),v=>{ depth=v; tip.innerHTML=idle(); });
+  codeTips($("trCode"),tip,[
+    [1,1,"<span class='k'>Trace</span>Returns the color seen along one ray. It calls <b>itself</b> for the bounced ray: recursion."],
+    [3,4,"<span class='k'>depth</span>Every bounce passes <code>depth - 1</code>. At 0, stop and return black, or a ray between two mirrors would bounce forever."],
+    [6,16,"<span class='k'>nearest hit</span>The same loop as before: keep the closest hit."],
+    [11,11,"<span class='k'>0.001f</span>tMin is no longer 0. A bounced ray starts right on the surface, and rounding can make it hit that same surface at t ≈ 0.0000001 (\"shadow acne\"). Skipping tiny t fixes it."],
+    [18,19,"<span class='k'>the sky</span>A ray that escapes brings back the sky's light. With no lights in the scene, the sky lights everything."],
+    [21,23,"<span class='k'>Scatter</span>Ask the hit's material what happens. It fills in <code>attenuation</code> and the <code>scattered</code> ray."],
+    [25,26,"<span class='k'>attenuation * Trace</span>Trace the bounced ray to find the light coming back along it, then keep only what this surface reflects: (1, 0.5, 0) × (0.8, 0.8, 0.8) = (0.8, 0.4, 0)."],
+    [29,30,"<span class='k'>no bounce</span>Scatter said stop: return the material's own light. Black, unless it's Emissive."]],idle);
+  return { enter(){ dS.set(4); tip.innerHTML=idle(); },
+    tick(){ pt.tick({spheres:[{c:[-1.3,.7,.1],r:.7,alb:[.8,.25,.2],m:0},{c:[0,1,0],r:1,alb:[.85,.85,.85],m:0},{c:[1.35,.6,.3],r:.6,alb:[.25,.45,.85],m:0}],chk:0,depth,eye:[0,1.5,5.4],target:[0,.75,0],fov:40});
+      $("trCap").textContent=`max depth ${depth} · `+sppTxt(pt.frame); } }; })();
+
+/* ---------- Lambertian::Scatter: normal + random point on a unit sphere ---------- */
+A.lambscatter=(()=>{ const cv=$("lsCv"), tip=$("lsTip"); let a=.6, hist=[], tm=0, R=srand(21), last="";
+  const IDLE="Hover a line. A Lambertian surface scatters light in a <b>random</b> direction, but not a uniform one.";
+  codeTips($("lsCode"),tip,[
+    [1,1,"<span class='k'>: public Material</span>A Lambertian <b>is a</b> Material, so any object can use it."],
+    [4,4,"<span class='k'>constructor</span>All it needs is the albedo, which the base class keeps."],
+    [9,10,"<span class='k'>normal + RandomOnUnitSphere()</span>Go to the tip of the normal, then step to a random point on the unit sphere around it. Directions near the normal come up more often: exactly the cos θ spread of a Lambertian surface."],
+    [11,11,"<span class='k'>scattered</span>The new ray starts at the hit point."],
+    [12,12,"<span class='k'>attenuation</span>The albedo: the fraction of each color that survives this bounce."],
+    [13,13,"<span class='k'>return true</span>A diffuse surface always bounces the ray."]],IDLE);
+  function next(){ hist.push(a); if(hist.length>16) hist.shift(); a=R()*Math.PI*2; tm=0; }
+  $("lsNext").onclick=next;
+  return { enter(){ hist=[]; R=srand(21); a=.6; tm=0; last=""; tip.innerHTML=IDLE; },
+    tick(dt){ tm+=dt; if(tm>1100) next();
+      fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const s=Math.min(W/5,H/4.1), p=[W/2,H*.8], S=w=>[p[0]+w[0]*s,p[1]-w[1]*s];
+      hist.forEach(b=>{ const q=[Math.cos(b),1+Math.sin(b)], L=Math.hypot(...q)||1, e=S([q[0]/L*2.6,q[1]/L*2.6]); x.strokeStyle="rgba(255,194,14,.18)"; x.lineWidth=2; x.beginPath(); x.moveTo(...p); x.lineTo(...e); x.stroke(); });
+      x.fillStyle="#24242a"; x.fillRect(0,p[1],W,H-p[1]); x.strokeStyle="#9b988f"; x.lineWidth=2; x.beginPath(); x.moveTo(0,p[1]); x.lineTo(W,p[1]); x.stroke();
+      const c=S([0,1]); x.setLineDash([5,6]); x.strokeStyle="#5a5a63"; x.lineWidth=1.5; x.beginPath(); x.arc(c[0],c[1],s,0,7); x.stroke(); x.setLineDash([]);
+      label(x,"unit sphere",c[0]+s*.72+8,c[1]+s*.72+14,MUTE,13);
+      const r=[Math.cos(a),Math.sin(a)], q=[r[0],1+r[1]], L=Math.hypot(...q)||1, qs=S(q), e=S([q[0]/L*2.45,q[1]/L*2.45]);
+      arrow2d(x,p[0],p[1],...e,Y,3,13); label(x,"direction",e[0]+(q[0]>=0?10:-10),e[1]+4,Y,15,q[0]>=0?"left":"right");
+      arrow2d(x,p[0],p[1],c[0],c[1],GREEN,3.5,12); label(x,"hit.normal",p[0]+10,(p[1]+c[1])/2+30,GREEN,14);
+      if(Math.hypot(qs[0]-c[0],qs[1]-c[1])>10) arrow2d(x,c[0],c[1],qs[0],qs[1],PURPLE,3,11);
+      dot(x,...qs,7,PURPLE); dot(x,...p,6,INK); label(x,"hit.point",p[0]+10,p[1]+22,MUTE,13);
+      const html=mrow(200,"hit.normal","(0, 1, 0)")+mrow(200,"<span class='cP'>RandomOnUnitSphere()</span>",`(${fmt(r[0],2)}, ${fmt(r[1],2)}, 0)`)+mrow(200,"<span class='y'>direction</span>",`<b>(${fmt(q[0],2)}, ${fmt(q[1],2)}, 0)</b>`);
+      if(html!==last){ $("lsRead").innerHTML=html; last=html; } } }; })();
+
+/* ---------- random in (and on) the unit sphere: rejection sampling ---------- */
+A.randsphere=(()=>{ const cv=$("rsdCv"), tip=$("rsdTip"); let pts=[], norm=false, R=srand(3), last="";
+  const IDLE="Hover a line. There's no simple formula for a random point in a sphere, so <b>guess and check</b>.";
+  codeTips($("rsdCode"),tip,[
+    [1,1,"<span class='k'>glm::length2</span>Squared length lives in GLM's extensions: <code>#define GLM_ENABLE_EXPERIMENTAL</code> before this include."],
+    [3,12,"<span class='k'>rejection sampling</span>Pick a random point in the cube, and if it's outside the sphere, throw it away and try again. On average it takes about two tries."],
+    [9,9,"<span class='k'>the cube</span>x, y and z each from −1 to 1."],
+    [10,10,"<span class='k'>length2 &gt;= 1</span>The squared length skips a <code>sqrt</code>. Comparing to 1 still works, because 1² = 1."],
+    [14,17,"<span class='k'>on, not in</span>Normalize to push the point out onto the sphere's surface. Lambertian uses this one. Toggle <b>normalize</b> to watch it."]],IDLE);
+  function restart(){ pts=[]; R=srand(3); }
+  $("rsdClr").onclick=restart;
+  $("rsdNorm").onclick=()=>{ norm=!norm; $("rsdNorm").classList.toggle("on",norm); $("rsdNorm").textContent="normalize: "+(norm?"on":"off"); };
+  return { enter(){ restart(); norm=false; $("rsdNorm").classList.remove("on"); $("rsdNorm").textContent="normalize: off"; tip.innerHTML=IDLE; last=""; },
+    tick(dt){ for(let i=0;i<5&&pts.length<700;i++){ const p=[R()*2-1,R()*2-1]; pts.push({p,in:p[0]*p[0]+p[1]*p[1]<1,m:0}); }
+      fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const L=Math.min(W,H)-80, cx=W/2, cy=H/2+10, S=w=>[cx+w[0]*L/2,cy-w[1]*L/2];
+      x.strokeStyle="#3a3a42"; x.lineWidth=2; x.strokeRect(cx-L/2,cy-L/2,L,L); x.strokeStyle=BLUE; x.beginPath(); x.arc(cx,cy,L/2,0,7); x.stroke();
+      label(x,"−1",cx-L/2,cy+L/2+18,MUTE,12,"center"); label(x,"+1",cx+L/2,cy+L/2+18,MUTE,12,"center");
+      pts.forEach(o=>{ if(o.in){ o.m+=((norm?1:0)-o.m)*Math.min(1,dt/180); const l=Math.hypot(...o.p)||1, q=[lerp(o.p[0],o.p[0]/l,o.m),lerp(o.p[1],o.p[1]/l,o.m)], s=S(q); dot(x,s[0],s[1],2.6,GREEN); }
+        else if(!norm){ const s=S(o.p); x.strokeStyle="rgba(255,90,78,.55)"; x.lineWidth=1.5; x.beginPath(); x.moveTo(s[0]-3,s[1]-3); x.lineTo(s[0]+3,s[1]+3); x.moveTo(s[0]+3,s[1]-3); x.lineTo(s[0]-3,s[1]+3); x.stroke(); } });
+      const n=pts.length, k=pts.filter(o=>o.in).length;
+      const html=mrow(150,"tried",`<b>${n}</b>`)+mrow(150,"<span class='cG'>kept</span>",`<b>${k}</b> (${n?Math.round(k/n*100):0}%) · <span class="cR">rejected</span> ${n-k}`)
+        +`<div style="font-size:14px;color:var(--mute);margin-top:4px">A circle fills π/4 = 78.5% of its square. In 3D a sphere fills π/6 = 52.4% of its cube: about 2 tries per point.</div>`;
+      if(html!==last){ $("rsdRead").innerHTML=html; last=html; } } }; })();
+
+/* ---------- metal: same sphere, diffuse vs metal ---------- */
+const NEIGH=[{c:[-2.1,.7,.6],r:.7,alb:[.85,.15,.12],m:0},{c:[2.1,.7,.6],r:.7,alb:[.15,.35,.85],m:0}];
+A.metal=(()=>{ const cv=$("mlCv"), pt=ptView(cv); let mode=1;
+  const set=tabs($("mlBtns"),k=>mode=+k);
+  return { enter(){ mode=0; set("0"); },
+    tick(){ pt.tick({spheres:[{c:[0,1,0],r:1,alb:[.85,.85,.85],m:mode,fuzz:0},...NEIGH],eye:[0,1.5,5.8],target:[0,.85,0],fov:42}); $("mlCap").textContent=(mode?"metal":"diffuse")+" · "+sppTxt(pt.frame); } }; })();
+
+/* ---------- reflect: r = v − (n * dot(n, v)) * 2, step by step ---------- */
+A.reflect=(()=>{ const cv=$("rfCv"); let phi=40, drag=false, G=null;
+  const E=eqSteps("rfEqs","rfCap",["v hits the surface: how much of it points into the surface?","the part of v along the normal points down","flip it and double it","the sideways part of v stays, the downward part turns up"]);
+  function move(e){ if(!G) return; const [mx,my]=localXY(e,cv); if(my>=G.p[1]-8) return; phi=clamp(Math.atan2(G.p[1]-my,Math.abs(G.p[0]-mx))*180/Math.PI,8,82); G.side=mx<G.p[0]?1:-1; }
+  cv.addEventListener("pointerdown",e=>{ drag=true; cv.setPointerCapture(e.pointerId); move(e); });
+  cv.addEventListener("pointermove",e=>{ if(drag) move(e); }); cv.addEventListener("pointerup",()=>drag=false); cv.addEventListener("pointercancel",()=>drag=false);
+  let side=1;
+  return { enter(d){ phi=40; side=1; E.enter(d); }, step:()=>E.step(), back:()=>E.back(),
+    tick(){ const k=E.k; fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const p=[W/2,H*.56], s=Math.min(W,H)*.3; if(G&&G.side) side=G.side; G={p,side}; const S=w=>[p[0]+w[0]*s,p[1]-w[1]*s];
+      const a=phi*Math.PI/180, v=[side*Math.cos(a),-Math.sin(a)], dn=v[1], nd=[0,dn], r=[v[0],v[1]-2*dn];
+      x.fillStyle="#1a1a1f"; x.fillRect(0,p[1],W,H-p[1]); x.strokeStyle="#9b988f"; x.lineWidth=2.5; x.beginPath(); x.moveTo(0,p[1]); x.lineTo(W,p[1]); x.stroke();
+      const vs=S([-v[0],-v[1]]); arrow2d(x,vs[0],vs[1],p[0],p[1],Y,3.5,13); label(x,"v",vs[0]-side*14,vs[1]+4,Y,18,"center");
+      const vt=S(v); x.setLineDash([5,6]); x.strokeStyle="rgba(255,194,14,.45)"; x.lineWidth=2; x.beginPath(); x.moveTo(...p); x.lineTo(...vt); x.stroke(); x.setLineDash([]);
+      label(x,"v",vt[0]+side*14,vt[1]+4,"rgba(255,194,14,.6)",16,"center");
+      arrow2d(x,p[0],p[1],...S([0,1]),GREEN,3.5,13); label(x,"n",p[0]+12,S([0,1])[1]+6,GREEN,18);
+      if(k>=0){ label(x,`dot(n, v) = ${dn.toFixed(2)}`,p[0]-side*16,p[1]-14,INK,15,side>0?"right":"left"); }
+      if(k>=1){ const e=S(nd); arrow2d(x,p[0],p[1],e[0],e[1],PURPLE,3.5,11); label(x,"n * dot(n, v)",p[0]-side*12,e[1]+4,PURPLE,14,side>0?"right":"left"); }
+      if(k>=2){ const b=S([v[0],v[1]-2*dn]); arrow2d(x,vt[0],vt[1],b[0],b[1],AMBER,3.5,12); label(x,"−(n * dot(n, v)) * 2",vt[0]+side*14,(vt[1]+b[1])/2,AMBER,14,side>0?"left":"right"); }
+      if(k>=3){ const e=S(r); arrow2d(x,p[0],p[1],e[0],e[1],BLUE,4,14); label(x,"r",e[0]+side*14,e[1]+4,BLUE,18,"center");
+        label(x,`v = (${fmt(v[0],2)}, ${fmt(v[1],2)}, 0)   r = (${fmt(r[0],2)}, ${fmt(r[1],2)}, 0)`,W/2,H-24,MUTE,14,"center"); } } }; })();
+
+/* ---------- Metal::Scatter: fuzz ---------- */
+A.metalscatter=(()=>{ const cv=$("msCv"), pt=ptView(cv), tip=$("msTip"), ALB={silver:[.9,.9,.9],gold:[1,.78,.34],copper:[.95,.64,.54]}; let fuzz=0, alb="silver";
+  const IDLE="Hover a line. A metal <b>reflects</b> the ray; fuzz decides how sharp the reflection is.";
+  codeTips($("msCode"),tip,[
+    [1,1,"<span class='k'>: public Material</span>Another Material, with one extra setting: <b>fuzz</b>."],
+    [4,4,"<span class='k'>constructor</span>The albedo goes to the base class; fuzz stays here."],
+    [9,9,"<span class='k'>Reflect</span>Mirror the incoming direction around the normal. Normalize first, so fuzz is measured against a ray of length 1."],
+    [10,11,"<span class='k'>fuzz</span>Nudge the mirror direction by a random point on a sphere of radius <b>fuzz</b>. 0 is a perfect mirror, 1 is very blurry. Try the slider."],
+    [12,12,"<span class='k'>attenuation</span>Metals tint their reflections: gold reflects more red and green than blue. Try the buttons."],
+    [13,14,"<span class='k'>absorbed</span>A big fuzz can push the ray under the surface. Then Scatter returns <b>false</b> and the ray is absorbed."],
+    [18,18,"<span class='k'>m_fuzz</span>From 0 to 1."]],IDLE);
+  const fS=slider("msF",v=>v.toFixed(2),v=>fuzz=v), set=tabs($("msAlb"),k=>alb=k);
+  return { enter(){ fS.set(0); alb="silver"; set("silver"); tip.innerHTML=IDLE; },
+    tick(){ pt.tick({spheres:[{c:[0,1,0],r:1,alb:ALB[alb],m:1,fuzz},...NEIGH],eye:[0,1.5,5.8],target:[0,.85,0],fov:42}); $("msCap").textContent=`fuzz ${fuzz.toFixed(2)} · `+sppTxt(pt.frame); } }; })();
+
+/* ---------- index of refraction ---------- */
+const NAME_IOR={"1.0":"vacuum","1.0003":"air","1.309":"ice","1.333":"water","1.5":"glass","2.42":"diamond"};
+function refrScene(x,W,H,n1,n2,th1,side=1,opts={}){
+  const p=[W/2,H/2], L=Math.min(W,H)*.46, tint=n=>`rgba(106,184,255,${clamp((n-1)*.14,0,.3).toFixed(3)})`;
+  x.fillStyle=tint(n1); x.fillRect(0,0,W,p[1]); x.fillStyle=tint(n2); x.fillRect(0,p[1],W,H-p[1]);
+  x.strokeStyle="#9b988f"; x.lineWidth=2; x.beginPath(); x.moveTo(0,p[1]); x.lineTo(W,p[1]); x.stroke();
+  x.setLineDash([5,6]); x.strokeStyle="#5a5a63"; x.lineWidth=1.5; x.beginPath(); x.moveTo(p[0],p[1]-L); x.lineTo(p[0],p[1]+L); x.stroke(); x.setLineDash([]);
+  const a1=th1*Math.PI/180, s2=n1/n2*Math.sin(a1), tir=s2>1, a2=tir?NaN:Math.asin(s2), R0=((n1-n2)/(n1+n2))**2, Rf=tir?1:R0+(1-R0)*Math.pow(1-Math.cos(a1),5);
+  const src=[p[0]-side*Math.sin(a1)*L,p[1]-Math.cos(a1)*L], rf=[p[0]+side*Math.sin(a1)*L,p[1]-Math.cos(a1)*L];
+  arrow2d(x,src[0],src[1],p[0],p[1],Y,3,12);
+  x.strokeStyle=`rgba(255,138,31,${(.25+.75*Rf).toFixed(2)})`; arrow2d(x,p[0],p[1],rf[0],rf[1],`rgba(255,138,31,${(.25+.75*Rf).toFixed(2)})`,tir?3:2,10);
+  if(!tir){ const e=[p[0]+side*Math.sin(a2)*L,p[1]+Math.cos(a2)*L]; arrow2d(x,p[0],p[1],e[0],e[1],BLUE,3,12); }
+  const arc=(r,from,to,col)=>{ x.strokeStyle=col; x.lineWidth=1.5; x.beginPath(); x.arc(p[0],p[1],r,from,to,from>to); x.stroke(); };
+  const ar=L*.28; arc(ar,-Math.PI/2,-Math.PI/2-side*a1,Y); if(opts.labels!==false) label(x,`θ₁ ${th1.toFixed(1)}°`,p[0]-side*(ar+8)*Math.sin(a1/2)-side*6,p[1]-(ar+8)*Math.cos(a1/2),Y,14,side>0?"right":"left");
+  if(!tir){ arc(ar,Math.PI/2,Math.PI/2-side*a2,BLUE); if(opts.labels!==false) label(x,`θ₂ ${(a2*180/Math.PI).toFixed(1)}°`,p[0]+side*(ar+8)*Math.sin(a2/2)+side*6,p[1]+(ar+8)*Math.cos(a2/2)+10,BLUE,14,side>0?"left":"right"); }
+  return {tir,a2:a2*180/Math.PI,s2,R:Rf}; }
+A.refraction=(()=>{ const cv=$("irCv"), cards=[...$("irList").children]; let n="1.333", last="";
+  cards.forEach(c=>c.onclick=()=>{ n=c.dataset.k; sync(); });
+  function sync(){ cards.forEach(c=>c.classList.toggle("on",c.dataset.k===n)); last=""; }
+  return { enter(){ n="1.333"; sync(); },
+    tick(){ fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const r=refrScene(x,W,H,1,+n,45,1); label(x,"air",12,22,MUTE,13); label(x,NAME_IOR[n],12,H-12,MUTE,13);
+      const html=mrow(170,"air → "+NAME_IOR[n],`index <b>${n}</b>`)+mrow(170,"a ray at 45°",`bends to <b>${r.a2.toFixed(1)}°</b> from the normal`)
+        +`<div style="font-size:14px;color:var(--mute);margin-top:4px">${+n<1.01?"No change of medium (almost): no bending.":"A bigger index slows light more and bends it more."}</div>`;
+      if(html!==last){ $("irRead").innerHTML=html; last=html; } } }; })();
+
+/* ---------- Snell's law ---------- */
+A.snell=(()=>{ const cv=$("slwCv"), PAIRS=[[1,1.333,"air","water"],[1,1.5,"air","glass"],[1,2.42,"air","diamond"],[1.5,1,"glass","air"],[1.333,1,"water","air"]]; let k=0, th=45, side=1, drag=false, last="";
+  const set=tabs($("slwBtns"),v=>{ k=+v; last=""; });
+  function move(e){ const [mx,my]=localXY(e,cv), W=cv.offsetWidth, H=cv.offsetHeight; if(my>H/2-6) return; side=mx<W/2?1:-1; th=clamp(Math.atan2(Math.abs(mx-W/2),H/2-my)*180/Math.PI,0,89); }
+  cv.addEventListener("pointerdown",e=>{ drag=true; cv.setPointerCapture(e.pointerId); move(e); });
+  cv.addEventListener("pointermove",e=>{ if(drag) move(e); }); cv.addEventListener("pointerup",()=>drag=false); cv.addEventListener("pointercancel",()=>drag=false);
+  return { enter(){ k=0; set("0"); th=45; side=1; last=""; },
+    tick(){ const [n1,n2,m1,m2]=PAIRS[k]; fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const r=refrScene(x,W,H,n1,n2,th,side); label(x,`n₁ = ${n1} (${m1})`,16,H/2-16,INK,15); label(x,`n₂ = ${n2} (${m2})`,16,H/2+28,INK,15);
+      if(r.tir) label(x,"total internal reflection: nothing gets out",W/2,H-30,RED,16,"center");
+      const crit=n1>n2?Math.asin(n2/n1)*180/Math.PI:null, sin1=Math.sin(th*Math.PI/180);
+      let html=mrow(140,"n₁ sin(θ₁)",`${n1} × sin(${th.toFixed(1)}°) = <b>${(n1*sin1).toFixed(3)}</b>`)+mrow(140,"sin(θ₂)",`${(n1*sin1).toFixed(3)} / ${n2} = <b>${r.s2.toFixed(3)}</b>`);
+      html+=r.tir?mrow(140,"θ₂",`<span class="cR">no angle has a sine above 1: total internal reflection</span>`):mrow(140,"θ₂",`<b>${r.a2.toFixed(1)}°</b> ${n2>n1?"(toward the normal)":n2<n1?"(away from the normal)":""}`);
+      if(crit) html+=`<div style="font-size:14px;color:var(--mute);margin-top:4px">critical angle for ${m1} → ${m2}: <b>${crit.toFixed(1)}°</b></div>`;
+      if(html!==last){ $("slwRead").innerHTML=html; last=html; } } }; })();
+
+/* ---------- Schlick: reflectance vs angle ---------- */
+A.schlick=(()=>{ const cv=$("slCv"); let ior=1.5, th=60, drag=false, G=null, last="";
+  const iS=slider("slI",v=>v.toFixed(2),v=>ior=v);
+  const Rof=(t,n)=>{ const r0=((1-n)/(1+n))**2; return r0+(1-r0)*Math.pow(1-Math.cos(t*Math.PI/180),5); };
+  function move(e){ if(!G) return; const [mx]=localXY(e,cv); th=clamp((mx-G.x0)/(G.x1-G.x0)*90,0,90); }
+  cv.addEventListener("pointerdown",e=>{ drag=true; cv.setPointerCapture(e.pointerId); move(e); });
+  cv.addEventListener("pointermove",e=>{ if(drag) move(e); }); cv.addEventListener("pointerup",()=>drag=false); cv.addEventListener("pointercancel",()=>drag=false);
+  return { enter(){ iS.set(1.5); th=60; last=""; },
+    tick(){ fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const x0=70, x1=W-30, y0=H-48, y1=36; G={x0,x1}; const X=t=>x0+t/90*(x1-x0), Yv=r=>y0-r*(y0-y1);
+      x.strokeStyle="#2e2e35"; x.lineWidth=1; for(let i=0;i<=4;i++){ const yy=Yv(i/4); x.beginPath(); x.moveTo(x0,yy); x.lineTo(x1,yy); x.stroke(); label(x,`${i*25}%`,x0-10,yy+4,MUTE,12,"right"); }
+      for(let t=0;t<=90;t+=15){ label(x,t+"°",X(t),y0+20,MUTE,12,"center"); }
+      label(x,"angle from the normal",(x0+x1)/2,H-6,MUTE,13,"center"); label(x,"reflects",x0-58,y1-12,MUTE,13);
+      x.strokeStyle=AMBER; x.lineWidth=3; x.beginPath(); for(let t=0;t<=90;t+=.5){ const px=X(t), py=Yv(Rof(t,ior)); t?x.lineTo(px,py):x.moveTo(px,py); } x.stroke();
+      const R=Rof(th,ior), mx=X(th), my=Yv(R); x.setLineDash([4,5]); x.strokeStyle="#5a5a63"; x.beginPath(); x.moveTo(mx,y0); x.lineTo(mx,my); x.lineTo(x0,my); x.stroke(); x.setLineDash([]);
+      dot(x,mx,my,8,Y); label(x,`${(R*100).toFixed(1)}%`,mx+(th>70?-12:12),my-12,Y,15,th>70?"right":"left");
+      const r0=((1-ior)/(1+ior))**2;
+      const html=mrow(200,"r0 (straight on)",`<b>${(r0*100).toFixed(1)}%</b>`)+mrow(200,`at ${th.toFixed(0)}° (cos ${Math.cos(th*Math.PI/180).toFixed(2)})`,`<b>${(R*100).toFixed(1)}%</b> reflects · ${((1-R)*100).toFixed(1)}% refracts`)
+        +`<div style="font-size:14px;color:var(--mute);margin-top:4px">At 90° (grazing) every material reflects 100%.</div>`;
+      if(html!==last){ $("slRead").innerHTML=html; last=html; } } }; })();
+
+/* ---------- Dielectric::Scatter ---------- */
+A.dielscatter=(()=>{ const cv=$("dlCv"), pt=ptView(cv), tip=$("dlTip"); let ior=1.5;
+  const IDLE="Hover a line. Each hit picks <b>reflect</b> or <b>refract</b> at random; averaged over many samples you get the right mix of both.";
+  codeTips($("dsCode2"),tip,[
+    [4,4,"<span class='k'>constructor</span>The albedo (clear glass: 1, 1, 1) and the <b>index of refraction</b>."],
+    [9,9,"<span class='k'>normalize</span>The cosine below comes from a dot product, which needs a unit vector."],
+    [10,13,"<span class='k'>entering or leaving?</span>Sphere normals always point out. Against the normal means entering, from air (1.0) into glass: eta = 1 / ior. Leaving: flip the normal, eta = ior."],
+    [15,16,"<span class='k'>cos θ and sin θ</span>The angle between the ray and the normal."],
+    [18,19,"<span class='k'>total internal reflection</span>Snell would need sin θ₂ = eta · sin θ above 1: impossible, so the ray must reflect."],
+    [20,23,"<span class='k'>reflect or refract</span>Reflect with probability <b>Schlick</b>, otherwise refract. <code>glm::refract</code> applies Snell's law."],
+    [25,25,"<span class='k'>attenuation</span>Clear glass absorbs nothing. A tinted albedo makes colored glass."],
+    [26,26,"<span class='k'>return true</span>Glass always passes the ray on, one way or the other."]],IDLE);
+  const set=tabs($("dlBtns"),k=>ior=+k);
+  return { enter(){ ior=1.5; set("1.5"); tip.innerHTML=IDLE; },
+    tick(){ pt.tick({spheres:[{c:[0,1,0],r:1,alb:[1,1,1],m:2,ior},{c:[-1.5,.6,-2.2],r:.6,alb:[.85,.15,.12],m:0},{c:[1.6,.7,-2.6],r:.7,alb:[.15,.35,.85],m:0}],depth:12,eye:[0,1.4,5.2],target:[0,.85,0],fov:40});
+      $("dlCap").textContent=`ior ${ior} · `+sppTxt(pt.frame); } }; })();
+
+/* ---------- emissive: a sphere that lights the room ---------- */
+A.emissive=(()=>{ const cv=$("emCv"), pt=ptView(cv), COL={warm:[1,.6,.25],cool:[.4,.7,1],pink:[1,.3,.7]}; let I=4, col="warm";
+  const iS=slider("emI",v=>v.toFixed(1),v=>I=v), set=tabs($("emCol"),k=>col=k);
+  return { enter(){ iS.set(4); col="warm"; set("warm"); },
+    tick(){ pt.tick({spheres:[{c:[0,.8,0],r:.8,alb:COL[col],m:3,emit:I},{c:[-1.9,.7,.5],r:.7,alb:[.8,.8,.8],m:0},{c:[1.9,.7,.5],r:.7,alb:[.9,.9,.9],m:1,fuzz:.05}],sky:.02,chk:0,depth:8,eye:[0,1.6,5.6],target:[0,.7,0],fov:42});
+      $("emCap").textContent=`intensity ${I.toFixed(1)} · `+sppTxt(pt.frame); } }; })();
+
+/* ---------- Emissive.h + every material together ---------- */
+A.emissivecode=(()=>{ const cv=$("ecCv"), pt=ptView(cv), tip=$("ecTip"); let sky=.35;
+  const IDLE="Hover a line. A light is just a material whose <b>Scatter</b> says no.";
+  codeTips($("ecCode"),tip,[
+    [1,1,"<span class='k'>: public Material</span>A light is just another material."],
+    [4,7,"<span class='k'>intensity</span>Multiplies the color. Above 1 it's brighter than white: enough light to brighten the room."],
+    [9,11,"<span class='k'>Scatter returns false</span>A light doesn't bounce the ray. The path ends here."],
+    [13,13,"<span class='k'>GetEmissive</span>The light it gives off: its color times its intensity."]],IDLE);
+  codeTips($("ecTrace"),tip,[
+    [1,4,"<span class='k'>bounce</span>Lambertian, Metal and Dielectric return true: keep tracing."],
+    [6,8,"<span class='k'>GetEmissive</span>Scatter returned false. Emissive returns its light; every other material returns black (a fuzzy metal ray that went under the surface)."]],IDLE);
+  const sS=slider("ecS",v=>v.toFixed(2),v=>sky=v);
+  return { enter(){ sS.set(.35); tip.innerHTML=IDLE; },
+    tick(){ pt.tick({spheres:[{c:[-2.4,.7,0],r:.7,alb:[.8,.2,.15],m:0},{c:[-.8,.8,0],r:.8,alb:[.9,.9,.9],m:1,fuzz:.02},{c:[.85,.8,.3],r:.8,alb:[1,1,1],m:2,ior:1.5},{c:[2.4,.7,0],r:.7,alb:[1,.75,.35],m:3,emit:5}],sky,depth:10,eye:[0,1.6,6.2],target:[0,.7,0],fov:45});
+      $("ecCap").textContent=`sky ${sky.toFixed(2)} · `+sppTxt(pt.frame); } }; })();
 
 /* ---------- navigation ---------- */
 const countEl=$("count"), prog=$("progress");
