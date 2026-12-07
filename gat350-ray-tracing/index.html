@@ -1108,6 +1108,18 @@
     </div>
   </section>
 
+  <!-- M6b derived material declarations -->
+  <section class="slide" data-id="matdecl">
+    <h2 class="rise" style="--i:0"><span class="n">MATERIAL.H</span>The derived materials</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px;margin-top:18px">
+      <div class="rise" style="--i:1"><div class="codeHead"><span>Material.h</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cMatDeclA" id="mdcCodeA"></pre></div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div><div class="codeHead"><span>Material.h <span class="muted">· continued</span></span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cMatDeclB" id="mdcCodeB"></pre></div>
+        <div class="card tip" id="mdcTip" style="min-height:120px;font-size:18px;padding:14px 18px"></div>
+        <div class="callout" style="font-size:17px">Every material lives in one pair of files: the classes in <b>Material.h</b>, the <b>Scatter</b> bodies in <b>Material.cpp</b>. <span class="y">Emissive</span> is short enough to write entirely in the header.</div>
+      </div>
+    </div>
+  </section>
   <!-- M7 Scene::Trace -->
   <section class="slide" data-id="trace">
     <h2 class="rise" style="--i:0"><span class="n">SCENE::TRACE</span>A ray that bounces</h2>
@@ -1124,10 +1136,10 @@
 
   <!-- M8 Lambertian::Scatter -->
   <section class="slide" data-id="lambscatter">
-    <h2 class="rise" style="--i:0"><span class="n">LAMBERTIAN.H</span>Scatter in a random direction</h2>
+    <h2 class="rise" style="--i:0"><span class="n">LAMBERTIAN::SCATTER</span>Scatter in a random direction</h2>
     <div style="display:grid;grid-template-columns:740px minmax(0,1fr);gap:26px;margin-top:18px">
       <div class="stack rise" style="--i:1;gap:12px">
-        <div><div class="codeHead"><span>Lambertian.h</span><span class="tag t-y">hover a line</span></div><pre class="src xs" data-code="cLambert" id="lsCode"></pre></div>
+        <div><div class="codeHead"><span>Material.cpp</span><span class="tag t-y">hover a line</span></div><pre class="src xs" data-code="cLambert" id="lsCode"></pre></div>
         <div class="card tip" id="lsTip" style="min-height:140px;font-size:18px;padding:14px 18px"></div>
       </div>
       <div class="stack rise" style="--i:2;gap:10px">
@@ -1138,13 +1150,26 @@
     </div>
   </section>
 
+  <!-- M9a Random.h -->
+  <section class="slide" data-id="randomgen">
+    <h2 class="rise" style="--i:0"><span class="n">RANDOM.H</span>One generator for the whole program</h2>
+    <div style="display:grid;grid-template-columns:720px minmax(0,1fr);gap:26px;margin-top:18px">
+      <div class="rise" style="--i:1"><div class="codeHead"><span>Random.h</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cRandomGen" id="rgnCode"></pre></div>
+      <div class="stack rise" style="--i:2;gap:10px">
+        <div class="stage-box" style="height:300px"><canvas id="rgnCv"></canvas><div class="cap top">GetFloat(): how many land in each tenth of 0 to 1</div></div>
+        <div class="acts"><button class="btn sm" id="rgnSeed">Seed(42)</button><button class="btn sm" id="rgnRand">random_device</button><span class="hint">restart the generator</span></div>
+        <div class="card readout" id="rgnRead" style="font-size:15px;padding:10px 16px"></div>
+        <div class="card tip" id="rgnTip" style="min-height:0;font-size:16px;padding:12px 16px"></div>
+      </div>
+    </div>
+  </section>
   <!-- M9 random in unit sphere -->
   <section class="slide" data-id="randsphere">
     <h2 class="rise" style="--i:0"><span class="n">RANDOM IN UNIT SPHERE</span>Throw darts, keep the ones inside</h2>
     <div style="display:grid;grid-template-columns:720px minmax(0,1fr);gap:26px;margin-top:18px">
       <div class="stack rise" style="--i:1;gap:12px">
-        <div><div class="codeHead"><span>Random.h</span><span class="tag t-y">hover a line</span></div><pre class="src xs" data-code="cRandom" id="rsdCode"></pre></div>
-        <div class="card tip" id="rsdTip" style="min-height:130px;font-size:18px;padding:14px 18px"></div>
+        <div><div class="codeHead"><span>Random.h <span class="muted">· inside namespace Random</span></span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cRandom" id="rsdCode"></pre></div>
+        <div class="card tip" id="rsdTip" style="min-height:110px;font-size:18px;padding:14px 18px"></div>
       </div>
       <div class="stack rise" style="--i:2;gap:10px">
         <div class="stage-box" style="height:460px"><canvas id="rsdCv"></canvas><div class="cap top">a slice: the cube from −1 to +1</div></div>
@@ -1169,7 +1194,7 @@
 
   <!-- M11 reflect -->
   <section class="slide" data-id="reflect">
-    <h2 class="rise" style="--i:0"><span class="n">REFLECT</span>r = v − (n * dot(n, v)) * 2</h2>
+    <h2 class="rise" style="--i:0"><span class="n">GLM::REFLECT</span>r = v − (n * dot(n, v)) * 2</h2>
     <div style="display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:30px;margin-top:20px">
       <div class="stack rise" style="--i:1;gap:12px">
         <div class="eqs" id="rfEqs">
@@ -1187,10 +1212,10 @@
 
   <!-- M12 Metal::Scatter -->
   <section class="slide" data-id="metalscatter">
-    <h2 class="rise" style="--i:0"><span class="n">METAL.H</span>Reflect, then add some fuzz</h2>
+    <h2 class="rise" style="--i:0"><span class="n">METAL::SCATTER</span>Reflect, then add some fuzz</h2>
     <div style="display:grid;grid-template-columns:740px minmax(0,1fr);gap:26px;margin-top:18px">
       <div class="stack rise" style="--i:1;gap:12px">
-        <div><div class="codeHead"><span>Metal.h</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cMetal" id="msCode"></pre></div>
+        <div><div class="codeHead"><span>Material.cpp</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cMetal" id="msCode"></pre></div>
         <div class="card tip" id="msTip" style="min-height:130px;font-size:18px;padding:14px 18px"></div>
       </div>
       <div class="stack rise" style="--i:2;gap:12px">
@@ -1263,7 +1288,7 @@
     <div style="display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:30px;margin-top:20px">
       <div class="stack rise" style="--i:1;gap:14px">
         <p style="font-size:19px;line-height:1.45;color:#d6d3cb">Real glass reflects more at grazing angles: look along a window and it becomes a mirror. The exact equation is big and ugly, so nearly everyone uses <b>Christophe Schlick</b>'s cheap and surprisingly accurate approximation.</p>
-        <div><div class="codeHead"><span>Schlick</span></div><pre class="src xs" data-code="cSchlick"></pre></div>
+        <div><div class="codeHead"><span>Material.cpp</span></div><pre class="src xs" data-code="cSchlick"></pre></div>
         <div class="ctl" style="grid-template-columns:150px 1fr 60px"><span>index (ior)</span><input type="range" id="slI" min="1" max="2.5" step="0.01"><output id="slIO"></output></div>
         <div class="card readout" id="slRead" style="font-size:16px;padding:12px 16px"></div>
       </div>
@@ -1276,9 +1301,9 @@
 
   <!-- M17 Dielectric::Scatter -->
   <section class="slide" data-id="dielscatter">
-    <h2 class="rise" style="--i:0"><span class="n">DIELECTRIC.H</span>Reflect or refract?</h2>
+    <h2 class="rise" style="--i:0"><span class="n">DIELECTRIC::SCATTER</span>Reflect or refract?</h2>
     <div style="display:grid;grid-template-columns:740px minmax(0,1fr);gap:26px;margin-top:18px">
-      <div class="rise" style="--i:1"><div class="codeHead"><span>Dielectric.h</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cDielectric" id="dsCode2"></pre></div>
+      <div class="rise" style="--i:1"><div class="codeHead"><span>Material.cpp</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cDielectric" id="dsCode2"></pre></div>
       <div class="stack rise" style="--i:2;gap:10px">
         <div class="stage-box" style="height:330px"><canvas id="dlCv"></canvas><div class="cap" id="dlCap"></div></div>
         <div class="acts" id="dlBtns"><span class="hint">ior</span><button class="btn sm" data-k="1">1.0</button><button class="btn sm" data-k="1.333">water 1.33</button><button class="btn sm" data-k="1.5">glass 1.5</button><button class="btn sm" data-k="2.42">diamond 2.42</button></div>
@@ -1303,10 +1328,10 @@
 
   <!-- M19 Emissive class + every material -->
   <section class="slide" data-id="emissivecode">
-    <h2 class="rise" style="--i:0"><span class="n">EMISSIVE.H</span>Scatter returns false</h2>
+    <h2 class="rise" style="--i:0"><span class="n">EMISSIVE</span>Scatter returns false</h2>
     <div style="display:grid;grid-template-columns:740px minmax(0,1fr);gap:26px;margin-top:18px">
       <div class="stack rise" style="--i:1;gap:12px">
-        <div><div class="codeHead"><span>Emissive.h</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cEmissive" id="ecCode"></pre></div>
+        <div><div class="codeHead"><span>Material.h</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cEmissive" id="ecCode"></pre></div>
         <div><div class="codeHead"><span>Scene::Trace</span></div><pre class="src xxs" data-code="cEmTrace" id="ecTrace"></pre></div>
         <div class="card tip" id="ecTip" style="min-height:0;font-size:16px;padding:12px 16px"></div>
       </div>
@@ -1329,7 +1354,7 @@
     </div>
   </section>
 
-  <div id="chrome"><span class="sp"></span><button class="nbtn" id="prev" aria-label="Previous">←</button><span class="ver" style="font-size:12px;opacity:.6;margin-right:8px">updated Dec 6, 6:10 PM</span><span id="count"></span><button class="nbtn" id="next" aria-label="Next">→</button><button class="nbtn" id="fs" aria-label="Fullscreen" title="Fullscreen (F)">⤢</button></div>
+  <div id="chrome"><span class="sp"></span><button class="nbtn" id="prev" aria-label="Previous">←</button><span class="ver" style="font-size:12px;opacity:.6;margin-right:8px">updated Dec 6, 7:34 PM</span><span id="count"></span><button class="nbtn" id="next" aria-label="Next">→</button><button class="nbtn" id="fs" aria-label="Fullscreen" title="Fullscreen (F)">⤢</button></div>
   <div id="progress"></div>
   <div id="livewrap"><span id="liveauth"></span><div id="livebar"></div></div>
   <div id="toast" role="status"></div>
@@ -1738,24 +1763,28 @@ int main(int argc, char* argv[])
 class Material
 {
 public:
-    Material(const glm::vec3& albedo) : m_albedo{ albedo } {}
+    Material() = default;
+    Material(const glm::vec3& albedo) :
+        m_albedo{ albedo }
+    {}
     virtual ~Material() = default;
 
-    // incident: the ray that hit · hit: where, and which way the surface faces
-    // attenuation: how much of each color survives · scattered: the next ray
+    // computes the scattered ray and attenuation color
+    // returns false if no scattered ray is generated
     virtual bool Scatter(const Ray& incident, const HitRecord& hit,
                          glm::vec3& attenuation, Ray& scattered) const = 0;
 
-    // light the material gives off by itself (only Emissive overrides it)
-    virtual glm::vec3 GetEmissive() const { return glm::vec3{ 0 }; }
+    const glm::vec3& GetAlbedo() const { return m_albedo; }
+    virtual glm::vec3 GetEmission() const { return glm::vec3{ 0, 0, 0 }; }
 
 protected:
-    glm::vec3 m_albedo{ 1, 1, 1 };
+    glm::vec3 m_albedo{ 0, 0, 0 }; // surface color
 };</script>
 <script type="text/plain" id="cMatChanges">// Object.h: an object owns a material instead of a color
 std::shared_ptr<Material> m_material;
 
-// Ray.h
+// Ray.h: Material.h includes Ray.h, so only declare Material here
+class Material;
 struct HitRecord
 {
     glm::vec3 point;
@@ -1800,104 +1829,197 @@ scene.AddObject(std::make_unique<Sphere>(
     }
 
     // absorbed (or a light): no bounce
-    return record.material->GetEmissive();
+    return record.material->GetEmission();
 }</script>
 <script type="text/plain" id="cTraceRender">Ray ray = camera.GetRay(uv);
 glm::vec3 color = Trace(ray, 10);   // was: record.color
 framebuffer.SetPixel(x, y, color);</script>
-<script type="text/plain" id="cLambert">class Lambertian : public Material
+<script type="text/plain" id="cMatDeclA">class Lambertian : public Material
 {
 public:
-    Lambertian(const glm::vec3& albedo) : Material{ albedo } {}
+    Lambertian(const glm::vec3& albedo) :
+        Material{ albedo }
+    {}
 
     bool Scatter(const Ray& incident, const HitRecord& hit,
-                 glm::vec3& attenuation, Ray& scattered) const override
-    {
-        // a random direction, more likely near the normal
-        glm::vec3 direction = hit.normal + RandomOnUnitSphere();
-        scattered = Ray{ hit.point, direction };
-        attenuation = m_albedo;
-        return true;
-    }
-};</script>
-<script type="text/plain" id="cRandom">#include <glm/gtx/norm.hpp>   // glm::length2
+                 glm::vec3& attenuation, Ray& scattered) const override;
+};
 
-inline glm::vec3 RandomInUnitSphere()
+class Metal : public Material
 {
-    glm::vec3 p;
-    do
+public:
+    Metal(const glm::vec3& albedo, float fuzz) :
+        Material{ albedo },
+        m_fuzz{ glm::clamp(fuzz, 0.0f, 1.0f) }
+    {}
+
+    bool Scatter(const Ray& incident, const HitRecord& hit,
+                 glm::vec3& attenuation, Ray& scattered) const override;
+
+private:
+    float m_fuzz{ 0.0f };
+};</script>
+<script type="text/plain" id="cMatDeclB">class Dielectric : public Material
+{
+public:
+    Dielectric(const glm::vec3& albedo, float refractiveIndex) :
+        Material{ albedo },
+        m_refractiveIndex{ glm::max(refractiveIndex, 1.0f) }
+    {}
+
+    bool Scatter(const Ray& incident, const HitRecord& hit,
+                 glm::vec3& attenuation, Ray& scattered) const override;
+
+private:
+    float m_refractiveIndex{ 1.0f };
+};</script>
+<script type="text/plain" id="cRandomGen">#pragma once
+
+#include <random>
+#include <glm/glm.hpp>
+
+namespace Random
+{
+    inline std::mt19937& GetGenerator()
     {
-        // a random point in the cube from -1 to 1
-        p = glm::vec3{ random(-1, 1), random(-1, 1), random(-1, 1) };
-    } while (glm::length2(p) >= 1.0f);   // outside? try again
-    return p;
+        static std::mt19937 generator{ std::random_device{}() };
+        return generator;
+    }
+
+    inline void Seed(unsigned int seed)
+    {
+        GetGenerator().seed(seed);
+    }
+
+    // Generate a random float within the specified range
+    inline float GetFloat(float min = 0.0f, float max = 1.0f)
+    {
+        std::uniform_real_distribution<float> distribution(min, max);
+        return distribution(GetGenerator());
+    }
+
+    // generate a vector with random components
+    inline glm::vec3 GetVector(float min, float max)
+    {
+        return glm::vec3{
+            GetFloat(min, max),
+            GetFloat(min, max),
+            GetFloat(min, max)
+        };
+    }</script>
+<script type="text/plain" id="cLambert">bool Lambertian::Scatter(const Ray& incident, const HitRecord& hit,
+                         glm::vec3& attenuation, Ray& scattered) const
+{
+    // set direction from normal + random unit sphere
+    glm::vec3 direction = hit.normal + Random::OnUnitSphere();
+    // prevent a zero-length scattering direction.
+    if (glm::dot(direction, direction) < 0.000001f)
+    {
+        direction = hit.normal;
+    }
+
+    // set scattered ray (bounce ray)
+    scattered.origin = hit.point;
+    scattered.direction = glm::normalize(direction);
+
+    attenuation = m_albedo;
+
+    return true;
+}</script>
+<script type="text/plain" id="cRandom">// generate a random point inside a unit sphere
+inline glm::vec3 InUnitSphere()
+{
+    while (true)
+    {
+        glm::vec3 v = GetVector(-1.0f, 1.0f);
+
+        if (glm::dot(v, v) < 1.0f)
+        {
+            return v;
+        }
+    }
 }
 
-inline glm::vec3 RandomOnUnitSphere()
+// generate a random unit vector
+inline glm::vec3 OnUnitSphere()
 {
-    return glm::normalize(RandomInUnitSphere());
-}</script>
-<script type="text/plain" id="cReflect">inline glm::vec3 Reflect(const glm::vec3& v, const glm::vec3& n)
-{
-    return v - (n * glm::dot(n, v)) * 2.0f;
-}</script>
-<script type="text/plain" id="cMetal">class Metal : public Material
-{
-public:
-    Metal(const glm::vec3& albedo, float fuzz) : Material{ albedo }, m_fuzz{ fuzz } {}
-
-    bool Scatter(const Ray& incident, const HitRecord& hit,
-                 glm::vec3& attenuation, Ray& scattered) const override
+    while (true)
     {
-        glm::vec3 reflected = Reflect(glm::normalize(incident.direction), hit.normal);
-        // fuzz 0 = a mirror, 1 = very rough
-        scattered = Ray{ hit.point, reflected + (RandomOnUnitSphere() * m_fuzz) };
-        attenuation = m_albedo;
-        // fuzz can push the ray under the surface: then it's absorbed
-        return glm::dot(scattered.direction, hit.normal) > 0;
+        glm::vec3 v = InUnitSphere();
+
+        if (glm::dot(v, v) > 0.00000001f)
+        {
+            return glm::normalize(v);
+        }
+    }
+}</script>
+<script type="text/plain" id="cReflect">// what glm::reflect(v, n) returns
+glm::vec3 r = v - (n * glm::dot(n, v)) * 2.0f;</script>
+<script type="text/plain" id="cMetal">bool Metal::Scatter(const Ray& incident, const HitRecord& hit,
+                    glm::vec3& attenuation, Ray& scattered) const
+{
+    // calculate the perfect reflection vector
+    glm::vec3 reflected = glm::reflect(glm::normalize(incident.direction), hit.normal);
+
+    // set scattered ray from reflected ray + random point on sphere * fuzz
+    // (fuzz = 0 no randomness, fuzz = 1 random reflected)
+    // a mirror has a fuzz value of 0 and a diffused metal surface a higher value
+    glm::vec3 direction = reflected + Random::OnUnitSphere() * m_fuzz;
+
+    // prevent a zero-length scattering direction
+    if (glm::dot(direction, direction) < 0.000001f)
+    {
+        direction = reflected;
     }
 
-private:
-    float m_fuzz{ 0 };
-};</script>
-<script type="text/plain" id="cSchlick">// reflectance at this angle (Schlick, 1994)
-inline float Schlick(float cosine, float ior)
-{
-    float r0 = (1 - ior) / (1 + ior);
-    r0 = r0 * r0;   // reflectance looking straight on
-    return r0 + (1 - r0) * std::pow(1 - cosine, 5.0f);
+    scattered.origin = hit.point;
+    scattered.direction = glm::normalize(direction);
+
+    attenuation = m_albedo;
+
+    // check that reflected ray is going away from surface normal (dot product > 0)
+    return glm::dot(scattered.direction, hit.normal) > 0;
 }</script>
-<script type="text/plain" id="cDielectric">class Dielectric : public Material
+<script type="text/plain" id="cSchlick">// Schlick's approximation for Fresnel reflectance
+static float Reflectance(float cosine, float refractionRatio) {
+    float r0 = (1.0f - refractionRatio) / (1.0f + refractionRatio);
+    r0 = r0 * r0;
+    return r0 + (1.0f - r0) * glm::pow((1.0f - cosine), 5.0f);
+}</script>
+<script type="text/plain" id="cDielectric">bool Dielectric::Scatter(const Ray& incident, const HitRecord& hit,
+                         glm::vec3& attenuation, Ray& scattered) const
 {
-public:
-    Dielectric(const glm::vec3& albedo, float ior) : Material{ albedo }, m_ior{ ior } {}
+    glm::vec3 direction = glm::normalize(incident.direction);
+    // determine whether the ray is entering or exiting
+    // (< 0 means the vectors point in opposite directions)
+    bool frontFace = glm::dot(direction, hit.normal) < 0.0f;
+    // flip the normal if hitting back face
+    glm::vec3 normal = frontFace ? hit.normal : -hit.normal;
+    float refractionRatio = frontFace ? 1.0f / m_refractiveIndex : m_refractiveIndex;
 
-    bool Scatter(const Ray& incident, const HitRecord& hit,
-                 glm::vec3& attenuation, Ray& scattered) const override
+    // calculate the cosine and sine of the incident angle
+    float cosTheta = glm::clamp(glm::dot(-direction, normal), 0.0f, 1.0f);
+    float sinTheta = glm::sqrt(1.0f - cosTheta * cosTheta);
+
+    // determine whether refraction is possible
+    bool cannotRefract = refractionRatio * sinTheta > 1.0f;
+
+    glm::vec3 scatterDirection;
+    // reflect or refract based on the material properties
+    if (cannotRefract || Reflectance(cosTheta, refractionRatio) > Random::GetFloat())
     {
-        glm::vec3 v = glm::normalize(incident.direction);
-        // entering (against the normal) or leaving the object?
-        bool entering = glm::dot(v, hit.normal) < 0;
-        glm::vec3 normal = entering ? hit.normal : -hit.normal;
-        float eta = entering ? (1.0f / m_ior) : m_ior;   // n1 / n2
-
-        float cosine = std::min(glm::dot(-v, normal), 1.0f);
-        float sine = std::sqrt(1.0f - cosine * cosine);
-
-        // Snell has no answer: total internal reflection
-        bool cannotRefract = eta * sine > 1.0f;
-        if (cannotRefract || Schlick(cosine, eta) > random01())
-            scattered = Ray{ hit.point, Reflect(v, normal) };
-        else
-            scattered = Ray{ hit.point, glm::refract(v, normal, eta) };
-
-        attenuation = m_albedo;
-        return true;
+        scatterDirection = glm::reflect(direction, normal);
+    }
+    else
+    {
+        scatterDirection = glm::refract(direction, normal, refractionRatio);
     }
 
-private:
-    float m_ior{ 1.5f };
-};</script>
+    scattered.origin = hit.point;
+    scattered.direction = scatterDirection;
+    attenuation = m_albedo;
+    return true;
+}</script>
 <script type="text/plain" id="cEmissive">class Emissive : public Material
 {
 public:
@@ -1906,14 +2028,14 @@ public:
         m_intensity{ intensity }
     {}
 
-    // a light doesn't bounce the ray: the path ends here
+    // ray that hits emissive material isn't scattered (gets absorbed)
     bool Scatter(const Ray& incident, const HitRecord& hit,
-                 glm::vec3& attenuation, Ray& scattered) const override { return false; }
+                 glm::vec3& color, Ray& scattered) const override { return false; }
 
-    glm::vec3 GetEmissive() const override { return m_albedo * m_intensity; }
+    glm::vec3 GetEmission() const override { return m_albedo * m_intensity; }
 
 private:
-    float m_intensity{ 1 };
+    float m_intensity{ 1.0f };
 };</script>
 <script type="text/plain" id="cEmTrace">if (record.material->Scatter(ray, record, attenuation, scattered))
 {
@@ -1922,7 +2044,7 @@ private:
 
 // Scatter returned false: an Emissive returns its light,
 // anything else (a metal ray under the surface) returns black
-return record.material->GetEmissive();</script>
+return record.material->GetEmission();</script>
 
 <script>(() => {
 "use strict";
@@ -3669,15 +3791,17 @@ A.material=(()=>{ const cv=$("mtCv"), tip=$("mtTip"); let t=0;
   const IDLE="Hover a line. Every material answers one question: <b>what happens to a ray at a hit?</b>";
   codeTips($("mtCode"),tip,[
     [4,4,"<span class='k'>class Material</span>The base class for <b>Lambertian</b>, <b>Metal</b>, <b>Dielectric</b> and <b>Emissive</b>."],
-    [7,8,"<span class='k'>constructor</span>Every material has an <b>albedo</b>. The destructor is virtual because materials are deleted through a <code>Material</code> pointer."],
-    [10,13,"<span class='k'>Scatter</span><b>Pure virtual</b>: each material writes its own. Given the <code>incident</code> ray and the <code>hit</code>, fill in <code>attenuation</code> (the fraction of red, green and blue that survives) and <code>scattered</code> (the next ray). Return <b>false</b> if the ray stops here."],
-    [15,16,"<span class='k'>GetEmissive</span>Light the material gives off by itself. Black for everything except <b>Emissive</b>."],
-    [19,19,"<span class='k'>m_albedo</span>Protected, so each material can use it, usually as the attenuation."]],IDLE);
+    [7,11,"<span class='k'>constructors</span>Every material has an <b>albedo</b> (black by default). The destructor is virtual because materials are deleted through a <code>Material</code> pointer."],
+    [13,16,"<span class='k'>Scatter</span><b>Pure virtual</b>: each material writes its own. Given the <code>incident</code> ray and the <code>hit</code>, fill in <code>attenuation</code> (the fraction of red, green and blue that survives) and <code>scattered</code> (the next ray). Return <b>false</b> if the ray stops here."],
+    [18,18,"<span class='k'>GetAlbedo</span>A read-only look at the surface color."],
+    [19,19,"<span class='k'>GetEmission</span>Light the material gives off by itself. Black for everything except <b>Emissive</b>."],
+    [22,22,"<span class='k'>m_albedo</span>Protected, so each material can use it, usually as the attenuation."]],IDLE);
   codeTips($("mtChg"),tip,[
     [1,2,"<span class='k'>shared_ptr&lt;Material&gt;</span>It replaces <code>m_color</code>. Many objects can share one material (ten spheres, one red Lambertian), so the object holds a <b>shared_ptr</b>."],
-    [4,11,"<span class='k'>HitRecord</span>The hit remembers <b>which material</b> it hit, so Trace can call its Scatter. A plain pointer: the record only borrows it for a moment."],
-    [13,14,"<span class='k'>.get()</span>Hit hands the raw pointer inside the shared_ptr to the record."],
-    [16,19,"<span class='k'>Main.cpp</span>Make the material once, then pass it to as many objects as you like."]],IDLE);
+    [4,5,"<span class='k'>class Material;</span>A <b>forward declaration</b>. Material.h includes Ray.h, so Ray.h can't include Material.h back. A pointer only needs to know the class exists."],
+    [6,12,"<span class='k'>HitRecord</span>The hit remembers <b>which material</b> it hit, so Trace can call its Scatter. A plain pointer: the record only borrows it for a moment."],
+    [14,15,"<span class='k'>.get()</span>Hit hands the raw pointer inside the shared_ptr to the record."],
+    [17,20,"<span class='k'>Main.cpp</span>Make the material once, then pass it to as many objects as you like."]],IDLE);
   return { enter(){ tip.innerHTML=IDLE; },
     tick(dt){ t+=dt/1000; fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
       const p=[W/2,H*.78], L=H*.62, a=Math.PI*.24, inS=[p[0]-Math.sin(a)*L*1.2,p[1]-Math.cos(a)*L], outE=[p[0]+Math.sin(a+.25)*L*1.1,p[1]-Math.cos(a+.25)*L];
@@ -3704,7 +3828,7 @@ A.trace=(()=>{ const cv=$("trCv"), pt=ptView(cv), tip=$("trTip"); let depth=4;
     [18,19,"<span class='k'>the sky</span>A ray that escapes brings back the sky's light. With no lights in the scene, the sky lights everything."],
     [21,23,"<span class='k'>Scatter</span>Ask the hit's material what happens. It fills in <code>attenuation</code> and the <code>scattered</code> ray."],
     [25,26,"<span class='k'>attenuation * Trace</span>Trace the bounced ray to find the light coming back along it, then keep only what this surface reflects: (1, 0.5, 0) × (0.8, 0.8, 0.8) = (0.8, 0.4, 0)."],
-    [29,30,"<span class='k'>no bounce</span>Scatter said stop: return the material's own light. Black, unless it's Emissive."]],idle);
+    [29,30,"<span class='k'>no bounce</span>Scatter said stop: return the material's own light (<code>GetEmission</code>). Black, unless it's Emissive."]],idle);
   return { enter(){ dS.set(4); tip.innerHTML=idle(); },
     tick(){ pt.tick({spheres:[{c:[-1.3,.7,.1],r:.7,alb:[.8,.25,.2],m:0},{c:[0,1,0],r:1,alb:[.85,.85,.85],m:0},{c:[1.35,.6,.3],r:.6,alb:[.25,.45,.85],m:0}],chk:0,depth,eye:[0,1.5,5.4],target:[0,.75,0],fov:40});
       $("trCap").textContent=`max depth ${depth} · `+sppTxt(pt.frame); } }; })();
@@ -3713,12 +3837,12 @@ A.trace=(()=>{ const cv=$("trCv"), pt=ptView(cv), tip=$("trTip"); let depth=4;
 A.lambscatter=(()=>{ const cv=$("lsCv"), tip=$("lsTip"); let a=.6, hist=[], tm=0, R=srand(21), last="";
   const IDLE="Hover a line. A Lambertian surface scatters light in a <b>random</b> direction, but not a uniform one.";
   codeTips($("lsCode"),tip,[
-    [1,1,"<span class='k'>: public Material</span>A Lambertian <b>is a</b> Material, so any object can use it."],
-    [4,4,"<span class='k'>constructor</span>All it needs is the albedo, which the base class keeps."],
-    [9,10,"<span class='k'>normal + RandomOnUnitSphere()</span>Go to the tip of the normal, then step to a random point on the unit sphere around it. Directions near the normal come up more often: exactly the cos θ spread of a Lambertian surface."],
-    [11,11,"<span class='k'>scattered</span>The new ray starts at the hit point."],
-    [12,12,"<span class='k'>attenuation</span>The albedo: the fraction of each color that survives this bounce."],
-    [13,13,"<span class='k'>return true</span>A diffuse surface always bounces the ray."]],IDLE);
+    [1,2,"<span class='k'>Lambertian::Scatter</span>The body lives in <b>Material.cpp</b>; the class is declared in Material.h."],
+    [4,5,"<span class='k'>normal + Random::OnUnitSphere()</span>Go to the tip of the normal, then step to a random point on the unit sphere around it. Directions near the normal come up more often: exactly the cos θ spread of a Lambertian surface."],
+    [6,10,"<span class='k'>zero length</span>If the random point lands right opposite the normal, the sum is (almost) zero and normalizing it would divide by zero. Use the normal instead. <code>dot(d, d)</code> is the squared length."],
+    [12,14,"<span class='k'>scattered</span>The new ray starts at the hit point, with a direction of length 1."],
+    [16,16,"<span class='k'>attenuation</span>The albedo: the fraction of each color that survives this bounce."],
+    [18,18,"<span class='k'>return true</span>A diffuse surface always bounces the ray."]],IDLE);
   function next(){ hist.push(a); if(hist.length>16) hist.shift(); a=R()*Math.PI*2; tm=0; }
   $("lsNext").onclick=next;
   return { enter(){ hist=[]; R=srand(21); a=.6; tm=0; last=""; tip.innerHTML=IDLE; },
@@ -3734,18 +3858,62 @@ A.lambscatter=(()=>{ const cv=$("lsCv"), tip=$("lsTip"); let a=.6, hist=[], tm=0
       arrow2d(x,p[0],p[1],c[0],c[1],GREEN,3.5,12); label(x,"hit.normal",p[0]+10,(p[1]+c[1])/2+30,GREEN,14);
       if(Math.hypot(qs[0]-c[0],qs[1]-c[1])>10) arrow2d(x,c[0],c[1],qs[0],qs[1],PURPLE,3,11);
       dot(x,...qs,7,PURPLE); dot(x,...p,6,INK); label(x,"hit.point",p[0]+10,p[1]+22,MUTE,13);
-      const html=mrow(200,"hit.normal","(0, 1, 0)")+mrow(200,"<span class='cP'>RandomOnUnitSphere()</span>",`(${fmt(r[0],2)}, ${fmt(r[1],2)}, 0)`)+mrow(200,"<span class='y'>direction</span>",`<b>(${fmt(q[0],2)}, ${fmt(q[1],2)}, 0)</b>`);
+      const html=mrow(240,"hit.normal","(0, 1, 0)")+mrow(240,"<span class='cP'>Random::OnUnitSphere()</span>",`(${fmt(r[0],2)}, ${fmt(r[1],2)}, 0)`)+mrow(240,"<span class='y'>direction</span>",`<b>(${fmt(q[0],2)}, ${fmt(q[1],2)}, 0)</b>`);
       if(html!==last){ $("lsRead").innerHTML=html; last=html; } } }; })();
+
+/* ---------- Material.h: the derived classes ---------- */
+A.matdecl=(()=>{ const tip=$("mdcTip");
+  const IDLE="Hover a line. Each material declares its own <b>Scatter</b>; the body comes later, in Material.cpp.";
+  codeTips($("mdcCodeA"),tip,[
+    [1,1,"<span class='k'>Lambertian</span>A diffuse, matte surface. <b>is a</b> Material, so any object can use it."],
+    [4,6,"<span class='k'>constructor</span>All it needs is the albedo, which the base class keeps."],
+    [8,9,"<span class='k'>override;</span>Only <b>declared</b> here, with a semicolon. The body is in Material.cpp."],
+    [12,12,"<span class='k'>Metal</span>A reflective surface, with one extra setting: <b>fuzz</b>."],
+    [15,18,"<span class='k'>glm::clamp</span>Keeps fuzz between 0 (a mirror) and 1 (very blurry), whatever you pass in."],
+    [20,21,"<span class='k'>override;</span>Declared here, defined in Material.cpp."],
+    [24,24,"<span class='k'>m_fuzz</span>How far the reflection may wander."]],IDLE);
+  codeTips($("mdcCodeB"),tip,[
+    [1,1,"<span class='k'>Dielectric</span>Glass, water, diamond: reflects some light, refracts the rest."],
+    [4,7,"<span class='k'>glm::max</span>An index below 1 would mean light faster than in a vacuum, so it never goes under 1."],
+    [9,10,"<span class='k'>override;</span>Declared here, defined in Material.cpp."],
+    [13,13,"<span class='k'>m_refractiveIndex</span>1.0 is a vacuum; glass is about 1.5."]],IDLE);
+  return { enter(){ tip.innerHTML=IDLE; } }; })();
+
+/* ---------- Random.h: the generator ---------- */
+A.randomgen=(()=>{ const cv=$("rgnCv"), tip=$("rgnTip"); let R, src="", vals=[], bins=[], last="";
+  const IDLE="Hover a line. Every random number in the ray tracer comes from <b>one</b> generator.";
+  codeTips($("rgnCode"),tip,[
+    [3,3,"<span class='k'>&lt;random&gt;</span>The C++ random library: generators and distributions."],
+    [6,7,"<span class='k'>namespace Random</span>Plain functions grouped under one name: <code>Random::GetFloat()</code>, <code>Random::OnUnitSphere()</code>."],
+    [8,12,"<span class='k'>GetGenerator</span>A <b>static</b> local is made once, the first time the function runs, and lives until the program ends. Every caller shares it."],
+    [10,10,"<span class='k'>mt19937</span>The Mersenne Twister: fast, good-quality random numbers. <code>random_device</code> gives it a different starting seed every run."],
+    [14,17,"<span class='k'>Seed</span>Start the generator from a known number. The same seed gives the <b>same</b> numbers every run: handy for debugging. Try the buttons."],
+    [19,24,"<span class='k'>GetFloat</span>A <b>uniform</b> distribution: every value from min to max is equally likely. The default is 0 to 1."],
+    [26,34,"<span class='k'>GetVector</span>Three random floats: a random point in a box. The next slide uses it."]],IDLE);
+  function reset(s,name){ R=srand(s); src=name; vals=[]; bins=new Array(10).fill(0); last=""; }
+  $("rgnSeed").onclick=()=>reset(42,"Seed(42)"); $("rgnRand").onclick=()=>reset((Math.random()*4294967295)>>>0,"random_device");
+  return { enter(){ reset(42,"Seed(42)"); tip.innerHTML=IDLE; },
+    tick(){ for(let i=0;i<6&&vals.length<3000;i++){ const v=R(); vals.push(v); bins[Math.min(9,v*10|0)]++; }
+      fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const x0=40, x1=W-24, y0=H-34, y1=48, n=vals.length, top=Math.max(12,...bins)*1.15, bw=(x1-x0)/10;
+      bins.forEach((b,i)=>{ const hh=b/top*(y0-y1); x.fillStyle="rgba(255,194,14,.75)"; x.fillRect(x0+i*bw+3,y0-hh,bw-6,hh); });
+      const ey=y0-(n/10)/top*(y0-y1); x.setLineDash([5,5]); x.strokeStyle=GREEN; x.lineWidth=1.5; x.beginPath(); x.moveTo(x0,ey); x.lineTo(x1,ey); x.stroke(); x.setLineDash([]);
+      label(x,"even share",x1,ey-6,GREEN,12,"right");
+      x.strokeStyle="#9b988f"; x.lineWidth=2; x.beginPath(); x.moveTo(x0,y0); x.lineTo(x1,y0); x.stroke();
+      label(x,"0",x0,y0+18,MUTE,12,"center"); label(x,"0.5",(x0+x1)/2,y0+18,MUTE,12,"center"); label(x,"1",x1,y0+18,MUTE,12,"center");
+      const html=mrow(150,"started from",`<b>${src}</b>`)+mrow(150,"first numbers",`<b>${vals.slice(0,4).map(v=>v.toFixed(3)).join(", ")}</b>`)+mrow(150,"GetFloat() calls",`<b>${comma(n)}</b>`)
+        +`<div style="font-size:14px;color:var(--mute);margin-top:4px">Press <b>Seed(42)</b> again: the same first numbers, every time.</div>`;
+      if(html!==last){ $("rgnRead").innerHTML=html; last=html; } } }; })();
 
 /* ---------- random in (and on) the unit sphere: rejection sampling ---------- */
 A.randsphere=(()=>{ const cv=$("rsdCv"), tip=$("rsdTip"); let pts=[], norm=false, R=srand(3), last="";
   const IDLE="Hover a line. There's no simple formula for a random point in a sphere, so <b>guess and check</b>.";
   codeTips($("rsdCode"),tip,[
-    [1,1,"<span class='k'>glm::length2</span>Squared length lives in GLM's extensions: <code>#define GLM_ENABLE_EXPERIMENTAL</code> before this include."],
-    [3,12,"<span class='k'>rejection sampling</span>Pick a random point in the cube, and if it's outside the sphere, throw it away and try again. On average it takes about two tries."],
-    [9,9,"<span class='k'>the cube</span>x, y and z each from −1 to 1."],
-    [10,10,"<span class='k'>length2 &gt;= 1</span>The squared length skips a <code>sqrt</code>. Comparing to 1 still works, because 1² = 1."],
-    [14,17,"<span class='k'>on, not in</span>Normalize to push the point out onto the sphere's surface. Lambertian uses this one. Toggle <b>normalize</b> to watch it."]],IDLE);
+    [1,13,"<span class='k'>InUnitSphere</span><b>Rejection sampling</b>: pick a random point in the cube, and if it's outside the sphere, throw it away and try again. On average it takes about two tries."],
+    [6,6,"<span class='k'>GetVector(-1, 1)</span>A random point in the cube: x, y and z each from −1 to 1."],
+    [8,8,"<span class='k'>dot(v, v) &lt; 1</span>A vector dotted with itself is its <b>squared length</b>. That skips a <code>sqrt</code>, and comparing to 1 still works, because 1² = 1."],
+    [15,27,"<span class='k'>OnUnitSphere</span>Normalize to push the point out onto the sphere's surface. Lambertian and Metal use this one. Toggle <b>normalize</b> to watch it."],
+    [22,22,"<span class='k'>&gt; 0.00000001f</span>A point at (almost) exactly the center has no direction: normalizing it would divide by zero. Throw it away too."]],IDLE);
   function restart(){ pts=[]; R=srand(3); }
   $("rsdClr").onclick=restart;
   $("rsdNorm").onclick=()=>{ norm=!norm; $("rsdNorm").classList.toggle("on",norm); $("rsdNorm").textContent="normalize: "+(norm?"on":"off"); };
@@ -3795,13 +3963,13 @@ A.reflect=(()=>{ const cv=$("rfCv"); let phi=40, drag=false, G=null;
 A.metalscatter=(()=>{ const cv=$("msCv"), pt=ptView(cv), tip=$("msTip"), ALB={silver:[.9,.9,.9],gold:[1,.78,.34],copper:[.95,.64,.54]}; let fuzz=0, alb="silver";
   const IDLE="Hover a line. A metal <b>reflects</b> the ray; fuzz decides how sharp the reflection is.";
   codeTips($("msCode"),tip,[
-    [1,1,"<span class='k'>: public Material</span>Another Material, with one extra setting: <b>fuzz</b>."],
-    [4,4,"<span class='k'>constructor</span>The albedo goes to the base class; fuzz stays here."],
-    [9,9,"<span class='k'>Reflect</span>Mirror the incoming direction around the normal. Normalize first, so fuzz is measured against a ray of length 1."],
-    [10,11,"<span class='k'>fuzz</span>Nudge the mirror direction by a random point on a sphere of radius <b>fuzz</b>. 0 is a perfect mirror, 1 is very blurry. Try the slider."],
-    [12,12,"<span class='k'>attenuation</span>Metals tint their reflections: gold reflects more red and green than blue. Try the buttons."],
-    [13,14,"<span class='k'>absorbed</span>A big fuzz can push the ray under the surface. Then Scatter returns <b>false</b> and the ray is absorbed."],
-    [18,18,"<span class='k'>m_fuzz</span>From 0 to 1."]],IDLE);
+    [1,2,"<span class='k'>Metal::Scatter</span>The body lives in <b>Material.cpp</b>. <code>m_fuzz</code> was clamped to 0–1 in the constructor."],
+    [4,5,"<span class='k'>glm::reflect</span>Mirror the incoming direction around the normal: the formula from the last slide. Normalize first, so fuzz is measured against a ray of length 1."],
+    [7,10,"<span class='k'>fuzz</span>Nudge the mirror direction by a random point on a sphere of radius <b>fuzz</b>. 0 is a perfect mirror, 1 is very blurry. Try the slider."],
+    [12,16,"<span class='k'>zero length</span>A fuzz of 1 can cancel the reflection exactly. Fall back to the mirror direction."],
+    [18,19,"<span class='k'>scattered</span>Starts at the hit point; normalize, because the fuzz changed the length."],
+    [21,21,"<span class='k'>attenuation</span>Metals tint their reflections: gold reflects more red and green than blue. Try the buttons."],
+    [23,24,"<span class='k'>absorbed</span>A big fuzz can push the ray under the surface. Then Scatter returns <b>false</b> and the ray is absorbed."]],IDLE);
   const fS=slider("msF",v=>v.toFixed(2),v=>fuzz=v), set=tabs($("msAlb"),k=>alb=k);
   return { enter(){ fS.set(0); alb="silver"; set("silver"); tip.innerHTML=IDLE; },
     tick(){ pt.tick({spheres:[{c:[0,1,0],r:1,alb:ALB[alb],m:1,fuzz},...NEIGH],eye:[0,1.5,5.8],target:[0,.85,0],fov:42}); $("msCap").textContent=`fuzz ${fuzz.toFixed(2)} · `+sppTxt(pt.frame); } }; })();
@@ -3873,14 +4041,16 @@ A.schlick=(()=>{ const cv=$("slCv"); let ior=1.5, th=60, drag=false, G=null, las
 A.dielscatter=(()=>{ const cv=$("dlCv"), pt=ptView(cv), tip=$("dlTip"); let ior=1.5;
   const IDLE="Hover a line. Each hit picks <b>reflect</b> or <b>refract</b> at random; averaged over many samples you get the right mix of both.";
   codeTips($("dsCode2"),tip,[
-    [4,4,"<span class='k'>constructor</span>The albedo (clear glass: 1, 1, 1) and the <b>index of refraction</b>."],
-    [9,9,"<span class='k'>normalize</span>The cosine below comes from a dot product, which needs a unit vector."],
-    [10,13,"<span class='k'>entering or leaving?</span>Sphere normals always point out. Against the normal means entering, from air (1.0) into glass: eta = 1 / ior. Leaving: flip the normal, eta = ior."],
-    [15,16,"<span class='k'>cos θ and sin θ</span>The angle between the ray and the normal."],
-    [18,19,"<span class='k'>total internal reflection</span>Snell would need sin θ₂ = eta · sin θ above 1: impossible, so the ray must reflect."],
-    [20,23,"<span class='k'>reflect or refract</span>Reflect with probability <b>Schlick</b>, otherwise refract. <code>glm::refract</code> applies Snell's law."],
-    [25,25,"<span class='k'>attenuation</span>Clear glass absorbs nothing. A tinted albedo makes colored glass."],
-    [26,26,"<span class='k'>return true</span>Glass always passes the ray on, one way or the other."]],IDLE);
+    [1,2,"<span class='k'>Dielectric::Scatter</span>The body lives in <b>Material.cpp</b>. The constructor kept <code>m_refractiveIndex</code> at 1 or more."],
+    [4,4,"<span class='k'>normalize</span>The cosine below comes from a dot product, which needs a unit vector."],
+    [5,7,"<span class='k'>frontFace</span>Sphere normals always point out. Against the normal (dot &lt; 0) means entering the object."],
+    [8,10,"<span class='k'>entering or leaving?</span>Entering, from air (1.0) into glass: ratio = 1 / index. Leaving: flip the normal, ratio = index. The ratio is n₁ / n₂."],
+    [12,14,"<span class='k'>cos θ and sin θ</span>The angle between the ray and the normal. The clamp guards against rounding just past 1."],
+    [16,17,"<span class='k'>total internal reflection</span>Snell would need sin θ₂ = ratio · sin θ above 1: impossible, so the ray must reflect."],
+    [19,28,"<span class='k'>reflect or refract</span>Reflect with probability <b>Reflectance</b> (Schlick, from the last slide), otherwise refract. <code>Random::GetFloat()</code> is 0 to 1; <code>glm::refract</code> applies Snell's law."],
+    [30,31,"<span class='k'>scattered</span>Reflecting or refracting a unit vector gives a unit vector, so no normalize here."],
+    [32,32,"<span class='k'>attenuation</span>Clear glass absorbs nothing. A tinted albedo makes colored glass."],
+    [33,33,"<span class='k'>return true</span>Glass always passes the ray on, one way or the other."]],IDLE);
   const set=tabs($("dlBtns"),k=>ior=+k);
   return { enter(){ ior=1.5; set("1.5"); tip.innerHTML=IDLE; },
     tick(){ pt.tick({spheres:[{c:[0,1,0],r:1,alb:[1,1,1],m:2,ior},{c:[-1.5,.6,-2.2],r:.6,alb:[.85,.15,.12],m:0},{c:[1.6,.7,-2.6],r:.7,alb:[.15,.35,.85],m:0}],depth:12,eye:[0,1.4,5.2],target:[0,.85,0],fov:40});
@@ -3899,11 +4069,11 @@ A.emissivecode=(()=>{ const cv=$("ecCv"), pt=ptView(cv), tip=$("ecTip"); let sky
   codeTips($("ecCode"),tip,[
     [1,1,"<span class='k'>: public Material</span>A light is just another material."],
     [4,7,"<span class='k'>intensity</span>Multiplies the color. Above 1 it's brighter than white: enough light to brighten the room."],
-    [9,11,"<span class='k'>Scatter returns false</span>A light doesn't bounce the ray. The path ends here."],
-    [13,13,"<span class='k'>GetEmissive</span>The light it gives off: its color times its intensity."]],IDLE);
+    [9,11,"<span class='k'>Scatter returns false</span>A light doesn't bounce the ray. The path ends here, so the color parameter is never filled in."],
+    [13,13,"<span class='k'>GetEmission</span>The light it gives off: its color times its intensity."]],IDLE);
   codeTips($("ecTrace"),tip,[
     [1,4,"<span class='k'>bounce</span>Lambertian, Metal and Dielectric return true: keep tracing."],
-    [6,8,"<span class='k'>GetEmissive</span>Scatter returned false. Emissive returns its light; every other material returns black (a fuzzy metal ray that went under the surface)."]],IDLE);
+    [6,8,"<span class='k'>GetEmission</span>Scatter returned false. Emissive returns its light; every other material returns black (a fuzzy metal ray that went under the surface)."]],IDLE);
   const sS=slider("ecS",v=>v.toFixed(2),v=>sky=v);
   return { enter(){ sS.set(.35); tip.innerHTML=IDLE; },
     tick(){ pt.tick({spheres:[{c:[-2.4,.7,0],r:.7,alb:[.8,.2,.15],m:0},{c:[-.8,.8,0],r:.8,alb:[.9,.9,.9],m:1,fuzz:.02},{c:[.85,.8,.3],r:.8,alb:[1,1,1],m:2,ior:1.5},{c:[2.4,.7,0],r:.7,alb:[1,.75,.35],m:3,emit:5}],sky,depth:10,eye:[0,1.6,6.2],target:[0,.7,0],fov:45});

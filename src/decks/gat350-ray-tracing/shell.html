@@ -1107,6 +1107,18 @@
     </div>
   </section>
 
+  <!-- M6b derived material declarations -->
+  <section class="slide" data-id="matdecl">
+    <h2 class="rise" style="--i:0"><span class="n">MATERIAL.H</span>The derived materials</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px;margin-top:18px">
+      <div class="rise" style="--i:1"><div class="codeHead"><span>Material.h</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cMatDeclA" id="mdcCodeA"></pre></div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div><div class="codeHead"><span>Material.h <span class="muted">· continued</span></span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cMatDeclB" id="mdcCodeB"></pre></div>
+        <div class="card tip" id="mdcTip" style="min-height:120px;font-size:18px;padding:14px 18px"></div>
+        <div class="callout" style="font-size:17px">Every material lives in one pair of files: the classes in <b>Material.h</b>, the <b>Scatter</b> bodies in <b>Material.cpp</b>. <span class="y">Emissive</span> is short enough to write entirely in the header.</div>
+      </div>
+    </div>
+  </section>
   <!-- M7 Scene::Trace -->
   <section class="slide" data-id="trace">
     <h2 class="rise" style="--i:0"><span class="n">SCENE::TRACE</span>A ray that bounces</h2>
@@ -1123,10 +1135,10 @@
 
   <!-- M8 Lambertian::Scatter -->
   <section class="slide" data-id="lambscatter">
-    <h2 class="rise" style="--i:0"><span class="n">LAMBERTIAN.H</span>Scatter in a random direction</h2>
+    <h2 class="rise" style="--i:0"><span class="n">LAMBERTIAN::SCATTER</span>Scatter in a random direction</h2>
     <div style="display:grid;grid-template-columns:740px minmax(0,1fr);gap:26px;margin-top:18px">
       <div class="stack rise" style="--i:1;gap:12px">
-        <div><div class="codeHead"><span>Lambertian.h</span><span class="tag t-y">hover a line</span></div><pre class="src xs" data-code="cLambert" id="lsCode"></pre></div>
+        <div><div class="codeHead"><span>Material.cpp</span><span class="tag t-y">hover a line</span></div><pre class="src xs" data-code="cLambert" id="lsCode"></pre></div>
         <div class="card tip" id="lsTip" style="min-height:140px;font-size:18px;padding:14px 18px"></div>
       </div>
       <div class="stack rise" style="--i:2;gap:10px">
@@ -1137,13 +1149,26 @@
     </div>
   </section>
 
+  <!-- M9a Random.h -->
+  <section class="slide" data-id="randomgen">
+    <h2 class="rise" style="--i:0"><span class="n">RANDOM.H</span>One generator for the whole program</h2>
+    <div style="display:grid;grid-template-columns:720px minmax(0,1fr);gap:26px;margin-top:18px">
+      <div class="rise" style="--i:1"><div class="codeHead"><span>Random.h</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cRandomGen" id="rgnCode"></pre></div>
+      <div class="stack rise" style="--i:2;gap:10px">
+        <div class="stage-box" style="height:300px"><canvas id="rgnCv"></canvas><div class="cap top">GetFloat(): how many land in each tenth of 0 to 1</div></div>
+        <div class="acts"><button class="btn sm" id="rgnSeed">Seed(42)</button><button class="btn sm" id="rgnRand">random_device</button><span class="hint">restart the generator</span></div>
+        <div class="card readout" id="rgnRead" style="font-size:15px;padding:10px 16px"></div>
+        <div class="card tip" id="rgnTip" style="min-height:0;font-size:16px;padding:12px 16px"></div>
+      </div>
+    </div>
+  </section>
   <!-- M9 random in unit sphere -->
   <section class="slide" data-id="randsphere">
     <h2 class="rise" style="--i:0"><span class="n">RANDOM IN UNIT SPHERE</span>Throw darts, keep the ones inside</h2>
     <div style="display:grid;grid-template-columns:720px minmax(0,1fr);gap:26px;margin-top:18px">
       <div class="stack rise" style="--i:1;gap:12px">
-        <div><div class="codeHead"><span>Random.h</span><span class="tag t-y">hover a line</span></div><pre class="src xs" data-code="cRandom" id="rsdCode"></pre></div>
-        <div class="card tip" id="rsdTip" style="min-height:130px;font-size:18px;padding:14px 18px"></div>
+        <div><div class="codeHead"><span>Random.h <span class="muted">· inside namespace Random</span></span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cRandom" id="rsdCode"></pre></div>
+        <div class="card tip" id="rsdTip" style="min-height:110px;font-size:18px;padding:14px 18px"></div>
       </div>
       <div class="stack rise" style="--i:2;gap:10px">
         <div class="stage-box" style="height:460px"><canvas id="rsdCv"></canvas><div class="cap top">a slice: the cube from −1 to +1</div></div>
@@ -1168,7 +1193,7 @@
 
   <!-- M11 reflect -->
   <section class="slide" data-id="reflect">
-    <h2 class="rise" style="--i:0"><span class="n">REFLECT</span>r = v − (n * dot(n, v)) * 2</h2>
+    <h2 class="rise" style="--i:0"><span class="n">GLM::REFLECT</span>r = v − (n * dot(n, v)) * 2</h2>
     <div style="display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:30px;margin-top:20px">
       <div class="stack rise" style="--i:1;gap:12px">
         <div class="eqs" id="rfEqs">
@@ -1186,10 +1211,10 @@
 
   <!-- M12 Metal::Scatter -->
   <section class="slide" data-id="metalscatter">
-    <h2 class="rise" style="--i:0"><span class="n">METAL.H</span>Reflect, then add some fuzz</h2>
+    <h2 class="rise" style="--i:0"><span class="n">METAL::SCATTER</span>Reflect, then add some fuzz</h2>
     <div style="display:grid;grid-template-columns:740px minmax(0,1fr);gap:26px;margin-top:18px">
       <div class="stack rise" style="--i:1;gap:12px">
-        <div><div class="codeHead"><span>Metal.h</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cMetal" id="msCode"></pre></div>
+        <div><div class="codeHead"><span>Material.cpp</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cMetal" id="msCode"></pre></div>
         <div class="card tip" id="msTip" style="min-height:130px;font-size:18px;padding:14px 18px"></div>
       </div>
       <div class="stack rise" style="--i:2;gap:12px">
@@ -1262,7 +1287,7 @@
     <div style="display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:30px;margin-top:20px">
       <div class="stack rise" style="--i:1;gap:14px">
         <p style="font-size:19px;line-height:1.45;color:#d6d3cb">Real glass reflects more at grazing angles: look along a window and it becomes a mirror. The exact equation is big and ugly, so nearly everyone uses <b>Christophe Schlick</b>'s cheap and surprisingly accurate approximation.</p>
-        <div><div class="codeHead"><span>Schlick</span></div><pre class="src xs" data-code="cSchlick"></pre></div>
+        <div><div class="codeHead"><span>Material.cpp</span></div><pre class="src xs" data-code="cSchlick"></pre></div>
         <div class="ctl" style="grid-template-columns:150px 1fr 60px"><span>index (ior)</span><input type="range" id="slI" min="1" max="2.5" step="0.01"><output id="slIO"></output></div>
         <div class="card readout" id="slRead" style="font-size:16px;padding:12px 16px"></div>
       </div>
@@ -1275,9 +1300,9 @@
 
   <!-- M17 Dielectric::Scatter -->
   <section class="slide" data-id="dielscatter">
-    <h2 class="rise" style="--i:0"><span class="n">DIELECTRIC.H</span>Reflect or refract?</h2>
+    <h2 class="rise" style="--i:0"><span class="n">DIELECTRIC::SCATTER</span>Reflect or refract?</h2>
     <div style="display:grid;grid-template-columns:740px minmax(0,1fr);gap:26px;margin-top:18px">
-      <div class="rise" style="--i:1"><div class="codeHead"><span>Dielectric.h</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cDielectric" id="dsCode2"></pre></div>
+      <div class="rise" style="--i:1"><div class="codeHead"><span>Material.cpp</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cDielectric" id="dsCode2"></pre></div>
       <div class="stack rise" style="--i:2;gap:10px">
         <div class="stage-box" style="height:330px"><canvas id="dlCv"></canvas><div class="cap" id="dlCap"></div></div>
         <div class="acts" id="dlBtns"><span class="hint">ior</span><button class="btn sm" data-k="1">1.0</button><button class="btn sm" data-k="1.333">water 1.33</button><button class="btn sm" data-k="1.5">glass 1.5</button><button class="btn sm" data-k="2.42">diamond 2.42</button></div>
@@ -1302,10 +1327,10 @@
 
   <!-- M19 Emissive class + every material -->
   <section class="slide" data-id="emissivecode">
-    <h2 class="rise" style="--i:0"><span class="n">EMISSIVE.H</span>Scatter returns false</h2>
+    <h2 class="rise" style="--i:0"><span class="n">EMISSIVE</span>Scatter returns false</h2>
     <div style="display:grid;grid-template-columns:740px minmax(0,1fr);gap:26px;margin-top:18px">
       <div class="stack rise" style="--i:1;gap:12px">
-        <div><div class="codeHead"><span>Emissive.h</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cEmissive" id="ecCode"></pre></div>
+        <div><div class="codeHead"><span>Material.h</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cEmissive" id="ecCode"></pre></div>
         <div><div class="codeHead"><span>Scene::Trace</span></div><pre class="src xxs" data-code="cEmTrace" id="ecTrace"></pre></div>
         <div class="card tip" id="ecTip" style="min-height:0;font-size:16px;padding:12px 16px"></div>
       </div>
@@ -1737,24 +1762,28 @@ int main(int argc, char* argv[])
 class Material
 {
 public:
-    Material(const glm::vec3& albedo) : m_albedo{ albedo } {}
+    Material() = default;
+    Material(const glm::vec3& albedo) :
+        m_albedo{ albedo }
+    {}
     virtual ~Material() = default;
 
-    // incident: the ray that hit · hit: where, and which way the surface faces
-    // attenuation: how much of each color survives · scattered: the next ray
+    // computes the scattered ray and attenuation color
+    // returns false if no scattered ray is generated
     virtual bool Scatter(const Ray& incident, const HitRecord& hit,
                          glm::vec3& attenuation, Ray& scattered) const = 0;
 
-    // light the material gives off by itself (only Emissive overrides it)
-    virtual glm::vec3 GetEmissive() const { return glm::vec3{ 0 }; }
+    const glm::vec3& GetAlbedo() const { return m_albedo; }
+    virtual glm::vec3 GetEmission() const { return glm::vec3{ 0, 0, 0 }; }
 
 protected:
-    glm::vec3 m_albedo{ 1, 1, 1 };
+    glm::vec3 m_albedo{ 0, 0, 0 }; // surface color
 };</script>
 <script type="text/plain" id="cMatChanges">// Object.h: an object owns a material instead of a color
 std::shared_ptr<Material> m_material;
 
-// Ray.h
+// Ray.h: Material.h includes Ray.h, so only declare Material here
+class Material;
 struct HitRecord
 {
     glm::vec3 point;
@@ -1799,104 +1828,197 @@ scene.AddObject(std::make_unique<Sphere>(
     }
 
     // absorbed (or a light): no bounce
-    return record.material->GetEmissive();
+    return record.material->GetEmission();
 }</script>
 <script type="text/plain" id="cTraceRender">Ray ray = camera.GetRay(uv);
 glm::vec3 color = Trace(ray, 10);   // was: record.color
 framebuffer.SetPixel(x, y, color);</script>
-<script type="text/plain" id="cLambert">class Lambertian : public Material
+<script type="text/plain" id="cMatDeclA">class Lambertian : public Material
 {
 public:
-    Lambertian(const glm::vec3& albedo) : Material{ albedo } {}
+    Lambertian(const glm::vec3& albedo) :
+        Material{ albedo }
+    {}
 
     bool Scatter(const Ray& incident, const HitRecord& hit,
-                 glm::vec3& attenuation, Ray& scattered) const override
-    {
-        // a random direction, more likely near the normal
-        glm::vec3 direction = hit.normal + RandomOnUnitSphere();
-        scattered = Ray{ hit.point, direction };
-        attenuation = m_albedo;
-        return true;
-    }
-};</script>
-<script type="text/plain" id="cRandom">#include <glm/gtx/norm.hpp>   // glm::length2
+                 glm::vec3& attenuation, Ray& scattered) const override;
+};
 
-inline glm::vec3 RandomInUnitSphere()
+class Metal : public Material
 {
-    glm::vec3 p;
-    do
+public:
+    Metal(const glm::vec3& albedo, float fuzz) :
+        Material{ albedo },
+        m_fuzz{ glm::clamp(fuzz, 0.0f, 1.0f) }
+    {}
+
+    bool Scatter(const Ray& incident, const HitRecord& hit,
+                 glm::vec3& attenuation, Ray& scattered) const override;
+
+private:
+    float m_fuzz{ 0.0f };
+};</script>
+<script type="text/plain" id="cMatDeclB">class Dielectric : public Material
+{
+public:
+    Dielectric(const glm::vec3& albedo, float refractiveIndex) :
+        Material{ albedo },
+        m_refractiveIndex{ glm::max(refractiveIndex, 1.0f) }
+    {}
+
+    bool Scatter(const Ray& incident, const HitRecord& hit,
+                 glm::vec3& attenuation, Ray& scattered) const override;
+
+private:
+    float m_refractiveIndex{ 1.0f };
+};</script>
+<script type="text/plain" id="cRandomGen">#pragma once
+
+#include <random>
+#include <glm/glm.hpp>
+
+namespace Random
+{
+    inline std::mt19937& GetGenerator()
     {
-        // a random point in the cube from -1 to 1
-        p = glm::vec3{ random(-1, 1), random(-1, 1), random(-1, 1) };
-    } while (glm::length2(p) >= 1.0f);   // outside? try again
-    return p;
+        static std::mt19937 generator{ std::random_device{}() };
+        return generator;
+    }
+
+    inline void Seed(unsigned int seed)
+    {
+        GetGenerator().seed(seed);
+    }
+
+    // Generate a random float within the specified range
+    inline float GetFloat(float min = 0.0f, float max = 1.0f)
+    {
+        std::uniform_real_distribution<float> distribution(min, max);
+        return distribution(GetGenerator());
+    }
+
+    // generate a vector with random components
+    inline glm::vec3 GetVector(float min, float max)
+    {
+        return glm::vec3{
+            GetFloat(min, max),
+            GetFloat(min, max),
+            GetFloat(min, max)
+        };
+    }</script>
+<script type="text/plain" id="cLambert">bool Lambertian::Scatter(const Ray& incident, const HitRecord& hit,
+                         glm::vec3& attenuation, Ray& scattered) const
+{
+    // set direction from normal + random unit sphere
+    glm::vec3 direction = hit.normal + Random::OnUnitSphere();
+    // prevent a zero-length scattering direction.
+    if (glm::dot(direction, direction) < 0.000001f)
+    {
+        direction = hit.normal;
+    }
+
+    // set scattered ray (bounce ray)
+    scattered.origin = hit.point;
+    scattered.direction = glm::normalize(direction);
+
+    attenuation = m_albedo;
+
+    return true;
+}</script>
+<script type="text/plain" id="cRandom">// generate a random point inside a unit sphere
+inline glm::vec3 InUnitSphere()
+{
+    while (true)
+    {
+        glm::vec3 v = GetVector(-1.0f, 1.0f);
+
+        if (glm::dot(v, v) < 1.0f)
+        {
+            return v;
+        }
+    }
 }
 
-inline glm::vec3 RandomOnUnitSphere()
+// generate a random unit vector
+inline glm::vec3 OnUnitSphere()
 {
-    return glm::normalize(RandomInUnitSphere());
-}</script>
-<script type="text/plain" id="cReflect">inline glm::vec3 Reflect(const glm::vec3& v, const glm::vec3& n)
-{
-    return v - (n * glm::dot(n, v)) * 2.0f;
-}</script>
-<script type="text/plain" id="cMetal">class Metal : public Material
-{
-public:
-    Metal(const glm::vec3& albedo, float fuzz) : Material{ albedo }, m_fuzz{ fuzz } {}
-
-    bool Scatter(const Ray& incident, const HitRecord& hit,
-                 glm::vec3& attenuation, Ray& scattered) const override
+    while (true)
     {
-        glm::vec3 reflected = Reflect(glm::normalize(incident.direction), hit.normal);
-        // fuzz 0 = a mirror, 1 = very rough
-        scattered = Ray{ hit.point, reflected + (RandomOnUnitSphere() * m_fuzz) };
-        attenuation = m_albedo;
-        // fuzz can push the ray under the surface: then it's absorbed
-        return glm::dot(scattered.direction, hit.normal) > 0;
+        glm::vec3 v = InUnitSphere();
+
+        if (glm::dot(v, v) > 0.00000001f)
+        {
+            return glm::normalize(v);
+        }
+    }
+}</script>
+<script type="text/plain" id="cReflect">// what glm::reflect(v, n) returns
+glm::vec3 r = v - (n * glm::dot(n, v)) * 2.0f;</script>
+<script type="text/plain" id="cMetal">bool Metal::Scatter(const Ray& incident, const HitRecord& hit,
+                    glm::vec3& attenuation, Ray& scattered) const
+{
+    // calculate the perfect reflection vector
+    glm::vec3 reflected = glm::reflect(glm::normalize(incident.direction), hit.normal);
+
+    // set scattered ray from reflected ray + random point on sphere * fuzz
+    // (fuzz = 0 no randomness, fuzz = 1 random reflected)
+    // a mirror has a fuzz value of 0 and a diffused metal surface a higher value
+    glm::vec3 direction = reflected + Random::OnUnitSphere() * m_fuzz;
+
+    // prevent a zero-length scattering direction
+    if (glm::dot(direction, direction) < 0.000001f)
+    {
+        direction = reflected;
     }
 
-private:
-    float m_fuzz{ 0 };
-};</script>
-<script type="text/plain" id="cSchlick">// reflectance at this angle (Schlick, 1994)
-inline float Schlick(float cosine, float ior)
-{
-    float r0 = (1 - ior) / (1 + ior);
-    r0 = r0 * r0;   // reflectance looking straight on
-    return r0 + (1 - r0) * std::pow(1 - cosine, 5.0f);
+    scattered.origin = hit.point;
+    scattered.direction = glm::normalize(direction);
+
+    attenuation = m_albedo;
+
+    // check that reflected ray is going away from surface normal (dot product > 0)
+    return glm::dot(scattered.direction, hit.normal) > 0;
 }</script>
-<script type="text/plain" id="cDielectric">class Dielectric : public Material
+<script type="text/plain" id="cSchlick">// Schlick's approximation for Fresnel reflectance
+static float Reflectance(float cosine, float refractionRatio) {
+    float r0 = (1.0f - refractionRatio) / (1.0f + refractionRatio);
+    r0 = r0 * r0;
+    return r0 + (1.0f - r0) * glm::pow((1.0f - cosine), 5.0f);
+}</script>
+<script type="text/plain" id="cDielectric">bool Dielectric::Scatter(const Ray& incident, const HitRecord& hit,
+                         glm::vec3& attenuation, Ray& scattered) const
 {
-public:
-    Dielectric(const glm::vec3& albedo, float ior) : Material{ albedo }, m_ior{ ior } {}
+    glm::vec3 direction = glm::normalize(incident.direction);
+    // determine whether the ray is entering or exiting
+    // (< 0 means the vectors point in opposite directions)
+    bool frontFace = glm::dot(direction, hit.normal) < 0.0f;
+    // flip the normal if hitting back face
+    glm::vec3 normal = frontFace ? hit.normal : -hit.normal;
+    float refractionRatio = frontFace ? 1.0f / m_refractiveIndex : m_refractiveIndex;
 
-    bool Scatter(const Ray& incident, const HitRecord& hit,
-                 glm::vec3& attenuation, Ray& scattered) const override
+    // calculate the cosine and sine of the incident angle
+    float cosTheta = glm::clamp(glm::dot(-direction, normal), 0.0f, 1.0f);
+    float sinTheta = glm::sqrt(1.0f - cosTheta * cosTheta);
+
+    // determine whether refraction is possible
+    bool cannotRefract = refractionRatio * sinTheta > 1.0f;
+
+    glm::vec3 scatterDirection;
+    // reflect or refract based on the material properties
+    if (cannotRefract || Reflectance(cosTheta, refractionRatio) > Random::GetFloat())
     {
-        glm::vec3 v = glm::normalize(incident.direction);
-        // entering (against the normal) or leaving the object?
-        bool entering = glm::dot(v, hit.normal) < 0;
-        glm::vec3 normal = entering ? hit.normal : -hit.normal;
-        float eta = entering ? (1.0f / m_ior) : m_ior;   // n1 / n2
-
-        float cosine = std::min(glm::dot(-v, normal), 1.0f);
-        float sine = std::sqrt(1.0f - cosine * cosine);
-
-        // Snell has no answer: total internal reflection
-        bool cannotRefract = eta * sine > 1.0f;
-        if (cannotRefract || Schlick(cosine, eta) > random01())
-            scattered = Ray{ hit.point, Reflect(v, normal) };
-        else
-            scattered = Ray{ hit.point, glm::refract(v, normal, eta) };
-
-        attenuation = m_albedo;
-        return true;
+        scatterDirection = glm::reflect(direction, normal);
+    }
+    else
+    {
+        scatterDirection = glm::refract(direction, normal, refractionRatio);
     }
 
-private:
-    float m_ior{ 1.5f };
-};</script>
+    scattered.origin = hit.point;
+    scattered.direction = scatterDirection;
+    attenuation = m_albedo;
+    return true;
+}</script>
 <script type="text/plain" id="cEmissive">class Emissive : public Material
 {
 public:
@@ -1905,14 +2027,14 @@ public:
         m_intensity{ intensity }
     {}
 
-    // a light doesn't bounce the ray: the path ends here
+    // ray that hits emissive material isn't scattered (gets absorbed)
     bool Scatter(const Ray& incident, const HitRecord& hit,
-                 glm::vec3& attenuation, Ray& scattered) const override { return false; }
+                 glm::vec3& color, Ray& scattered) const override { return false; }
 
-    glm::vec3 GetEmissive() const override { return m_albedo * m_intensity; }
+    glm::vec3 GetEmission() const override { return m_albedo * m_intensity; }
 
 private:
-    float m_intensity{ 1 };
+    float m_intensity{ 1.0f };
 };</script>
 <script type="text/plain" id="cEmTrace">if (record.material->Scatter(ray, record, attenuation, scattered))
 {
@@ -1921,7 +2043,7 @@ private:
 
 // Scatter returned false: an Emissive returns its light,
 // anything else (a metal ray under the surface) returns black
-return record.material->GetEmissive();</script>
+return record.material->GetEmission();</script>
 
 <script>{{APP}}</script>
 </body>
