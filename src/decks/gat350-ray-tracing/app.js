@@ -1711,16 +1711,16 @@ A.diffuse=(()=>{ const cv=$("dfCv"), pt=ptView(cv), SKY={blue:[[.5,.7,1],[1,1,1]
     tick(){ pt.tick({spheres:[{c:[0,1,0],r:1,alb:[.85,.85,.85],m:0}],chk:0,skyTop:SKY[sky][0],skyBot:SKY[sky][1]}); $("dfCap").textContent="white diffuse sphere · "+sppTxt(pt.frame); } }; })();
 
 /* ---------- Lambertian reflectance: more rays near the normal ---------- */
-A.lambert=(()=>{ const cv=$("lbCv"); let rays=[], R=srand(5), last="";
-  function add(n){ for(let i=0;i<n&&rays.length<3000;i++){ const z=R()*2-1, a=R()*6.2831853, s=Math.sqrt(1-z*z), d=V3.norm([s*Math.cos(a),1+s*Math.sin(a),z]); rays.push(d); } }
-  $("lbOne").onclick=()=>add(1); $("lbMany").onclick=()=>add(100); $("lbClr").onclick=()=>{ rays=[]; R=srand(5); };
-  return { enter(){ rays=[]; R=srand(5); last=""; },
-    tick(){ if(rays.length<300) add(2);
+A.lambert=(()=>{ const cv=$("lbCv"), MAX=3000, POOL=[], R=srand(5); let rays=[], last="";
+  for(let i=0;i<MAX;i++){ const z=R()*2-1, a=R()*6.2831853, s=Math.sqrt(1-z*z); POOL.push(V3.norm([s*Math.cos(a),1+s*Math.sin(a),z])); }
+  const toN=v=>{ const n=Math.pow(MAX,v), q=n>=1000?100:n>=100?10:1; return Math.max(1,Math.round(n/q)*q); }, sl=slider("lbN",v=>comma(toN(v)),v=>{ rays=POOL.slice(0,toN(v)); });
+  return { enter(){ sl.set(Math.log(300)/Math.log(MAX)); last=""; },
+    tick(){
       fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
       const p=[W/2,H*.82], Rl=Math.min(W*.42,H*.68);
       [30,60].forEach(deg=>{ const a=deg*Math.PI/180; [-1,1].forEach(sg=>{ x.setLineDash([4,6]); x.strokeStyle="#3a3a42"; x.lineWidth=1.5; x.beginPath(); x.moveTo(...p); x.lineTo(p[0]+sg*Math.sin(a)*Rl*1.05,p[1]-Math.cos(a)*Rl*1.05); x.stroke(); x.setLineDash([]); });
         label(x,deg+"°",p[0]+Math.sin(a)*Rl*1.1,p[1]-Math.cos(a)*Rl*1.1,MUTE,13,"left"); });
-      x.strokeStyle="rgba(255,194,14,.2)"; x.lineWidth=1.5; rays.forEach(d=>{ x.beginPath(); x.moveTo(...p); x.lineTo(p[0]+d[0]*Rl,p[1]-d[1]*Rl); x.stroke(); });
+      x.strokeStyle=`rgba(255,194,14,${Math.min(.9,Math.max(.15,3/Math.sqrt(rays.length))).toFixed(3)})`; x.lineWidth=rays.length<30?2.5:1.5; rays.forEach(d=>{ x.beginPath(); x.moveTo(...p); x.lineTo(p[0]+d[0]*Rl,p[1]-d[1]*Rl); x.stroke(); });
       x.strokeStyle="#9b988f"; x.lineWidth=3; x.beginPath(); x.moveTo(30,p[1]); x.lineTo(W-30,p[1]); x.stroke();
       arrow2d(x,p[0],p[1],p[0],p[1]-Rl*.35,GREEN,3.5,13); label(x,"normal",p[0]+10,p[1]-Rl*.35+4,GREEN,15); dot(x,...p,6,INK);
       const n=rays.length, pc=c=>n?Math.round(rays.filter(d=>d[1]>Math.cos(c*Math.PI/180)).length/n*100):0;
