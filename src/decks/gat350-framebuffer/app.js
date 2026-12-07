@@ -223,20 +223,20 @@ const SRC={
   copyF:`in vec2 vUV; uniform sampler2D uTex; out vec4 o; void main(){ o=texture(uTex,vUV); }`,
   // the same effects, bit for bit, as postprocess.frag.hlsl on the slide
   postF:`in vec2 vUV; uniform sampler2D uScene; uniform int uFx; uniform float uTime, uSplit, uPx; uniform vec2 uRes; uniform vec3 uTint; out vec4 o;
-    float rnd(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+    float rnd(vec2 p){ vec3 p3=fract(vec3(p.xyx)*.1031); p3+=dot(p3,p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
     void main(){
       if(uSplit>=0. && vUV.x<uSplit){ o=texture(uScene,vUV); return; }
       vec2 uv=vUV;
-      if((uFx&256)!=0) uv.x+=sin(uv.y*40.+uTime*4.)*.006;
-      if((uFx&128)!=0) uv=(floor(uv*uRes/8.)+.5)*8./uRes;
+      if((uFx&128)!=0) uv=floor(uv*100.)/100.;
+      if((uFx&256)!=0) uv.x+=sin(uTime+uv.y*40.)*.01;
       vec3 c=texture(uScene,uv).rgb;
       if((uFx&1)!=0) c=vec3(dot(c,vec3(.299,.587,.114)));
       if((uFx&2)!=0) c=1.-c;
       if((uFx&4)!=0) c*=uTint;
-      if((uFx&64)!=0) c=floor(c*4.+.5)/4.;
-      if((uFx&8)!=0) c+=(rnd(floor(gl_FragCoord.xy/uPx)+fract(uTime*7.31)*91.)-.5)*.25;
+      if((uFx&64)!=0) c=floor(c*3.+.5)/3.;
+      if((uFx&8)!=0) c+=(rnd(floor(gl_FragCoord.xy/uPx)+.5+uTime)-.5)*.25;
       if((uFx&16)!=0) c*= mod(floor(gl_FragCoord.y/uPx),3.)<1. ? .75 : 1.;
-      if((uFx&32)!=0) c*=smoothstep(.85,.35,distance(vUV,vec2(.5)));
+      if((uFx&32)!=0) c*=1.-smoothstep(.3,.8,distance(uv,vec2(.5)));
       o=vec4(c,1.); }`
 };
 if(GL){
@@ -290,14 +290,14 @@ function postFrame(cv,fx,split,t){
 }
 const FX=[["grayscale",1],["invert",2],["tint",4],["grain",8],["scanline",16],["vignette",32],["posterize",64],["pixelate",128],["wave",256]];
 const FXTIP={
-  grayscale:`<span class="k">grayscale</span>Replace the color with its <b>brightness</b>. Green counts most, blue least: <code>dot(c, (0.299, 0.587, 0.114))</code>.`,
-  invert:`<span class="k">invert</span>Flip every channel: <code>1.0 − c</code>. Black becomes white, blue becomes orange.`,
-  tint:`<span class="k">tint</span>Multiply by a color. Here a warm <code>Tint</code> from the cbuffer. With grayscale it makes <b>sepia</b>.`,
-  grain:`<span class="k">grain</span>Add a little <b>random</b> noise per pixel that changes every frame, like film grain.`,
-  scanline:`<span class="k">scanline</span>Darken every third row of pixels, like an old <b>CRT</b> screen.`,
+  grayscale:`<span class="k">grayscale</span>Replace the color with its <b>brightness</b>. Green looks brightest to us and blue darkest, so they get different weights: <code>dot(color, (0.299, 0.587, 0.114))</code>.`,
+  invert:`<span class="k">invert</span>Flip every channel: <code>1 − color</code>. Black becomes white, blue becomes orange.`,
+  tint:`<span class="k">tint</span>Multiply by a color: the material's <code>baseColor</code>, here a warm orange. With grayscale it makes <b>sepia</b>.`,
+  grain:`<span class="k">grain</span>Add a little <b>random</b> noise to every pixel, different every frame, like film grain.`,
+  scanline:`<span class="k">scanline</span>Darken one row of pixels out of every 3, like an old <b>CRT</b> screen.`,
   vignette:`<span class="k">vignette</span>Darken toward the corners, based on the <b>distance from the center</b> of the screen.`,
-  posterize:`<span class="k">posterize</span>Round each channel to a few levels. Smooth gradients turn into <b>bands</b>, like a poster.`,
-  pixelate:`<span class="k">pixelate</span>Snap the <b>UV</b> to an 8×8 block before sampling, so a block of pixels reads one texel.`,
+  posterize:`<span class="k">posterize</span>Round each channel to a few <b>levels</b> (here 4). Smooth gradients turn into bands, like a poster.`,
+  pixelate:`<span class="k">pixelate</span>Snap the <b>UV</b> to a 100 × 100 grid before sampling, so a whole block of pixels reads the same texel.`,
   wave:`<span class="k">wave</span>Shift the <b>UV</b> sideways with a sine wave that moves over time, like heat haze or water.`
 };
 
@@ -716,17 +716,89 @@ A.post=(()=>{ const cv=$("poCv"), box=$("poFx"); let fx=1, split=.5, drag=false,
     tick(dt){ t+=dt/1000; postFrame(cv,fx,split,t); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight, sx=W*split;
       x.fillStyle=Y; x.fillRect(sx-1.5,0,3,H); dot(x,sx,H/2,14,Y); label(x,"⇔",sx,H/2+6,"#121214",17,"center"); } }; })();
 
-/* ---------- post-process shader: stack effects with bit flags ---------- */
-A.postcode=(()=>{ const cv=$("pcCv"), box=$("pcFx"), pre=$("pcCode"); let fx=1|32, t=0;
-  const LN={grayscale:25,invert:26,tint:27,grain:29,scanline:30,vignette:31,posterize:28,pixelate:22,wave:21};
-  box.innerHTML=FX.map(([n,b])=>`<button class="btn sm" data-b="${b}" data-n="${n}">${n}</button>`).join("");
-  const btns=[...box.children];
-  btns.forEach(b=>b.onclick=()=>{ fx^=+b.dataset.b; sync(b.dataset.n); });
-  const IDLE=`<span class="k">C++ side</span>Fill the cbuffer each frame with <code>SDL_PushGPUFragmentUniformData(cmd, 0, &amp;post, sizeof(post))</code>, then draw the full-screen triangle: <code>SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0)</code>.`;
-  function sync(last){ btns.forEach(b=>b.classList.toggle("on",!!(fx&+b.dataset.b)));
-    const on=FX.filter(f=>fx&f[1]); hlLines(pre,on.length?[[3,12],...on.map(f=>[LN[f[0]],LN[f[0]]])]:[]);
-    $("pcTip").innerHTML=last&&(fx&FX.find(f=>f[0]===last)[1])?FXTIP[last]:IDLE;
-    $("pcCap").textContent=`Effects = ${on.length?on.map(f=>f[0].toUpperCase()).join(" | ")+" = "+fx:"0"}`; }
+/* ---------- post-process shader: one snippet per effect ---------- */
+const SAMPLE="float3 color = base_texture.Sample(base_sampler, uv).rgb;";
+const SNIP={
+  grayscale:{c:[SAMPLE,"","// grayscale: replace the color with its brightness","color = dot(color, float3(0.299, 0.587, 0.114));"],hl:[3,4],
+    tip:`<span class="k">dot product</span><code>0.299·r + 0.587·g + 0.114·b</code>: one number, the brightness. Assigning a float to a <code>float3</code> copies it into r, g and b, so the color turns gray.`},
+  invert:{c:[SAMPLE,"","// invert: flip every channel","color = float3(1, 1, 1) - color;"],hl:[3,4],
+    tip:`<span class="k">1 − color</span>Each channel runs from 0 to 1, so subtracting from 1 flips it: 0.2 becomes 0.8. Black ↔ white, blue ↔ orange.`},
+  tint:{c:[SAMPLE,"","// tint: multiply by the material color","color *= material.baseColor.rgb;"],hl:[3,4],
+    tip:`<span class="k">multiply</span>Multiplying can only keep or remove light. A <code>baseColor</code> of (1, 0.82, 0.55) keeps all the red and cuts the blue: warm. White (1, 1, 1) changes nothing.`},
+  grain:{c:[SAMPLE,"","// grain: a random value per pixel, new every frame","float noise = Random(input.position.xy + frame.time);","color += (noise - 0.5) * 0.25;"],hl:[3,5],
+    tip:`<span class="k">noise − 0.5</span><code>Random</code> gives 0 to 1. Subtracting 0.5 centers it on 0, so pixels get brighter <b>or</b> darker; 0.25 sets the strength. <code>frame.time</code> makes it change every frame. Next slide: how Random works.`},
+  scanline:{c:[SAMPLE,"","// scanline: darken one row of pixels out of every 3","if (fmod(input.position.y, 3.0) < 1.0)","    color *= 0.75;"],hl:[3,5],
+    tip:`<span class="k">SV_Position</span><code>input.position</code> is the pixel's position on screen, in <b>pixels</b>. <code>fmod(y, 3)</code> counts 0, 1, 2, 0, 1, 2… down the screen; every row that lands on 0 is darkened.`},
+  vignette:{c:[SAMPLE,"","// vignette: darker the farther from the center","float d = distance(uv, float2(0.5, 0.5));","color *= 1.0 - smoothstep(0.3, 0.8, d);"],hl:[3,5],
+    tip:`<span class="k">smoothstep(0.3, 0.8, d)</span>0 inside a distance of 0.3, 1 beyond 0.8, a smooth curve between. <code>1 −</code> that keeps the middle bright and fades the corners (a corner is about 0.71 from the center).`},
+  posterize:{c:[SAMPLE,"","// posterize: round each channel to a few levels","float levels = max(2.0, (float) material.iparams[1]);","color = floor(color * (levels - 1.0) + 0.5) / (levels - 1.0);"],hl:[3,5],
+    tip:`<span class="k">round to levels</span>With 4 levels each channel can only be 0, ⅓, ⅔ or 1. Scale up by 3, round with <code>floor(x + 0.5)</code>, scale back down. <code>max</code> keeps at least 2 levels (and no divide by zero).`},
+  pixelate:{c:["float2 uv = input.texcoord;","","// pixelate: snap the uv to a 100 x 100 grid of blocks","uv = floor(uv * 100.0) / 100.0;","",SAMPLE],hl:[3,4],
+    tip:`<span class="k">before Sample</span>This one changes <b>where</b> we read, not the color. Every uv inside a block rounds down to the same corner, so the whole block shows one texel.`},
+  wave:{c:["float2 uv = input.texcoord;","","// wave: shift each row sideways with a moving sine wave","uv.x += sin(frame.time + uv.y * 40.0) * 0.01;","",SAMPLE],hl:[3,4],
+    tip:`<span class="k">sin(time + uv.y · 40)</span>Each row gets a different sideways shift: 40 sets how many waves fit on the screen, 0.01 how far they push, and <code>frame.time</code> makes them roll.`}
+};
+A.postcode=(()=>{ const cv=$("pcCv"), box=$("pcFx"), pre=$("pcCode"); let fx="grayscale", t=0;
+  box.innerHTML=FX.map(([n])=>`<button class="btn sm" data-n="${n}">${n}</button>`).join("");
+  const btns=[...box.children]; btns.forEach(b=>b.onclick=()=>{ fx=b.dataset.n; sync(); });
+  function sync(){ const s=SNIP[fx], uvFx=fx==="pixelate"||fx==="wave";
+    btns.forEach(b=>b.classList.toggle("on",b.dataset.n===fx));
+    setCode(pre,s.c.join("\n")); hlLines(pre,[s.hl]); $("pcTip").innerHTML=s.tip; $("pcCap").textContent=fx;
+    $("pcWhere").innerHTML=uvFx?`<b class="y">uv effect:</b> runs <b>before</b> the texture is sampled. It moves where each pixel reads from.`:`<b class="y">color effect:</b> runs <b>after</b> the texture is sampled. It changes the color each pixel already has.`; }
+  return { enter(){ fx="grayscale"; sync(); }, tick(dt){ t+=dt/1000; postFrame(cv,FX.find(f=>f[0]===fx)[1],-1,t); } }; })();
+
+/* ---------- random numbers: hash the pixel position ---------- */
+const f32=Math.fround, frac=x=>x-Math.floor(x);
+function hashSteps(px,py){
+  const p3=[frac(f32(px*.1031)),frac(f32(py*.1031)),frac(f32(px*.1031))].map(f32);
+  const d=f32(p3[0]*(p3[1]+33.33)+p3[1]*(p3[2]+33.33)+p3[2]*(p3[0]+33.33));
+  const q=p3.map(v=>f32(v+d)), r=frac(f32((q[0]+q[1])*q[2]));
+  return {p3,d,q,r};
+}
+A.hash=(()=>{ const cv=$("hsCv"), tip=$("hsTip"); let useT=false, t=0, hov=[37,21], last="";
+  const IDLE="Hover a line. A GPU has no <code>rand()</code>: every pixel runs at the same time, with no shared state. So we <b>scramble the input</b> into a number that <i>looks</i> random.";
+  codeTips($("hsCode"),tip,[
+    [1,2,"<span class='k'>pseudo-random</span>Not really random: a <b>hash</b>. The same <code>p</code> always gives the same value, but neighbors give very different ones. This one is Dave Hoskins' <i>Hash without Sine</i>, which gives the same answer on every GPU."],
+    [4,5,"<span class='k'>scramble</span><code>p.xyx</code> makes three values from two. Multiplying by 0.1031 and keeping only the <code>frac</code> (the part after the decimal point) throws away the whole part."],
+    [7,8,"<span class='k'>mix</span>The dot product adds every component times another one, so changing x changes all three. 33.33 keeps small values from multiplying down to 0."],
+    [10,11,"<span class='k'>combine</span>Multiply the parts together and keep the fraction: a value from 0 up to (not including) 1."]],IDLE);
+  codeTips($("hsUse"),tip,[
+    [1,1,"<span class='k'>the input</span><code>input.position.xy</code> is different for every pixel. Adding <code>frame.time</code> changes the input every frame, so the grain moves. Try the button."],
+    [2,2,"<span class='k'>−0.5, ×0.25</span>Center the noise on 0 and shrink it: each pixel is nudged at most 0.125 brighter or darker."]],IDLE);
+  const cell=()=>Math.max(6,Math.round(cv.offsetWidth/64));
+  cv.addEventListener("pointermove",e=>{ const [mx,my]=localXY(e,cv), s=cell(); hov=[Math.floor(mx/s),Math.floor(my/s)]; });
+  $("hsTime").onclick=()=>{ useT=!useT; $("hsTime").classList.toggle("on",useT); $("hsTime").textContent="+ frame.time: "+(useT?"on":"off"); };
+  const v3=a=>`(${a.map(v=>v.toFixed(3)).join(", ")})`;
+  return { enter(){ useT=false; $("hsTime").classList.remove("on"); $("hsTime").textContent="+ frame.time: off"; tip.innerHTML=IDLE; last=""; },
+    tick(dt){ if(useT) t+=dt/1000; const tt=useT?Math.floor(t*30)/30:0;
+      fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight, s=cell(), nx=Math.ceil(W/s), ny=Math.ceil(H/s);
+      for(let j=0;j<ny;j++) for(let i=0;i<nx;i++){ const v=Math.round(hashSteps(i+.5+tt,j+.5+tt).r*255); x.fillStyle=`rgb(${v},${v},${v})`; x.fillRect(i*s,j*s,s,s); }
+      const [hi,hj]=hov; x.strokeStyle=Y; x.lineWidth=3; x.strokeRect(hi*s-1.5,hj*s-1.5,s+3,s+3);
+      const px=hi+.5+tt, py=hj+.5+tt, k=hashSteps(px,py);
+      const row=(a,b)=>`<div style="display:grid;grid-template-columns:220px 1fr"><span>${a}</span><span>${b}</span></div>`;
+      const html=row("p",`<b>(${px.toFixed(2)}, ${py.toFixed(2)})</b>`)+row("frac(p.xyx · 0.1031)",v3(k.p3))+row("+ dot(…) = + "+k.d.toFixed(2),v3(k.q))+row("frac((x + y) · z)",`<b>${k.r.toFixed(4)}</b>`);
+      if(html!==last){ $("hsRead").innerHTML=html; last=html; } } }; })();
+
+/* ---------- bit flags: postprocess.hlsli ---------- */
+A.bitflags=(()=>{ const cv=$("flgCv"), box=$("flgFx"), pre=$("flgCode"), tip=$("flgTip"); let fx=1|32, t=0;
+  const LN={pixelate:[8,8],wave:[9,9],grayscale:[13,13],invert:[14,14],tint:[15,15],posterize:[16,20],grain:[21,22],scanline:[23,23],vignette:[24,25]};
+  const IDLE="Hover a line, or switch effects on and off. Each effect owns one <b>bit</b>, so any mix fits in one <code>uint</code>.";
+  codeTips($("flgHlsli"),tip,[
+    [1,1,"<span class='k'>#pragma once</span>The file is only included once, even if two shaders include it."],
+    [3,6,"<span class='k'>powers of two</span>1, 2, 4, 8… each has exactly <b>one</b> bit set. Add them up and every combination gives a different number. <code>static const</code> makes them compile-time constants, not uniforms."]],IDLE);
+  codeTips(pre,tip,[
+    [1,1,"<span class='k'>#include</span>The fragment shader gets the flag names. Your C++ code needs the same values (an <code>enum</code> with the same numbers)."],
+    [5,5,"<span class='k'>iparams[0]</span>The material's first integer parameter holds the flags. C++ sets it: <code>material.iparams[0] = GRAYSCALE | VIGNETTE;</code>"],
+    [8,9,"<span class='k'>uv effects first</span>They change where we sample, so they must run before <code>Sample</code>."],
+    [13,13,"<span class='k'>effects &amp; GRAYSCALE</span>Bitwise AND keeps only the GRAYSCALE bit. Nonzero means it was set: the <code>if</code> runs."],
+    [16,20,"<span class='k'>iparams[1]</span>Posterize reads its number of levels from the next slot, because slot 0 is taken by the flags."],
+    [23,23,"<span class='k'>(effects &amp; SCANLINE) &amp;&amp; …</span>Test the flag <b>and</b> the row. The parentheses make the order obvious: check the bit first, then combine with <code>&amp;&amp;</code>."]],IDLE);
+  box.innerHTML=FX.map(([n,b])=>`<button class="btn sm" data-b="${b}" data-n="${n}" style="padding:7px 6px;font-size:15px">${n}</button>`).join("");
+  const btns=[...box.children]; btns.forEach(b=>b.onclick=()=>{ fx^=+b.dataset.b; sync(); });
+  function sync(){ btns.forEach(b=>b.classList.toggle("on",!!(fx&+b.dataset.b)));
+    const on=FX.filter(f=>fx&f[1]); hlLines(pre,[[5,5],...on.map(f=>LN[f[0]])]);
+    const bits=[...Array(9)].map((_,i)=>{ const b=1<<(8-i); return `<span style="color:${fx&b?"var(--y)":"#55555e"};font-weight:${fx&b?700:400}">${fx&b?1:0}</span>`; }).join("");
+    $("flgRead").innerHTML=`<div>iparams[0] = <b>${on.length?on.map(f=>f[0].toUpperCase()).join(" | "):"0"}</b></div><div>= ${on.length?on.map(f=>f[1]).join(" + ")+" = <b>"+fx+"</b>":"<b>0</b>"}</div><div>binary <span style="letter-spacing:3px">${bits}</span> <span class="muted" style="font-size:13px">(WAVE … GRAYSCALE)</span></div>`; }
   return { enter(){ fx=1|32; sync(); }, tick(dt){ t+=dt/1000; postFrame(cv,fx,-1,t); } }; })();
 
 /* ---------- navigation ---------- */

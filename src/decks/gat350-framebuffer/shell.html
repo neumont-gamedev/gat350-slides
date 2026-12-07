@@ -580,18 +580,52 @@
     </div>
   </section>
 
-  <!-- 26 post shader -->
+  <!-- 26 post shader: one snippet per effect -->
   <section class="slide" data-id="postcode">
-    <h2 class="rise" style="--i:0"><span class="n">HLSL · POST-PROCESS SHADER</span>One shader, many effects</h2>
-    <div style="display:grid;grid-template-columns:1.3fr .7fr;gap:24px;margin-top:14px">
-      <div class="rise" style="--i:1">
-        <div class="codeHead"><span>postprocess.frag.hlsl</span><span class="tag t-blue">SDL_shadercross</span></div>
-        <pre class="src xxs" data-code="hPost" id="pcCode"></pre>
+    <h2 class="rise" style="--i:0"><span class="n">HLSL · POST-PROCESS SHADER</span>Each effect is a line or two</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;margin-top:16px">
+      <div class="stack rise" style="--i:1;gap:14px">
+        <div><div class="codeHead"><span id="pcFile">postprocess.frag.hlsl</span><span class="tag t-blue">SDL_shadercross</span></div><pre class="src sm" id="pcCode"></pre></div>
+        <div class="card tip" id="pcTip" style="min-height:150px;font-size:18px;padding:16px 20px"></div>
+        <div class="card" style="padding:12px 18px;font-size:16px;color:#c9c6be" id="pcWhere"></div>
       </div>
       <div class="stack rise" style="--i:2;gap:12px">
-        <div class="stage-box" style="height:250px"><canvas id="pcCv"></canvas><div class="cap top" id="pcCap"></div></div>
-        <div class="fxBtns" id="pcFx" style="grid-template-columns:repeat(3,1fr)"></div>
-        <div class="card tip" id="pcTip" style="min-height:130px;font-size:17px;padding:14px 18px"></div>
+        <div class="stage-box" style="height:420px"><canvas id="pcCv"></canvas><div class="cap" id="pcCap"></div></div>
+        <div class="fxBtns" id="pcFx"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 27 random: a hash of the pixel position -->
+  <section class="slide" data-id="hash">
+    <h2 class="rise" style="--i:0"><span class="n">RANDOM NUMBERS ON THE GPU</span>No rand(): hash the pixel position</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:28px;margin-top:16px">
+      <div class="stack rise" style="--i:1;gap:12px">
+        <div><div class="codeHead"><span>postprocess.frag.hlsl</span><span class="tag t-y">hover a line</span></div><pre class="src xs" data-code="hRandom" id="hsCode"></pre></div>
+        <div><div class="codeHead"><span>grain</span></div><pre class="src xs" data-code="hRandomUse" id="hsUse"></pre></div>
+        <div class="card tip" id="hsTip" style="min-height:112px;font-size:17px;padding:14px 18px"></div>
+      </div>
+      <div class="stack rise" style="--i:2;gap:10px">
+        <div class="stage-box" style="height:360px;cursor:crosshair"><canvas id="hsCv"></canvas><div class="cap top" id="hsCap">Random(position): one value per pixel · hover a pixel</div></div>
+        <div class="acts"><button class="btn sm" id="hsTime">+ frame.time: off</button><span class="hint">the same input always gives the same output</span></div>
+        <div class="card readout" id="hsRead" style="font-size:15px;line-height:1.55;padding:12px 16px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 28 bit flags: postprocess.hlsli -->
+  <section class="slide" data-id="bitflags">
+    <h2 class="rise" style="--i:0"><span class="n">POSTPROCESS.HLSLI · BIT FLAGS</span>One uint turns on any mix of effects</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:26px;margin-top:16px">
+      <div class="stack rise" style="--i:1;gap:12px">
+        <div><div class="codeHead"><span>postprocess.frag.hlsl</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="hFlagMain" id="flgCode"></pre></div>
+        <div class="card tip" id="flgTip" style="min-height:0;font-size:16px;padding:12px 16px"></div>
+      </div>
+      <div class="stack rise" style="--i:2;gap:10px">
+        <div><div class="codeHead"><span>postprocess.hlsli</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="hFlags" id="flgHlsli" style="font-size:12px"></pre></div>
+        <div class="stage-box" style="height:165px"><canvas id="flgCv"></canvas></div>
+        <div class="fxBtns" id="flgFx"></div>
+        <div class="card readout" id="flgRead" style="font-size:15px;line-height:1.5;padding:12px 16px"></div>
       </div>
     </div>
   </section>
@@ -781,38 +815,53 @@ target.Create(device, 512, 512);
 SDL_GPURenderPass* pass = target.Begin(cmd);
 // ... draw
 SDL_EndGPURenderPass(pass);</script>
-<script type="text/plain" id="hPost">Texture2D<float4> Screen  : register(t0, space2);
-SamplerState      Sampler : register(s0, space2);
-cbuffer PostProcess : register(b0, space3)
-{
-    uint   Effects;          // one bit per effect
-    float  Time;
-    float2 Resolution;
-    float3 Tint;
-};
-static const uint GRAYSCALE = 1,  INVERT   = 2,  TINT      = 4,
-                  GRAIN     = 8,  SCANLINE = 16, VIGNETTE  = 32,
-                  POSTERIZE = 64, PIXELATE = 128, WAVE     = 256;
+<script type="text/plain" id="hRandom">// generate a pseudo-random value in the range [0, 1) from a 2D coordinate
 float Random(float2 p)
 {
-    return frac(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453);
-}
-struct Input { float4 Position : SV_Position; float2 TexCoord : TEXCOORD0; };
+    // expand the input to three components and scramble the values.
+    float3 p3 = frac(float3(p.xyx) * 0.1031);
+
+    // mix the components to reduce repeating patterns.
+    p3 += dot(p3, p3.yzx + 33.33);
+
+    // combine the components and return the fractional part.
+    return frac((p3.x + p3.y) * p3.z);
+}</script>
+<script type="text/plain" id="hRandomUse">float noise = Random(input.position.xy + frame.time);
+color += (noise - 0.5) * 0.25;</script>
+<script type="text/plain" id="hFlags">#pragma once
+
+// one bit per effect (material.iparams[0] holds the flags)
+static const uint GRAYSCALE = 1,  INVERT   = 2,  TINT      = 4,
+                  GRAIN     = 8,  SCANLINE = 16, VIGNETTE  = 32,
+                  POSTERIZE = 64, PIXELATE = 128, WAVE     = 256;</script>
+<script type="text/plain" id="hFlagMain">#include "postprocess.hlsli"
+
 float4 main(Input input) : SV_Target0
 {
-    float2 uv = input.TexCoord;
-    if (Effects & WAVE)      uv.x += sin(uv.y * 40.0 + Time * 4.0) * 0.006;
-    if (Effects & PIXELATE)  uv = floor(uv * Resolution / 8.0) * 8.0 / Resolution;
-    float3 c = Screen.Sample(Sampler, uv).rgb;
+    uint effects = material.iparams[0];
+    float2 uv = input.texcoord;
 
-    if (Effects & GRAYSCALE) c = dot(c, float3(0.299, 0.587, 0.114));
-    if (Effects & INVERT)    c = 1.0 - c;
-    if (Effects & TINT)      c *= Tint;
-    if (Effects & POSTERIZE) c = floor(c * 4.0 + 0.5) / 4.0;
-    if (Effects & GRAIN)     c += (Random(input.Position.xy + Time) - 0.5) * 0.25;
-    if (Effects & SCANLINE)  c *= ((uint)input.Position.y % 3 == 0) ? 0.75 : 1.0;
-    if (Effects & VIGNETTE)  c *= smoothstep(0.85, 0.35, distance(input.TexCoord, 0.5));
-    return float4(c, 1.0);
+    if (effects & PIXELATE)  uv = floor(uv * 100.0) / 100.0;
+    if (effects & WAVE)      uv.x += sin(frame.time + uv.y * 40.0) * 0.01;
+
+    float3 color = base_texture.Sample(base_sampler, uv).rgb;
+
+    if (effects & GRAYSCALE) color = dot(color, float3(0.299, 0.587, 0.114));
+    if (effects & INVERT)    color = float3(1, 1, 1) - color;
+    if (effects & TINT)      color *= material.baseColor.rgb;
+    if (effects & POSTERIZE)
+    {
+        float levels = max(2.0, (float) material.iparams[1]);
+        color = floor(color * (levels - 1.0) + 0.5) / (levels - 1.0);
+    }
+    if (effects & GRAIN)
+        color += (Random(input.position.xy + frame.time) - 0.5) * 0.25;
+    if ((effects & SCANLINE) && fmod(input.position.y, 3.0) < 1.0) color *= 0.75;
+    if (effects & VIGNETTE)
+        color *= 1.0 - smoothstep(0.3, 0.8, distance(uv, float2(0.5, 0.5)));
+
+    return float4(color, 1.0);
 }</script>
 <script type="text/plain" id="cShadow">SDL_GPUTextureCreateInfo s{};
 s.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
