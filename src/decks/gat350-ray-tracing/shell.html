@@ -2029,7 +2029,7 @@ public:
 
     // ray that hits emissive material isn't scattered (gets absorbed)
     bool Scatter(const Ray& incident, const HitRecord& hit,
-                 glm::vec3& color, Ray& scattered) const override { return false; }
+                 glm::vec3& attenuation, Ray& scattered) const override { return false; }
 
     glm::vec3 GetEmission() const override { return m_albedo * m_intensity; }
 

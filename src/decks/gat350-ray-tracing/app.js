@@ -2021,7 +2021,7 @@ A.emissivecode=(()=>{ const cv=$("ecCv"), pt=ptView(cv), tip=$("ecTip"); let sky
   codeTips($("ecCode"),tip,[
     [1,1,"<span class='k'>: public Material</span>A light is just another material."],
     [4,7,"<span class='k'>intensity</span>Multiplies the color. Above 1 it's brighter than white: enough light to brighten the room."],
-    [9,11,"<span class='k'>Scatter returns false</span>A light doesn't bounce the ray. The path ends here, so the color parameter is never filled in."],
+    [9,11,"<span class='k'>Scatter returns false</span>A light doesn't bounce the ray. The path ends here, so attenuation is never filled in."],
     [13,13,"<span class='k'>GetEmission</span>The light it gives off: its color times its intensity."]],IDLE);
   codeTips($("ecTrace"),tip,[
     [1,4,"<span class='k'>bounce</span>Lambertian, Metal and Dielectric return true: keep tracing."],

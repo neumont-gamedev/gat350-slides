@@ -1354,7 +1354,7 @@
     </div>
   </section>
 
-  <div id="chrome"><span class="sp"></span><button class="nbtn" id="prev" aria-label="Previous">←</button><span class="ver" style="font-size:12px;opacity:.6;margin-right:8px">updated Dec 6, 7:34 PM</span><span id="count"></span><button class="nbtn" id="next" aria-label="Next">→</button><button class="nbtn" id="fs" aria-label="Fullscreen" title="Fullscreen (F)">⤢</button></div>
+  <div id="chrome"><span class="sp"></span><button class="nbtn" id="prev" aria-label="Previous">←</button><span class="ver" style="font-size:12px;opacity:.6;margin-right:8px">updated Dec 6, 7:40 PM</span><span id="count"></span><button class="nbtn" id="next" aria-label="Next">→</button><button class="nbtn" id="fs" aria-label="Fullscreen" title="Fullscreen (F)">⤢</button></div>
   <div id="progress"></div>
   <div id="livewrap"><span id="liveauth"></span><div id="livebar"></div></div>
   <div id="toast" role="status"></div>
@@ -2030,7 +2030,7 @@ public:
 
     // ray that hits emissive material isn't scattered (gets absorbed)
     bool Scatter(const Ray& incident, const HitRecord& hit,
-                 glm::vec3& color, Ray& scattered) const override { return false; }
+                 glm::vec3& attenuation, Ray& scattered) const override { return false; }
 
     glm::vec3 GetEmission() const override { return m_albedo * m_intensity; }
 
@@ -4069,7 +4069,7 @@ A.emissivecode=(()=>{ const cv=$("ecCv"), pt=ptView(cv), tip=$("ecTip"); let sky
   codeTips($("ecCode"),tip,[
     [1,1,"<span class='k'>: public Material</span>A light is just another material."],
     [4,7,"<span class='k'>intensity</span>Multiplies the color. Above 1 it's brighter than white: enough light to brighten the room."],
-    [9,11,"<span class='k'>Scatter returns false</span>A light doesn't bounce the ray. The path ends here, so the color parameter is never filled in."],
+    [9,11,"<span class='k'>Scatter returns false</span>A light doesn't bounce the ray. The path ends here, so attenuation is never filled in."],
     [13,13,"<span class='k'>GetEmission</span>The light it gives off: its color times its intensity."]],IDLE);
   codeTips($("ecTrace"),tip,[
     [1,4,"<span class='k'>bounce</span>Lambertian, Metal and Dielectric return true: keep tracing."],
