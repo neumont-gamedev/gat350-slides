@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GAT350 · Shadow Mapping</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#121214; --panel:#1c1c20; --panel2:#24242a; --line:#2e2e35;
+    --ink:#f3f1ea; --mute:#9b988f; --y:#ffc20e; --amber:#ff8a1f; --red:#ff5a4e; --green:#5fd68a; --blue:#6ab8ff; --purple:#b18cff;
+    --sans:"Space Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
+    --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#000;overflow:hidden;color:var(--ink);font-family:var(--sans)}
+  #stage{position:absolute;left:50%;top:50%;width:1600px;height:900px;background:var(--bg);overflow:hidden}
+
+  .slide{position:absolute;inset:0;padding:100px 110px 90px;opacity:0;visibility:hidden;transform:scale(1.015);
+    transition:opacity .6s ease,transform .8s cubic-bezier(.2,.7,.2,1),visibility 0s .6s}
+  .slide.active{opacity:1;visibility:visible;transform:none;transition:opacity .6s ease,transform .8s cubic-bezier(.2,.7,.2,1),visibility 0s}
+  .rise{opacity:0;transform:translateY(26px);transition:opacity .7s ease,transform .8s cubic-bezier(.2,.7,.2,1)}
+  .slide.active .rise{opacity:1;transform:none;transition-delay:calc(var(--i,0) * 110ms + 150ms)}
+
+  .bg{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .vignette{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(18,18,20,.5) 0%,rgba(18,18,20,.88) 60%,var(--bg) 100%);pointer-events:none}
+  .content{position:relative;z-index:1;height:100%}
+  .center{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+
+  .eyebrow{font-family:var(--mono);font-size:20px;letter-spacing:.18em;text-transform:uppercase;color:var(--y)}
+  h1{font-size:118px;line-height:.98;font-weight:700;letter-spacing:-.03em;margin:22px 0 34px}
+  h1 span,h2 span.y{color:var(--y)}
+  h2{font-size:56px;font-weight:700;letter-spacing:-.02em;line-height:1.06}
+  h2 .n{font-family:var(--mono);font-size:21px;color:var(--y);font-weight:600;display:block;letter-spacing:.12em;margin-bottom:12px}
+  h3{font-size:26px}
+  .lede{font-size:31px;line-height:1.4;color:#d6d3cb;max-width:1100px}
+  p{font-size:25px;line-height:1.45;color:#d6d3cb}
+  b,strong{color:var(--ink)}
+  .y{color:var(--y)} .mono{font-family:var(--mono)} .muted{color:var(--mute)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px}
+  .pad{padding:22px 24px}
+
+  .bul{list-style:none;display:flex;flex-direction:column;gap:14px;margin-top:6px}
+  .bul li{font-size:24px;line-height:1.4;color:#d6d3cb;position:relative;padding-left:26px}
+  .bul li::before{content:"";position:absolute;left:0;top:.5em;width:11px;height:11px;background:var(--y);border-radius:3px}
+  .num{list-style:none;counter-reset:n;display:flex;flex-direction:column;gap:14px}
+  .num li{counter-increment:n;font-size:23px;line-height:1.4;color:#d6d3cb;position:relative;padding-left:44px;transition:color .3s,opacity .3s}
+  .num li::before{content:counter(n);position:absolute;left:0;top:.18em;font-family:var(--mono);font-size:16px;line-height:1.4;color:var(--bg);background:var(--y);border-radius:6px;padding:0 9px}
+  .num.steps li{opacity:.35}
+  .num.steps li.on{opacity:1;color:var(--ink)}
+  .num.steps li.done{opacity:.75}
+
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:64px;height:100%;align-items:center}
+  .two.wide-r{grid-template-columns:.85fr 1.15fr}
+  .stack{display:flex;flex-direction:column;gap:26px}
+  .stage-box{position:relative;height:620px;border-radius:20px;overflow:hidden;border:1px solid var(--line);background:#0d0d0f}
+  .stage-box canvas,.stage-box svg{position:absolute;inset:0;width:100%;height:100%}
+  .cap{position:absolute;left:18px;bottom:14px;font-family:var(--mono);font-size:15px;color:var(--mute);background:rgba(13,13,15,.8);padding:6px 10px;border-radius:8px;z-index:2;pointer-events:none}
+  .cap.top{top:14px;bottom:auto}
+  .cap.r{left:auto;right:18px}
+  .callout{border-left:4px solid var(--y);padding:14px 20px;background:rgba(255,194,14,.07);border-radius:0 12px 12px 0;font-size:22px;line-height:1.45;color:#e5e2da}
+  .callout.red{border-color:var(--red);background:rgba(255,90,78,.07)}
+  .keyIdea{opacity:0;transform:translateY(12px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.7,.2,1)}
+  .keyIdea.on{opacity:1;transform:none}
+  .btn{background:var(--panel2);border:1px solid var(--line);color:var(--ink);font:500 19px var(--sans);padding:10px 20px;border-radius:10px;cursor:pointer}
+  .btn:hover{border-color:var(--y);color:var(--y)}
+  .btn.on{background:var(--y);color:var(--bg);border-color:var(--y)}
+  .btn:disabled{opacity:.35;cursor:not-allowed;text-decoration:line-through}
+  .btn.sm{font-size:16px;padding:8px 14px}
+  .btn.mono{font-family:var(--mono);font-size:15px}
+  .acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .tag{display:inline-block;font-family:var(--mono);font-size:15px;padding:4px 10px;border-radius:6px;font-weight:600;letter-spacing:.04em}
+  .t-red{background:rgba(255,90,78,.15);color:var(--red)} .t-green{background:rgba(95,214,138,.15);color:var(--green)} .t-blue{background:rgba(106,184,255,.15);color:var(--blue)} .t-y{background:rgba(255,194,14,.15);color:var(--y)}
+  .hint{font-family:var(--mono);font-size:15px;color:var(--mute)}
+  .hint::before{content:"› ";color:var(--y)}
+  code,.code{font-family:var(--mono);color:var(--y);font-size:.9em}
+  .k{font-family:var(--mono);font-size:14px;letter-spacing:.1em;color:var(--mute);text-transform:uppercase}
+
+  /* chrome */
+  #chrome{position:absolute;left:0;right:0;bottom:0;height:56px;display:flex;align-items:center;gap:18px;padding:0 32px;z-index:10;font-family:var(--mono);font-size:16px;color:var(--mute);pointer-events:none}
+  #chrome button{pointer-events:auto}
+  #chrome .sp{flex:1}
+  #brand{position:absolute;left:32px;top:28px;z-index:10;font-family:var(--mono);font-size:15px;letter-spacing:.14em;color:var(--mute);text-transform:uppercase}
+  #brand b{color:var(--y);font-weight:600}
+  #logo{position:absolute;right:32px;top:22px;height:44px;z-index:10;pointer-events:none;filter:drop-shadow(0 2px 8px rgba(0,0,0,.5))}
+  #progress{position:absolute;left:0;bottom:0;height:4px;background:var(--y);transition:width .5s cubic-bezier(.2,.7,.2,1);z-index:11}
+  .nbtn{background:transparent;border:1px solid var(--line);color:var(--ink);font:inherit;width:40px;height:34px;border-radius:8px;cursor:pointer}
+  .nbtn:hover{border-color:var(--y);color:var(--y)}
+
+  /* live class sync */
+  #livewrap{position:absolute;left:32px;bottom:11px;z-index:12;display:flex;gap:12px;align-items:center;font-family:var(--mono);font-size:15px}
+  #livebar,#liveauth{display:flex;gap:12px;align-items:center}
+  #liveauth:empty,#livebar:empty{display:none}
+  .lv{display:inline-flex;align-items:center;gap:9px;background:var(--panel);border:1px solid var(--line);color:var(--mute);border-radius:999px;padding:6px 14px;font:inherit}
+  button.lv{cursor:pointer} button.lv:hover{border-color:var(--y)}
+  .lv.on{border-color:var(--y);color:var(--y)}
+  .lv .dot{width:9px;height:9px;border-radius:50%;background:#55534d}
+  .lv.on .dot{background:var(--red);box-shadow:0 0 0 0 rgba(255,90,78,.6);animation:lvp 1.6s infinite}
+  @keyframes lvp{70%{box-shadow:0 0 0 8px rgba(255,90,78,0)}100%{box-shadow:0 0 0 0 rgba(255,90,78,0)}}
+  .lvc{color:var(--mute)}
+  .nbtn:disabled{opacity:.25;cursor:not-allowed;border-color:var(--line);color:var(--ink)}
+  #toast{position:absolute;left:50%;bottom:76px;z-index:20;transform:translate(-50%,16px);opacity:0;pointer-events:none;background:var(--panel2);border:1px solid var(--y);color:var(--ink);font-size:20px;padding:12px 22px;border-radius:12px;transition:opacity .3s,transform .3s;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+  #toast.on{opacity:1;transform:translate(-50%,0)}
+  /* ---------- shadow mapping deck ---------- */
+  pre.src{font-family:var(--mono);font-size:17px;line-height:1.5;color:#d6d3cb;background:#0d0d0f;border:1px solid var(--line);border-radius:14px;padding:14px 0;white-space:pre;overflow:hidden;position:relative}
+  pre.src .ln{display:block;padding:0 18px;transition:background .25s,opacity .3s;border-left:3px solid transparent}
+  pre.src.dim .ln{opacity:.38}
+  pre.src .ln.hl{background:rgba(255,194,14,.10);border-left-color:var(--y);opacity:1}
+  pre.src .ln.hov{cursor:default}
+  pre.src .ln.hov:hover{background:rgba(255,255,255,.05)}
+  pre.src .kw{color:var(--blue)} pre.src .ty{color:var(--purple)} pre.src .fn{color:var(--green)} pre.src .s{color:var(--amber)} pre.src .c{color:#6f6c66;font-style:italic} pre.src .nu{color:var(--amber)} pre.src .k2{color:var(--y)} pre.src .sem{color:var(--red)}
+  pre.src.sm{font-size:15px;line-height:1.42} pre.src.xs{font-size:14px;line-height:1.3} pre.src.xxs{font-size:13px;line-height:1.28}
+  .codeHead{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:14px;color:var(--mute);letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}
+  .codeHead .tag{text-transform:none}
+  .tip{min-height:120px;padding:18px 22px;font-size:20px;line-height:1.45;color:#d6d3cb}
+  .tip b{color:var(--y)}
+  .tip .k{display:block;margin-bottom:6px}
+  figure.fig{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#0d0d0f;margin:0}
+  figure.fig img,figure.fig canvas{display:block;width:100%;height:100%;object-fit:contain}
+  figure.fig.cover img{object-fit:cover}
+  figure.fig.white{background:#fff}
+  figure.fig figcaption{position:absolute;left:10px;bottom:10px;font-family:var(--mono);font-size:14px;padding:5px 10px;border-radius:8px;background:rgba(13,13,15,.85);color:var(--mute)}
+  .ctl{display:grid;grid-template-columns:150px 1fr 80px;gap:14px;align-items:center;font-family:var(--mono);font-size:17px;color:var(--mute)}
+  .ctl output{color:var(--y);text-align:right}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:8px;border-radius:4px;background:#2a2a30;outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:var(--y);cursor:pointer;box-shadow:0 0 12px rgba(255,194,14,.5)}
+  input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;background:var(--y);cursor:pointer}
+  .readout{font-family:var(--mono);font-size:18px;line-height:1.6;color:#d6d3cb;padding:16px 20px}
+  .readout b{color:var(--y);font-weight:600}
+  .readout .k{display:block;margin-bottom:4px}
+  .grabbable{cursor:grab} .grabbable:active{cursor:grabbing}
+  .cR{color:var(--red)} .cG{color:var(--green)} .cB{color:var(--blue)} .cP{color:var(--purple)}
+  .chips{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;max-width:1250px}
+  .chips .tag{font-size:20px;padding:8px 16px}
+
+  /* tables */
+  table.dt{border-collapse:separate;border-spacing:0;font-family:var(--mono);font-size:17px;width:100%}
+  table.dt th,table.dt td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--line);transition:background .25s,color .25s,opacity .4s}
+  table.dt th{color:var(--mute);font-weight:600;font-size:13px;letter-spacing:.08em;text-transform:uppercase;border-bottom:2px solid var(--line)}
+  table.dt td{color:var(--ink)}
+  table.dt td.r,table.dt th.r{text-align:right}
+  table.dt tr.pick{cursor:pointer}
+  table.dt tr.pick:hover td{background:rgba(255,255,255,.04)}
+  table.dt tr.on td{background:rgba(255,194,14,.12);color:var(--y)}
+  table.dt tr.hide td{opacity:0}
+  table.dt td .sub{font-family:var(--sans);font-size:15px;color:var(--mute)}
+
+  /* hover/select cards */
+  .hcards{display:grid;gap:14px}
+  .hcard{padding:14px 18px;cursor:pointer;transition:border-color .25s,background .25s,transform .25s;display:flex;flex-direction:column;gap:6px}
+  .hcard:hover,.hcard.on{border-color:var(--y);background:rgba(255,194,14,.06)}
+    .hcard .nm{font-family:var(--mono);font-size:18px;color:var(--y);font-weight:600;display:flex;justify-content:space-between}
+  .hcard p{font-size:17px;line-height:1.4;color:#c9c6be}
+
+  /* step pipeline (vertical) */
+  .pipe{display:flex;flex-direction:column;gap:20px}
+  .pnode{position:relative;padding:10px 16px;display:grid;grid-template-columns:40px 1fr auto;gap:12px;align-items:center;opacity:.3;transition:opacity .4s,border-color .4s,box-shadow .4s}
+  .pnode.on{opacity:1;border-color:var(--y);box-shadow:0 0 30px rgba(255,194,14,.15)}
+  .pnode.done{opacity:.85}
+  .pnode .ic{font-size:26px;line-height:1}
+  .pnode h3{font-size:18px;font-family:var(--mono)}
+  .pnode p{font-size:15px;line-height:1.3;color:var(--mute)}
+  .pnode:not(:last-child)::after{content:"↓";position:absolute;left:50%;bottom:-21px;transform:translateX(-50%);font-family:var(--mono);font-size:17px;color:var(--mute)}
+
+  /* two-pass flow (horizontal) */
+  .flow{display:flex;align-items:stretch;gap:0}
+  .flow .fn{flex:1;padding:14px 14px;text-align:center;opacity:.22;transition:opacity .45s,border-color .45s,box-shadow .45s;display:flex;flex-direction:column;gap:6px;justify-content:center;min-height:150px}
+  .flow .fn.on{opacity:1}
+  .flow .fn.cur{border-color:var(--y);box-shadow:0 0 30px rgba(255,194,14,.15)}
+  .flow .fn .ic{font-size:30px}
+  .flow .fn h3{font-family:var(--mono);font-size:17px}
+  .flow .fn p{font-size:15px;line-height:1.3;color:var(--mute)}
+  .flow .ar{width:44px;flex:none;display:grid;place-items:center;font-family:var(--mono);color:var(--mute);font-size:22px;opacity:.22;transition:opacity .45s}
+  .flow .ar.on{opacity:1;color:var(--y)}
+  .rowlab{font-family:var(--mono);font-size:15px;letter-spacing:.12em;color:var(--y);margin:0 0 10px 2px}
+  .flow .fn img{height:62px;object-fit:cover;border-radius:8px;border:1px solid var(--line);align-self:center;width:110px}
+
+  /* bit layout */
+  .bits{display:flex;gap:3px;flex-wrap:nowrap}
+  .bits span{width:18px;height:34px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:13px;font-weight:600;color:var(--bg)}
+  .bits .bR{background:var(--red)} .bits .bG{background:var(--green)} .bits .bB{background:var(--blue)} .bits .bA{background:#77757a} .bits .bX{background:#3a3a42;color:var(--mute)}
+  .bits .bI{background:var(--y)}
+
+  /* stencil grid */
+  .stCv{cursor:crosshair}
+  .fxBtns{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .fxBtns .btn{font-size:17px;padding:10px 8px;font-family:var(--mono)}
+  .wipe{position:absolute;inset:0}
+  .insetBox{position:absolute;right:16px;top:16px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0d0d0f;z-index:3}
+  .insetBox canvas{position:absolute;inset:0;width:100%;height:100%}
+  .insetBox .cap{font-size:13px;left:8px;bottom:8px;padding:4px 8px}
+  .rows .rw{display:grid;grid-template-columns:200px 1fr;gap:8px}
+  .num.steps li{transition:opacity .35s,color .35s}
+</style>
+</head>
+<body>
+<div id="stage">
+  <img id="logo" src="{{LOGO}}" alt="Neumont University">
+  <div id="brand"><b>GAT350</b> &nbsp;·&nbsp; Shadow Mapping</div>
+
+  <!-- 1 title -->
+  <section class="slide" data-id="title">
+    <canvas class="bg" id="tiBg"></canvas>
+    <div class="vignette"></div>
+    <div class="content center">
+      <div class="eyebrow rise" style="--i:0">GAT350 · Computer Graphics</div>
+      <h1 class="rise" style="--i:1">Shadow <span>Mapping</span></h1>
+      <p class="lede rise" style="--i:2">Projection, a depth map rendered from the light, and the two-pass trick behind real-time shadows.</p>
+    </div>
+  </section>
+
+  <!-- 2 projection -->
+  <section class="slide" data-id="projection">
+    <div class="two" style="grid-template-columns:.8fr 1.2fr;gap:44px">
+      <div class="stack" style="gap:20px">
+        <h2 class="rise" style="--i:0"><span class="n">PROJECTION</span>From 3D to 2D</h2>
+        <p class="rise" style="--i:1"><b class="y">Projection</b> turns 3D positions into 2D positions on a flat surface, like the screen. There are two kinds.</p>
+        <ul class="bul rise" style="--i:2">
+          <li><b>perspective</b>: the lines meet at the eye, so far things look <b class="y">smaller</b>. This is how we see.</li>
+          <li><b>orthographic</b>: the lines are <b class="y">parallel</b>, so size doesn't change with distance. Blueprints, 2D games, and the light's shadow box.</li>
+        </ul>
+        <div class="acts rise" style="--i:3" id="prBtns"><button class="btn" data-k="0">perspective</button><button class="btn" data-k="1">orthographic</button></div>
+        <div class="hint rise" style="--i:4">drag a shape left or right</div>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:640px"><canvas id="prCv"></canvas><div class="cap top">seen from the side</div></div>
+    </div>
+  </section>
+
+  <!-- 3 projection matrix -->
+  <section class="slide" data-id="matrix">
+    <h2 class="rise" style="--i:0"><span class="n">THE PROJECTION MATRIX</span>From a 3D point to a pixel</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:30px;margin-top:20px">
+      <div class="stack rise" style="--i:1;gap:14px">
+        <div class="pipe" id="pmPipe" style="gap:18px">
+          <div class="card pnode"><span class="ic">①</span><div><h3>view space</h3><p>camera at the origin, looking down −z</p></div><span class="mono" id="pm0"></span></div>
+          <div class="card pnode"><span class="ic">②</span><div><h3>clip = projection × position</h3><p>four numbers: x, y, z and w</p></div><span class="mono" id="pm1"></span></div>
+          <div class="card pnode"><span class="ic">③</span><div><h3>NDC = clip.xyz / w</h3><p>the perspective divide: far points move toward the middle</p></div><span class="mono" id="pm2"></span></div>
+          <div class="card pnode"><span class="ic">④</span><div><h3>screen pixel</h3><p>NDC −1…1 stretched over 1280 × 720</p></div><span class="mono" id="pm3"></span></div>
+        </div>
+        <div class="callout" style="font-size:17px">In SDL3 GPU, NDC <b>z</b> runs from <b class="y">0 to 1</b> (OpenGL uses −1 to 1). With glm, <code>#define GLM_FORCE_DEPTH_ZERO_TO_ONE</code> or call <code>glm::perspectiveRH_ZO</code>.</div>
+        <div class="hint">→ one step at a time</div>
+      </div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div class="stage-box" style="height:360px"><canvas id="pmCv"></canvas><div class="cap" id="pmCap">the screen · 1280 × 720</div></div>
+        <div class="ctl"><span>x</span><input type="range" id="pmX" min="-4" max="4" step="0.05"><output id="pmXO"></output></div>
+        <div class="ctl"><span>distance</span><input type="range" id="pmZ" min="2" max="30" step="0.1"><output id="pmZO"></output></div>
+        <div class="card readout" id="pmRead" style="font-size:15px;padding:10px 16px">fov 60° · aspect 16:9 · near 0.1 · far 100 · y = 1</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 perspective vs orthographic -->
+  <section class="slide" data-id="persportho">
+    <h2 class="rise" style="--i:0"><span class="n">PERSPECTIVE / ORTHOGRAPHIC</span>A frustum or a box</h2>
+    <div style="display:grid;grid-template-columns:470px minmax(0,1fr);gap:30px;margin-top:20px">
+      <div class="stack rise" style="--i:1;gap:14px">
+        <div class="acts" id="poBtns"><button class="btn" data-k="0">perspective</button><button class="btn" data-k="1">orthographic</button></div>
+        <div class="ctl" id="poFovRow"><span>field of view</span><input type="range" id="poFov" min="20" max="100" step="1"><output id="poFovO"></output></div>
+        <div class="ctl" id="poSizeRow"><span>box size</span><input type="range" id="poSize" min="1" max="6" step="0.05"><output id="poSizeO"></output></div>
+        <div class="ctl"><span>near</span><input type="range" id="poNear" min="0.5" max="5" step="0.05"><output id="poNearO"></output></div>
+        <div class="ctl"><span>far</span><input type="range" id="poFar" min="6" max="16" step="0.1"><output id="poFarO"></output></div>
+        <div class="card tip" id="poTip" style="min-height:0;font-size:17px;padding:14px 18px"></div>
+        <figure class="fig white" style="height:170px"><img src="{{IMG:projections.png}}" alt="a perspective frustum and an orthographic box, each with a near and far clip plane"></figure>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:640px"><canvas id="poCv"></canvas><div class="cap">drag to orbit · only what is inside gets drawn</div>
+        <div class="insetBox" style="width:300px;height:169px"><canvas id="poIn"></canvas><div class="cap">through the camera</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 why shadows -->
+  <section class="slide" data-id="why">
+    <div class="two" style="grid-template-columns:.78fr 1.22fr;gap:40px">
+      <div class="stack" style="gap:18px">
+        <h2 class="rise" style="--i:0"><span class="n">SHADOW MAPPING</span>Shadows show where things are</h2>
+        <p class="rise" style="--i:1;font-size:21px">Without shadows, objects seem to <b>float</b>: you can't tell if the sphere sits on the floor or hovers above it. <b class="y">Shadow mapping</b> is the standard real-time technique for directional and spot lights.</p>
+        <div class="acts rise" style="--i:2" id="whyBtns"><button class="btn" data-k="0">no shadows</button><button class="btn" data-k="1">shadows</button></div>
+        <div class="ctl rise" style="--i:3"><span>light angle</span><input type="range" id="whyAz" min="0" max="360" step="1"><output id="whyAzO"></output></div>
+        <figure class="fig rise" style="--i:4;height:180px"><img src="{{IMG:with-without.png}}" alt="the same scene of boxes on a wooden floor, without and with shadows"><figcaption>without · with</figcaption></figure>
+        <div class="hint rise" style="--i:5">drag the scene to orbit</div>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:660px"><canvas id="whyCv"></canvas><div class="cap" id="whyCap"></div></div>
+    </div>
+  </section>
+
+  <!-- 6 the idea: two passes -->
+  <section class="slide" data-id="idea">
+    <div class="two" style="grid-template-columns:.8fr 1.2fr;gap:40px">
+      <div class="stack" style="gap:16px">
+        <h2 class="rise" style="--i:0"><span class="n">THE IDEA · TWO PASSES</span>What can the light see?</h2>
+        <ol class="num steps rise" style="--i:1" id="idSteps">
+          <li><b>Pass 1:</b> render from the <b class="y">light</b>. Store the distance to the nearest surface it sees: the <b>depth map</b>.</li>
+          <li><b>Pass 2:</b> render from the <b>camera</b>. Find where each pixel is in the light's view.</li>
+          <li>Compare the pixel's depth with the <b>stored</b> depth.</li>
+          <li><b class="y">Farther</b> than the stored depth? Something is between it and the light: <b>shadow</b>. Otherwise it's lit.</li>
+        </ol>
+        <div class="card readout" id="idRead" style="font-size:16px;padding:12px 16px;min-height:96px"></div>
+        <div class="hint rise" style="--i:2">→ step through · drag P along the floor</div>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:640px"><canvas id="idCv"></canvas><div class="cap top r">a directional light: all rays parallel</div></div>
+    </div>
+  </section>
+
+  <!-- 7 pass 1 -->
+  <section class="slide" data-id="pass1">
+    <h2 class="rise" style="--i:0"><span class="n">PASS 1 · DEPTH FROM THE LIGHT</span>Render the scene from the light</h2>
+    <div style="display:grid;grid-template-columns:400px minmax(0,1fr);gap:30px;margin-top:18px">
+      <div class="stack rise" style="--i:1;gap:12px">
+        <ul class="bul" style="gap:10px">
+          <li style="font-size:19px">A directional light's rays are parallel, so its camera is an <b class="y">orthographic box</b>.</li>
+          <li style="font-size:19px"><b>Depth only</b>: no color target. Near = <b>black</b> (0), far = <b>white</b> (1).</li>
+        </ul>
+        <div style="position:relative;height:300px" class="card"><canvas id="p1Dm" style="position:absolute;inset:0;width:100%;height:100%;border-radius:18px"></canvas><div class="cap">the shadow map: depth from the light</div></div>
+        <div class="ctl" style="grid-template-columns:110px 1fr 60px"><span>direction</span><input type="range" id="p1Az" min="0" max="360" step="1"><output id="p1AzO"></output></div>
+        <div class="ctl" style="grid-template-columns:110px 1fr 60px"><span>height</span><input type="range" id="p1El" min="20" max="80" step="1"><output id="p1ElO"></output></div>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:620px"><canvas id="p1Cv"></canvas><div class="cap">the yellow box is the light's view · drag to orbit</div></div>
+    </div>
+  </section>
+
+  <!-- 8 pass 1 code -->
+  <section class="slide" data-id="pass1code">
+    <h2 class="rise" style="--i:0"><span class="n">PASS 1 · SDL3 GPU</span>A depth texture you can sample</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:24px;margin-top:16px">
+      <div class="rise" style="--i:1"><div class="codeHead"><span>Renderer.cpp</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cShadowPass" id="spCode"></pre></div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div><div class="codeHead"><span>shadow.vert.hlsl</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="hShadowVert" id="spVert"></pre></div>
+        <div><div class="codeHead"><span>shadow.frag.hlsl</span></div><pre class="src xxs" data-code="hShadowFrag" id="spFrag"></pre></div>
+        <div class="card tip" id="spTip" style="min-height:120px;font-size:17px;padding:14px 18px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9 the light's matrix -->
+  <section class="slide" data-id="lightmatrix">
+    <h2 class="rise" style="--i:0"><span class="n">THE LIGHT'S MATRIX</span>An orthographic box around the scene</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:26px;margin-top:16px">
+      <div class="stack rise" style="--i:1;gap:12px">
+        <div><div class="codeHead"><span>Renderer.cpp</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cLightMatrix" id="lmCode"></pre></div>
+        <div class="ctl" style="grid-template-columns:110px 1fr 60px"><span>size</span><input type="range" id="lmS" min="3" max="20" step="0.1"><output id="lmSO"></output></div>
+        <div class="card readout" id="lmRead" style="font-size:15px;padding:10px 16px"></div>
+        <div class="card tip" id="lmTip" style="min-height:0;font-size:16px;padding:12px 16px"></div>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:640px"><canvas id="lmCv"></canvas><div class="cap">blue = outside the box: no shadow there</div>
+        <div class="insetBox" style="width:200px;height:200px"><canvas id="lmDm"></canvas><div class="cap">2048 × 2048</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10 pass 2 -->
+  <section class="slide" data-id="pass2">
+    <div class="two" style="grid-template-columns:.8fr 1.2fr;gap:40px">
+      <div class="stack" style="gap:16px">
+        <h2 class="rise" style="--i:0"><span class="n">PASS 2 · COMPARE</span>Is anything between the pixel and the light?</h2>
+        <ol class="num steps rise" style="--i:1" id="p2Steps">
+          <li>Every pixel's depth <b>from the light</b>: move its position with <code>lightViewProjection</code>.</li>
+          <li>The depth the light <b>stored</b> there in pass 1, read from the shadow map.</li>
+          <li><b>Compare</b>: pixel depth &gt; stored depth means something is in front: <b class="y">shadow</b>.</li>
+          <li>Darken the shadowed pixels: the final image.</li>
+        </ol>
+        <div class="callout" style="font-size:18px" id="p2Note"></div>
+        <div class="hint rise" style="--i:2">→ step through · drag to orbit</div>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:640px"><canvas id="p2Cv"></canvas><div class="cap" id="p2Cap"></div></div>
+    </div>
+  </section>
+
+  <!-- 11 NDC to UV -->
+  <section class="slide" data-id="uv">
+    <h2 class="rise" style="--i:0"><span class="n">LIGHT SPACE → TEXTURE</span>From NDC to UV</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:30px;margin-top:18px">
+      <div class="stack rise" style="--i:1;gap:14px">
+        <p style="font-size:20px">After the divide by w the light-space position is in <b>NDC</b>. The shadow map is read with <b class="y">UV</b>: a different range, and in SDL3 GPU a different direction for y.</p>
+        <pre class="src sm" data-code="hUV"></pre>
+        <div class="card readout" id="uvRead" style="font-size:16px;padding:12px 16px"></div>
+        <div class="callout" style="font-size:17px"><b>z</b> needs no change: NDC z is already 0 to 1 in SDL3 GPU, the same range as the depth texture. (OpenGL's −1 to 1 needs <code>z * 0.5 + 0.5</code> too.)</div>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:620px"><canvas id="uvCv"></canvas><div class="cap">drag the point in the NDC square</div></div>
+    </div>
+  </section>
+
+  <!-- 12 lit vertex shader -->
+  <section class="slide" data-id="litvert">
+    <h2 class="rise" style="--i:0"><span class="n">PASS 2 · VERTEX SHADER</span>Each vertex goes through two matrices</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px">
+      <div class="rise" style="--i:1"><div class="codeHead"><span>lit.vert.hlsl</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="hLitVert" id="lvCode"></pre></div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div><div class="codeHead"><span>uniforms.hlsli</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="hFrameAdd" id="lvFrame"></pre></div>
+        <div><div class="codeHead"><span>Renderer.cpp · pass 2</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cBind" id="lvBind"></pre></div>
+        <div class="card tip" id="lvTip" style="min-height:120px;font-size:17px;padding:14px 18px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 13 lit fragment shader -->
+  <section class="slide" data-id="litfrag">
+    <h2 class="rise" style="--i:0"><span class="n">PASS 2 · FRAGMENT SHADER</span><span class="mono" style="font-size:.86em;font-weight:600;letter-spacing:0">Shadow()</span>: one comparison</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:24px;margin-top:16px">
+      <div class="rise" style="--i:1"><div class="codeHead"><span>lit.frag.hlsl</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="hLitFrag" id="lfCode"></pre></div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div class="stage-box grabbable" style="height:330px"><canvas id="lfCv"></canvas><div class="cap" id="lfCap"></div></div>
+        <div class="card tip" id="lfTip" style="min-height:200px;font-size:17px;padding:14px 18px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 14 shadow acne -->
+  <section class="slide" data-id="acne">
+    <h2 class="rise" style="--i:0"><span class="n">SHADOW ACNE</span>Stripes on a surface that should be lit</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:30px;margin-top:18px">
+      <div class="stack rise" style="--i:1;gap:14px">
+        <p style="font-size:19px">One shadow-map texel covers a patch of the floor but stores <b>one</b> depth, from its center. Across the patch the real depth keeps changing, so half of it is <b class="y">farther</b> than the stored value and shadows <b>itself</b>.</p>
+        <figure class="fig" style="height:250px"><img src="{{IMG:acne.png}}" alt="a lit floor and cylinder covered in moire stripes of false shadow"><figcaption>acne: false shadow stripes</figcaption></figure>
+        <div class="ctl" style="grid-template-columns:150px 1fr 70px"><span>light height</span><input type="range" id="acEl" min="15" max="75" step="1"><output id="acElO"></output></div>
+        <div class="ctl" style="grid-template-columns:150px 1fr 70px"><span>bias</span><input type="range" id="acB" min="0" max="1" step="0.01"><output id="acBO"></output></div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:620px"><canvas id="acCv"></canvas><div class="cap" id="acCap"></div></div>
+    </div>
+  </section>
+
+  <!-- 15 bias -->
+  <section class="slide" data-id="bias">
+    <h2 class="rise" style="--i:0"><span class="n">BIAS</span>Push the comparison a little farther</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:28px;margin-top:16px">
+      <div class="stack rise" style="--i:1;gap:12px">
+        <pre class="src xs" data-code="hBias"></pre>
+        <div class="acts" id="biBtns"><button class="btn sm" data-k="0">constant</button><button class="btn sm" data-k="1">slope-scaled</button></div>
+        <div class="ctl" style="grid-template-columns:90px 1fr 80px"><span>bias</span><input type="range" id="biB" min="0" max="0.04" step="0.0005"><output id="biBO"></output></div>
+        <div class="card tip" id="biTip" style="min-height:0;font-size:17px;padding:12px 16px"></div>
+        <div><div class="codeHead"><span>or in the shadow pipeline</span></div><pre class="src xxs" data-code="cDepthBias"></pre></div>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:640px"><canvas id="biCv"></canvas><div class="cap" id="biCap"></div></div>
+    </div>
+  </section>
+
+  <!-- 16 resolution -->
+  <section class="slide" data-id="resolution">
+    <div class="two" style="grid-template-columns:.8fr 1.2fr;gap:40px">
+      <div class="stack" style="gap:16px">
+        <h2 class="rise" style="--i:0"><span class="n">SHADOW MAP RESOLUTION</span>More texels, sharper edges</h2>
+        <p class="rise" style="--i:1;font-size:20px">Each shadow-map texel covers a patch of the scene. A bigger texture means smaller patches and less <b class="y">blocky</b> edges, but more memory and more pixels to render in pass 1.</p>
+        <div class="ctl rise" style="--i:2;grid-template-columns:110px 1fr 110px"><span>size</span><input type="range" id="reN" min="6" max="12" step="1"><output id="reNO"></output></div>
+        <div class="card readout rise" style="--i:3;font-size:16px;padding:12px 16px" id="reRead"></div>
+        <figure class="fig rise" style="--i:4;height:220px"><img src="{{IMG:resolution.png}}" alt="the same shadow with an 800 by 600 and a 1600 by 1200 shadow map; the larger one has smaller steps"></figure>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:640px"><canvas id="reCv"></canvas><div class="cap">close up on a shadow edge · drag to orbit</div></div>
+    </div>
+  </section>
+
+  <!-- 17 PCF -->
+  <section class="slide" data-id="pcf">
+    <h2 class="rise" style="--i:0"><span class="n">PERCENTAGE CLOSER FILTERING</span>Average the neighbors: soft edges</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px;margin-top:16px">
+      <div class="stack rise" style="--i:1;gap:12px">
+        <div><div class="codeHead"><span>lit.frag.hlsl</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="hPCF" id="pcCode"></pre></div>
+        <div class="card tip" id="pcTip" style="min-height:0;font-size:16px;padding:12px 16px"></div>
+      </div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div class="stage-box grabbable" style="height:380px"><canvas id="pcCv"></canvas><div class="cap" id="pcCap"></div></div>
+        <div class="acts" id="pcBtns"><button class="btn sm" data-k="0">1 sample</button><button class="btn sm" data-k="1">3 × 3</button><button class="btn sm" data-k="2">5 × 5</button></div>
+        <figure class="fig" style="height:150px"><img src="{{IMG:pcf.png}}" alt="a character's shadow with point sampling, 1-tap PCF and 16-tap PCF, each softer than the last"></figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- 18 recap -->
+  <section class="slide" data-id="recap">
+    <canvas class="bg" id="rcBg"></canvas>
+    <div class="vignette"></div>
+    <div class="content center" style="gap:30px">
+      <div class="eyebrow rise" style="--i:0">Recap</div>
+      <h2 class="rise" style="--i:1;font-size:76px">In shadow = <span class="y">farther</span> than the light saw.</h2>
+      <div class="chips rise" style="--i:2" id="rcChips"></div>
+    </div>
+  </section>
+
+  <div id="chrome"><span class="sp"></span><button class="nbtn" id="prev" aria-label="Previous">←</button><span id="count"></span><button class="nbtn" id="next" aria-label="Next">→</button><button class="nbtn" id="fs" aria-label="Fullscreen" title="Fullscreen (F)">⤢</button></div>
+  <div id="progress"></div>
+  <div id="livewrap"><span id="liveauth"></span><div id="livebar"></div></div>
+  <div id="toast" role="status"></div>
+</div>
+
+<!-- code listings (plain text, highlighted by app.js) -->
+<script type="text/plain" id="cShadowPass">// the shadow map: a depth texture we can also sample
+SDL_GPUTextureCreateInfo s{};
+s.type   = SDL_GPU_TEXTURETYPE_2D;
+s.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+s.usage  = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+s.width  = 2048;
+s.height = 2048;
+s.layer_count_or_depth = 1;
+s.num_levels = 1;
+SDL_GPUTexture* shadowTexture = SDL_CreateGPUTexture(device, &s);
+
+// the shadow pipeline: depth only, no color targets
+SDL_GPUGraphicsPipelineCreateInfo p{};
+p.vertex_shader   = shadowVertexShader;
+p.fragment_shader = shadowFragmentShader;
+p.target_info.num_color_targets = 0;
+p.target_info.has_depth_stencil_target = true;
+p.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+p.depth_stencil_state.enable_depth_test  = true;
+p.depth_stencil_state.enable_depth_write = true;
+p.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS;
+SDL_GPUGraphicsPipeline* shadowPipeline = SDL_CreateGPUGraphicsPipeline(device, &p);
+
+// every frame, pass 1: draw the scene into the shadow map
+SDL_GPUDepthStencilTargetInfo depth{};
+depth.texture     = shadowTexture;
+depth.clear_depth = 1.0f;
+depth.load_op     = SDL_GPU_LOADOP_CLEAR;
+depth.store_op    = SDL_GPU_STOREOP_STORE;
+SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, nullptr, 0, &depth);
+SDL_BindGPUGraphicsPipeline(pass, shadowPipeline);
+// ... draw every object ...
+SDL_EndGPURenderPass(pass);</script>
+<script type="text/plain" id="hShadowVert">#include "uniforms.hlsli"
+
+cbuffer ObjectUniforms : register(OBJECT_SLOT, VERTEX_UNIFORM_SPACE)
+{
+    Object object;
+};
+
+cbuffer FrameUniforms : register(FRAME_SLOT, VERTEX_UNIFORM_SPACE)
+{
+    Frame frame;
+};
+
+float4 main(float3 position : TEXCOORD0) : SV_Position
+{
+    float4 worldPosition = mul(object.model, float4(position, 1.0));
+    return mul(frame.lightViewProjection, worldPosition);
+}</script>
+<script type="text/plain" id="hShadowFrag">// depth only: the GPU writes the depth by itself
+void main()
+{
+}</script>
+<script type="text/plain" id="cLightMatrix">// a directional light only has a direction
+glm::vec3 lightDirection = glm::normalize(glm::vec3{ -0.5f, -1.0f, -0.4f });
+
+// an eye far back along that direction, looking at the scene
+glm::vec3 center{ 0, 0, 0 };
+glm::vec3 eye = center - lightDirection * 18.0f;
+glm::mat4 lightView = glm::lookAt(eye, center, glm::vec3{ 0, 1, 0 });
+
+// an orthographic box: parallel rays, no perspective
+float size = 9.0f;
+glm::mat4 lightProjection =
+    glm::orthoRH_ZO(-size, size, -size, size, 6.0f, 30.0f);
+
+frame.lightViewProjection = lightProjection * lightView;
+frame.lightDirection = lightDirection;</script>
+<script type="text/plain" id="hUV">// clip space -> NDC (an orthographic light has w = 1)
+float3 ndc = lightPosition.xyz / lightPosition.w;
+
+// x, y: -1..1 -> 0..1, and flip y (UV starts at the top)
+float2 uv = float2(ndc.x * 0.5 + 0.5, -ndc.y * 0.5 + 0.5);</script>
+<script type="text/plain" id="hLitVert">#include "uniforms.hlsli"
+
+// ObjectUniforms and FrameUniforms: the same cbuffers as before
+
+struct Input
+{
+    float3 position : TEXCOORD0;
+    float2 texcoord : TEXCOORD1;
+    float3 normal : TEXCOORD2;
+};
+
+struct Output
+{
+    float2 texcoord : TEXCOORD0;
+    float3 normal : TEXCOORD1;
+    float4 lightPosition : TEXCOORD2;
+    float4 position : SV_Position;
+};
+
+Output main(Input input)
+{
+    Output output;
+
+    float4 worldPosition = mul(object.model, float4(input.position, 1.0));
+    output.normal = normalize(mul((float3x3) object.normalMatrix, input.normal));
+    output.texcoord = input.texcoord;
+
+    // the same point, seen from the light
+    output.lightPosition = mul(frame.lightViewProjection, worldPosition);
+    output.position = mul(frame.viewProjection, worldPosition);
+
+    return output;
+}</script>
+<script type="text/plain" id="hFrameAdd">struct Frame
+{
+    // ... viewProjection, cameraPosition, time ...
+    float4x4 lightViewProjection;
+    float3 lightDirection;   // the way the light travels
+    float padding;
+};</script>
+<script type="text/plain" id="cBind">// a plain sampler: no filtering, no wrapping
+SDL_GPUSamplerCreateInfo si{};
+si.min_filter = SDL_GPU_FILTER_NEAREST;
+si.mag_filter = SDL_GPU_FILTER_NEAREST;
+si.address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+si.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+SDL_GPUSampler* shadowSampler = SDL_CreateGPUSampler(device, &si);
+
+// pass 2: the shadow map goes in slot 1, next to the base texture
+SDL_GPUTextureSamplerBinding bindings[2] = {
+    { baseTexture, baseSampler },
+    { shadowTexture, shadowSampler }
+};
+SDL_BindGPUFragmentSamplers(pass, 0, bindings, 2);</script>
+<script type="text/plain" id="hLitFrag">#include "uniforms.hlsli"
+Texture2D<float4> base_texture : register(t0, FRAGMENT_TEXTURE_SPACE);
+SamplerState base_sampler : register(s0, FRAGMENT_TEXTURE_SPACE);
+Texture2D<float> shadow_texture : register(t1, FRAGMENT_TEXTURE_SPACE);
+SamplerState shadow_sampler : register(s1, FRAGMENT_TEXTURE_SPACE);
+// ... FrameUniforms, MaterialUniforms and Input as before ...
+
+float Shadow(float4 lightPosition, float bias)
+{
+    float3 ndc = lightPosition.xyz / lightPosition.w;
+    float2 uv = float2(ndc.x * 0.5 + 0.5, -ndc.y * 0.5 + 0.5);
+
+    // outside the shadow box: nothing to compare, so lit
+    if (any(uv < 0.0) || any(uv > 1.0) || ndc.z > 1.0) return 1.0;
+
+    float storedDepth = shadow_texture.Sample(shadow_sampler, uv);
+
+    // farther from the light than what the light saw: in shadow
+    return (ndc.z - bias > storedDepth) ? 0.0 : 1.0;
+}
+
+float4 main(Input input) : SV_Target0
+{
+    float3 normal = normalize(input.normal);
+    float diffuse = max(dot(normal, -frame.lightDirection), 0.0);
+
+    float bias = max(0.005 * (1.0 - diffuse), 0.0005);
+    float shadow = Shadow(input.lightPosition, bias);
+
+    float3 albedo = base_texture.Sample(base_sampler, input.texcoord).rgb;
+    albedo *= material.baseColor.rgb;
+
+    float3 color = albedo * (0.25 + diffuse * shadow);
+    return float4(color, 1.0);
+}</script>
+<script type="text/plain" id="hBias">// constant: the same push everywhere
+float bias = 0.005;
+
+// slope-scaled: a bigger push where the light grazes the surface
+float bias = max(0.005 * (1.0 - diffuse), 0.0005);
+
+return (ndc.z - bias > storedDepth) ? 0.0 : 1.0;</script>
+<script type="text/plain" id="cDepthBias">p.rasterizer_state.enable_depth_bias = true;
+p.rasterizer_state.depth_bias_constant_factor = 1.0f;
+p.rasterizer_state.depth_bias_slope_factor = 1.5f;</script>
+<script type="text/plain" id="hPCF">float PCF(float2 uv, float depth)
+{
+    // the size of one texel in UV
+    float width, height;
+    shadow_texture.GetDimensions(width, height);
+    float2 texel = 1.0 / float2(width, height);
+
+    // test a 3 x 3 block of texels around uv
+    float lit = 0.0;
+    for (int y = -1; y <= 1; y++)
+    {
+        for (int x = -1; x <= 1; x++)
+        {
+            float2 offset = float2(x, y) * texel;
+            float storedDepth = shadow_texture.Sample(shadow_sampler, uv + offset);
+            lit += (depth > storedDepth) ? 0.0 : 1.0;
+        }
+    }
+
+    // the fraction of tests that were lit: 0, 1/9, 2/9 ... 1
+    return lit / 9.0;
+}
+
+// in Shadow(), instead of one comparison:
+return PCF(uv, ndc.z - bias);</script>
+
+<script>{{APP}}</script>
+</body>
+</html>

@@ -1,0 +1,1379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="deck-id" content="gat350-shadow-mapping">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GAT350 · Shadow Mapping</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#121214; --panel:#1c1c20; --panel2:#24242a; --line:#2e2e35;
+    --ink:#f3f1ea; --mute:#9b988f; --y:#ffc20e; --amber:#ff8a1f; --red:#ff5a4e; --green:#5fd68a; --blue:#6ab8ff; --purple:#b18cff;
+    --sans:"Space Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
+    --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#000;overflow:hidden;color:var(--ink);font-family:var(--sans)}
+  #stage{position:absolute;left:50%;top:50%;width:1600px;height:900px;background:var(--bg);overflow:hidden}
+
+  .slide{position:absolute;inset:0;padding:100px 110px 90px;opacity:0;visibility:hidden;transform:scale(1.015);
+    transition:opacity .6s ease,transform .8s cubic-bezier(.2,.7,.2,1),visibility 0s .6s}
+  .slide.active{opacity:1;visibility:visible;transform:none;transition:opacity .6s ease,transform .8s cubic-bezier(.2,.7,.2,1),visibility 0s}
+  .rise{opacity:0;transform:translateY(26px);transition:opacity .7s ease,transform .8s cubic-bezier(.2,.7,.2,1)}
+  .slide.active .rise{opacity:1;transform:none;transition-delay:calc(var(--i,0) * 110ms + 150ms)}
+
+  .bg{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .vignette{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(18,18,20,.5) 0%,rgba(18,18,20,.88) 60%,var(--bg) 100%);pointer-events:none}
+  .content{position:relative;z-index:1;height:100%}
+  .center{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+
+  .eyebrow{font-family:var(--mono);font-size:20px;letter-spacing:.18em;text-transform:uppercase;color:var(--y)}
+  h1{font-size:118px;line-height:.98;font-weight:700;letter-spacing:-.03em;margin:22px 0 34px}
+  h1 span,h2 span.y{color:var(--y)}
+  h2{font-size:56px;font-weight:700;letter-spacing:-.02em;line-height:1.06}
+  h2 .n{font-family:var(--mono);font-size:21px;color:var(--y);font-weight:600;display:block;letter-spacing:.12em;margin-bottom:12px}
+  h3{font-size:26px}
+  .lede{font-size:31px;line-height:1.4;color:#d6d3cb;max-width:1100px}
+  p{font-size:25px;line-height:1.45;color:#d6d3cb}
+  b,strong{color:var(--ink)}
+  .y{color:var(--y)} .mono{font-family:var(--mono)} .muted{color:var(--mute)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px}
+  .pad{padding:22px 24px}
+
+  .bul{list-style:none;display:flex;flex-direction:column;gap:14px;margin-top:6px}
+  .bul li{font-size:24px;line-height:1.4;color:#d6d3cb;position:relative;padding-left:26px}
+  .bul li::before{content:"";position:absolute;left:0;top:.5em;width:11px;height:11px;background:var(--y);border-radius:3px}
+  .num{list-style:none;counter-reset:n;display:flex;flex-direction:column;gap:14px}
+  .num li{counter-increment:n;font-size:23px;line-height:1.4;color:#d6d3cb;position:relative;padding-left:44px;transition:color .3s,opacity .3s}
+  .num li::before{content:counter(n);position:absolute;left:0;top:.18em;font-family:var(--mono);font-size:16px;line-height:1.4;color:var(--bg);background:var(--y);border-radius:6px;padding:0 9px}
+  .num.steps li{opacity:.35}
+  .num.steps li.on{opacity:1;color:var(--ink)}
+  .num.steps li.done{opacity:.75}
+
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:64px;height:100%;align-items:center}
+  .two.wide-r{grid-template-columns:.85fr 1.15fr}
+  .stack{display:flex;flex-direction:column;gap:26px}
+  .stage-box{position:relative;height:620px;border-radius:20px;overflow:hidden;border:1px solid var(--line);background:#0d0d0f}
+  .stage-box canvas,.stage-box svg{position:absolute;inset:0;width:100%;height:100%}
+  .cap{position:absolute;left:18px;bottom:14px;font-family:var(--mono);font-size:15px;color:var(--mute);background:rgba(13,13,15,.8);padding:6px 10px;border-radius:8px;z-index:2;pointer-events:none}
+  .cap.top{top:14px;bottom:auto}
+  .cap.r{left:auto;right:18px}
+  .callout{border-left:4px solid var(--y);padding:14px 20px;background:rgba(255,194,14,.07);border-radius:0 12px 12px 0;font-size:22px;line-height:1.45;color:#e5e2da}
+  .callout.red{border-color:var(--red);background:rgba(255,90,78,.07)}
+  .keyIdea{opacity:0;transform:translateY(12px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.7,.2,1)}
+  .keyIdea.on{opacity:1;transform:none}
+  .btn{background:var(--panel2);border:1px solid var(--line);color:var(--ink);font:500 19px var(--sans);padding:10px 20px;border-radius:10px;cursor:pointer}
+  .btn:hover{border-color:var(--y);color:var(--y)}
+  .btn.on{background:var(--y);color:var(--bg);border-color:var(--y)}
+  .btn:disabled{opacity:.35;cursor:not-allowed;text-decoration:line-through}
+  .btn.sm{font-size:16px;padding:8px 14px}
+  .btn.mono{font-family:var(--mono);font-size:15px}
+  .acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .tag{display:inline-block;font-family:var(--mono);font-size:15px;padding:4px 10px;border-radius:6px;font-weight:600;letter-spacing:.04em}
+  .t-red{background:rgba(255,90,78,.15);color:var(--red)} .t-green{background:rgba(95,214,138,.15);color:var(--green)} .t-blue{background:rgba(106,184,255,.15);color:var(--blue)} .t-y{background:rgba(255,194,14,.15);color:var(--y)}
+  .hint{font-family:var(--mono);font-size:15px;color:var(--mute)}
+  .hint::before{content:"› ";color:var(--y)}
+  code,.code{font-family:var(--mono);color:var(--y);font-size:.9em}
+  .k{font-family:var(--mono);font-size:14px;letter-spacing:.1em;color:var(--mute);text-transform:uppercase}
+
+  /* chrome */
+  #chrome{position:absolute;left:0;right:0;bottom:0;height:56px;display:flex;align-items:center;gap:18px;padding:0 32px;z-index:10;font-family:var(--mono);font-size:16px;color:var(--mute);pointer-events:none}
+  #chrome button{pointer-events:auto}
+  #chrome .sp{flex:1}
+  #brand{position:absolute;left:32px;top:28px;z-index:10;font-family:var(--mono);font-size:15px;letter-spacing:.14em;color:var(--mute);text-transform:uppercase}
+  #brand b{color:var(--y);font-weight:600}
+  #logo{position:absolute;right:32px;top:22px;height:44px;z-index:10;pointer-events:none;filter:drop-shadow(0 2px 8px rgba(0,0,0,.5))}
+  #progress{position:absolute;left:0;bottom:0;height:4px;background:var(--y);transition:width .5s cubic-bezier(.2,.7,.2,1);z-index:11}
+  .nbtn{background:transparent;border:1px solid var(--line);color:var(--ink);font:inherit;width:40px;height:34px;border-radius:8px;cursor:pointer}
+  .nbtn:hover{border-color:var(--y);color:var(--y)}
+
+  /* live class sync */
+  #livewrap{position:absolute;left:32px;bottom:11px;z-index:12;display:flex;gap:12px;align-items:center;font-family:var(--mono);font-size:15px}
+  #livebar,#liveauth{display:flex;gap:12px;align-items:center}
+  #liveauth:empty,#livebar:empty{display:none}
+  .lv{display:inline-flex;align-items:center;gap:9px;background:var(--panel);border:1px solid var(--line);color:var(--mute);border-radius:999px;padding:6px 14px;font:inherit}
+  button.lv{cursor:pointer} button.lv:hover{border-color:var(--y)}
+  .lv.on{border-color:var(--y);color:var(--y)}
+  .lv .dot{width:9px;height:9px;border-radius:50%;background:#55534d}
+  .lv.on .dot{background:var(--red);box-shadow:0 0 0 0 rgba(255,90,78,.6);animation:lvp 1.6s infinite}
+  @keyframes lvp{70%{box-shadow:0 0 0 8px rgba(255,90,78,0)}100%{box-shadow:0 0 0 0 rgba(255,90,78,0)}}
+  .lvc{color:var(--mute)}
+  .nbtn:disabled{opacity:.25;cursor:not-allowed;border-color:var(--line);color:var(--ink)}
+  #toast{position:absolute;left:50%;bottom:76px;z-index:20;transform:translate(-50%,16px);opacity:0;pointer-events:none;background:var(--panel2);border:1px solid var(--y);color:var(--ink);font-size:20px;padding:12px 22px;border-radius:12px;transition:opacity .3s,transform .3s;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+  #toast.on{opacity:1;transform:translate(-50%,0)}
+  /* ---------- shadow mapping deck ---------- */
+  pre.src{font-family:var(--mono);font-size:17px;line-height:1.5;color:#d6d3cb;background:#0d0d0f;border:1px solid var(--line);border-radius:14px;padding:14px 0;white-space:pre;overflow:hidden;position:relative}
+  pre.src .ln{display:block;padding:0 18px;transition:background .25s,opacity .3s;border-left:3px solid transparent}
+  pre.src.dim .ln{opacity:.38}
+  pre.src .ln.hl{background:rgba(255,194,14,.10);border-left-color:var(--y);opacity:1}
+  pre.src .ln.hov{cursor:default}
+  pre.src .ln.hov:hover{background:rgba(255,255,255,.05)}
+  pre.src .kw{color:var(--blue)} pre.src .ty{color:var(--purple)} pre.src .fn{color:var(--green)} pre.src .s{color:var(--amber)} pre.src .c{color:#6f6c66;font-style:italic} pre.src .nu{color:var(--amber)} pre.src .k2{color:var(--y)} pre.src .sem{color:var(--red)}
+  pre.src.sm{font-size:15px;line-height:1.42} pre.src.xs{font-size:14px;line-height:1.3} pre.src.xxs{font-size:13px;line-height:1.28}
+  .codeHead{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:14px;color:var(--mute);letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}
+  .codeHead .tag{text-transform:none}
+  .tip{min-height:120px;padding:18px 22px;font-size:20px;line-height:1.45;color:#d6d3cb}
+  .tip b{color:var(--y)}
+  .tip .k{display:block;margin-bottom:6px}
+  figure.fig{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#0d0d0f;margin:0}
+  figure.fig img,figure.fig canvas{display:block;width:100%;height:100%;object-fit:contain}
+  figure.fig.cover img{object-fit:cover}
+  figure.fig.white{background:#fff}
+  figure.fig figcaption{position:absolute;left:10px;bottom:10px;font-family:var(--mono);font-size:14px;padding:5px 10px;border-radius:8px;background:rgba(13,13,15,.85);color:var(--mute)}
+  .ctl{display:grid;grid-template-columns:150px 1fr 80px;gap:14px;align-items:center;font-family:var(--mono);font-size:17px;color:var(--mute)}
+  .ctl output{color:var(--y);text-align:right}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:8px;border-radius:4px;background:#2a2a30;outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:var(--y);cursor:pointer;box-shadow:0 0 12px rgba(255,194,14,.5)}
+  input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;background:var(--y);cursor:pointer}
+  .readout{font-family:var(--mono);font-size:18px;line-height:1.6;color:#d6d3cb;padding:16px 20px}
+  .readout b{color:var(--y);font-weight:600}
+  .readout .k{display:block;margin-bottom:4px}
+  .grabbable{cursor:grab} .grabbable:active{cursor:grabbing}
+  .cR{color:var(--red)} .cG{color:var(--green)} .cB{color:var(--blue)} .cP{color:var(--purple)}
+  .chips{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;max-width:1250px}
+  .chips .tag{font-size:20px;padding:8px 16px}
+
+  /* tables */
+  table.dt{border-collapse:separate;border-spacing:0;font-family:var(--mono);font-size:17px;width:100%}
+  table.dt th,table.dt td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--line);transition:background .25s,color .25s,opacity .4s}
+  table.dt th{color:var(--mute);font-weight:600;font-size:13px;letter-spacing:.08em;text-transform:uppercase;border-bottom:2px solid var(--line)}
+  table.dt td{color:var(--ink)}
+  table.dt td.r,table.dt th.r{text-align:right}
+  table.dt tr.pick{cursor:pointer}
+  table.dt tr.pick:hover td{background:rgba(255,255,255,.04)}
+  table.dt tr.on td{background:rgba(255,194,14,.12);color:var(--y)}
+  table.dt tr.hide td{opacity:0}
+  table.dt td .sub{font-family:var(--sans);font-size:15px;color:var(--mute)}
+
+  /* hover/select cards */
+  .hcards{display:grid;gap:14px}
+  .hcard{padding:14px 18px;cursor:pointer;transition:border-color .25s,background .25s,transform .25s;display:flex;flex-direction:column;gap:6px}
+  .hcard:hover,.hcard.on{border-color:var(--y);background:rgba(255,194,14,.06)}
+    .hcard .nm{font-family:var(--mono);font-size:18px;color:var(--y);font-weight:600;display:flex;justify-content:space-between}
+  .hcard p{font-size:17px;line-height:1.4;color:#c9c6be}
+
+  /* step pipeline (vertical) */
+  .pipe{display:flex;flex-direction:column;gap:20px}
+  .pnode{position:relative;padding:10px 16px;display:grid;grid-template-columns:40px 1fr auto;gap:12px;align-items:center;opacity:.3;transition:opacity .4s,border-color .4s,box-shadow .4s}
+  .pnode.on{opacity:1;border-color:var(--y);box-shadow:0 0 30px rgba(255,194,14,.15)}
+  .pnode.done{opacity:.85}
+  .pnode .ic{font-size:26px;line-height:1}
+  .pnode h3{font-size:18px;font-family:var(--mono)}
+  .pnode p{font-size:15px;line-height:1.3;color:var(--mute)}
+  .pnode:not(:last-child)::after{content:"↓";position:absolute;left:50%;bottom:-21px;transform:translateX(-50%);font-family:var(--mono);font-size:17px;color:var(--mute)}
+
+  /* two-pass flow (horizontal) */
+  .flow{display:flex;align-items:stretch;gap:0}
+  .flow .fn{flex:1;padding:14px 14px;text-align:center;opacity:.22;transition:opacity .45s,border-color .45s,box-shadow .45s;display:flex;flex-direction:column;gap:6px;justify-content:center;min-height:150px}
+  .flow .fn.on{opacity:1}
+  .flow .fn.cur{border-color:var(--y);box-shadow:0 0 30px rgba(255,194,14,.15)}
+  .flow .fn .ic{font-size:30px}
+  .flow .fn h3{font-family:var(--mono);font-size:17px}
+  .flow .fn p{font-size:15px;line-height:1.3;color:var(--mute)}
+  .flow .ar{width:44px;flex:none;display:grid;place-items:center;font-family:var(--mono);color:var(--mute);font-size:22px;opacity:.22;transition:opacity .45s}
+  .flow .ar.on{opacity:1;color:var(--y)}
+  .rowlab{font-family:var(--mono);font-size:15px;letter-spacing:.12em;color:var(--y);margin:0 0 10px 2px}
+  .flow .fn img{height:62px;object-fit:cover;border-radius:8px;border:1px solid var(--line);align-self:center;width:110px}
+
+  /* bit layout */
+  .bits{display:flex;gap:3px;flex-wrap:nowrap}
+  .bits span{width:18px;height:34px;border-radius:5px;display:grid;place-items:center;font-family:var(--mono);font-size:13px;font-weight:600;color:var(--bg)}
+  .bits .bR{background:var(--red)} .bits .bG{background:var(--green)} .bits .bB{background:var(--blue)} .bits .bA{background:#77757a} .bits .bX{background:#3a3a42;color:var(--mute)}
+  .bits .bI{background:var(--y)}
+
+  /* stencil grid */
+  .stCv{cursor:crosshair}
+  .fxBtns{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .fxBtns .btn{font-size:17px;padding:10px 8px;font-family:var(--mono)}
+  .wipe{position:absolute;inset:0}
+  .insetBox{position:absolute;right:16px;top:16px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0d0d0f;z-index:3}
+  .insetBox canvas{position:absolute;inset:0;width:100%;height:100%}
+  .insetBox .cap{font-size:13px;left:8px;bottom:8px;padding:4px 8px}
+  .rows .rw{display:grid;grid-template-columns:200px 1fr;gap:8px}
+  .num.steps li{transition:opacity .35s,color .35s}
+</style>
+</head>
+<body>
+<div id="stage">
+  <img id="logo" src="data:image/png;base64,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" alt="Neumont University">
+  <a id="brand" href="../" title="All slide decks" style="text-decoration:none">← <b>GAT350</b> &nbsp;·&nbsp; Shadow Mapping</a>
+
+  <!-- 1 title -->
+  <section class="slide" data-id="title">
+    <canvas class="bg" id="tiBg"></canvas>
+    <div class="vignette"></div>
+    <div class="content center">
+      <div class="eyebrow rise" style="--i:0">GAT350 · Computer Graphics</div>
+      <h1 class="rise" style="--i:1">Shadow <span>Mapping</span></h1>
+      <p class="lede rise" style="--i:2">Projection, a depth map rendered from the light, and the two-pass trick behind real-time shadows.</p>
+    </div>
+  </section>
+
+  <!-- 2 projection -->
+  <section class="slide" data-id="projection">
+    <div class="two" style="grid-template-columns:.8fr 1.2fr;gap:44px">
+      <div class="stack" style="gap:20px">
+        <h2 class="rise" style="--i:0"><span class="n">PROJECTION</span>From 3D to 2D</h2>
+        <p class="rise" style="--i:1"><b class="y">Projection</b> turns 3D positions into 2D positions on a flat surface, like the screen. There are two kinds.</p>
+        <ul class="bul rise" style="--i:2">
+          <li><b>perspective</b>: the lines meet at the eye, so far things look <b class="y">smaller</b>. This is how we see.</li>
+          <li><b>orthographic</b>: the lines are <b class="y">parallel</b>, so size doesn't change with distance. Blueprints, 2D games, and the light's shadow box.</li>
+        </ul>
+        <div class="acts rise" style="--i:3" id="prBtns"><button class="btn" data-k="0">perspective</button><button class="btn" data-k="1">orthographic</button></div>
+        <div class="hint rise" style="--i:4">drag a shape left or right</div>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:640px"><canvas id="prCv"></canvas><div class="cap top">seen from the side</div></div>
+    </div>
+  </section>
+
+  <!-- 3 projection matrix -->
+  <section class="slide" data-id="matrix">
+    <h2 class="rise" style="--i:0"><span class="n">THE PROJECTION MATRIX</span>From a 3D point to a pixel</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:30px;margin-top:20px">
+      <div class="stack rise" style="--i:1;gap:14px">
+        <div class="pipe" id="pmPipe" style="gap:18px">
+          <div class="card pnode"><span class="ic">①</span><div><h3>view space</h3><p>camera at the origin, looking down −z</p></div><span class="mono" id="pm0"></span></div>
+          <div class="card pnode"><span class="ic">②</span><div><h3>clip = projection × position</h3><p>four numbers: x, y, z and w</p></div><span class="mono" id="pm1"></span></div>
+          <div class="card pnode"><span class="ic">③</span><div><h3>NDC = clip.xyz / w</h3><p>the perspective divide: far points move toward the middle</p></div><span class="mono" id="pm2"></span></div>
+          <div class="card pnode"><span class="ic">④</span><div><h3>screen pixel</h3><p>NDC −1…1 stretched over 1280 × 720</p></div><span class="mono" id="pm3"></span></div>
+        </div>
+        <div class="callout" style="font-size:17px">In SDL3 GPU, NDC <b>z</b> runs from <b class="y">0 to 1</b> (OpenGL uses −1 to 1). With glm, <code>#define GLM_FORCE_DEPTH_ZERO_TO_ONE</code> or call <code>glm::perspectiveRH_ZO</code>.</div>
+        <div class="hint">→ one step at a time</div>
+      </div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div class="stage-box" style="height:360px"><canvas id="pmCv"></canvas><div class="cap" id="pmCap">the screen · 1280 × 720</div></div>
+        <div class="ctl"><span>x</span><input type="range" id="pmX" min="-4" max="4" step="0.05"><output id="pmXO"></output></div>
+        <div class="ctl"><span>distance</span><input type="range" id="pmZ" min="2" max="30" step="0.1"><output id="pmZO"></output></div>
+        <div class="card readout" id="pmRead" style="font-size:15px;padding:10px 16px">fov 60° · aspect 16:9 · near 0.1 · far 100 · y = 1</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 perspective vs orthographic -->
+  <section class="slide" data-id="persportho">
+    <h2 class="rise" style="--i:0"><span class="n">PERSPECTIVE / ORTHOGRAPHIC</span>A frustum or a box</h2>
+    <div style="display:grid;grid-template-columns:470px minmax(0,1fr);gap:30px;margin-top:20px">
+      <div class="stack rise" style="--i:1;gap:14px">
+        <div class="acts" id="poBtns"><button class="btn" data-k="0">perspective</button><button class="btn" data-k="1">orthographic</button></div>
+        <div class="ctl" id="poFovRow"><span>field of view</span><input type="range" id="poFov" min="20" max="100" step="1"><output id="poFovO"></output></div>
+        <div class="ctl" id="poSizeRow"><span>box size</span><input type="range" id="poSize" min="1" max="6" step="0.05"><output id="poSizeO"></output></div>
+        <div class="ctl"><span>near</span><input type="range" id="poNear" min="0.5" max="5" step="0.05"><output id="poNearO"></output></div>
+        <div class="ctl"><span>far</span><input type="range" id="poFar" min="6" max="16" step="0.1"><output id="poFarO"></output></div>
+        <div class="card tip" id="poTip" style="min-height:0;font-size:17px;padding:14px 18px"></div>
+        <figure class="fig white" style="height:170px"><img src="img/projections.png" alt="a perspective frustum and an orthographic box, each with a near and far clip plane"></figure>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:640px"><canvas id="poCv"></canvas><div class="cap">drag to orbit · only what is inside gets drawn</div>
+        <div class="insetBox" style="width:300px;height:169px"><canvas id="poIn"></canvas><div class="cap">through the camera</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 why shadows -->
+  <section class="slide" data-id="why">
+    <div class="two" style="grid-template-columns:.78fr 1.22fr;gap:40px">
+      <div class="stack" style="gap:18px">
+        <h2 class="rise" style="--i:0"><span class="n">SHADOW MAPPING</span>Shadows show where things are</h2>
+        <p class="rise" style="--i:1;font-size:21px">Without shadows, objects seem to <b>float</b>: you can't tell if the sphere sits on the floor or hovers above it. <b class="y">Shadow mapping</b> is the standard real-time technique for directional and spot lights.</p>
+        <div class="acts rise" style="--i:2" id="whyBtns"><button class="btn" data-k="0">no shadows</button><button class="btn" data-k="1">shadows</button></div>
+        <div class="ctl rise" style="--i:3"><span>light angle</span><input type="range" id="whyAz" min="0" max="360" step="1"><output id="whyAzO"></output></div>
+        <figure class="fig rise" style="--i:4;height:180px"><img src="img/with-without.png" alt="the same scene of boxes on a wooden floor, without and with shadows"><figcaption>without · with</figcaption></figure>
+        <div class="hint rise" style="--i:5">drag the scene to orbit</div>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:660px"><canvas id="whyCv"></canvas><div class="cap" id="whyCap"></div></div>
+    </div>
+  </section>
+
+  <!-- 6 the idea: two passes -->
+  <section class="slide" data-id="idea">
+    <div class="two" style="grid-template-columns:.8fr 1.2fr;gap:40px">
+      <div class="stack" style="gap:16px">
+        <h2 class="rise" style="--i:0"><span class="n">THE IDEA · TWO PASSES</span>What can the light see?</h2>
+        <ol class="num steps rise" style="--i:1" id="idSteps">
+          <li><b>Pass 1:</b> render from the <b class="y">light</b>. Store the distance to the nearest surface it sees: the <b>depth map</b>.</li>
+          <li><b>Pass 2:</b> render from the <b>camera</b>. Find where each pixel is in the light's view.</li>
+          <li>Compare the pixel's depth with the <b>stored</b> depth.</li>
+          <li><b class="y">Farther</b> than the stored depth? Something is between it and the light: <b>shadow</b>. Otherwise it's lit.</li>
+        </ol>
+        <div class="card readout" id="idRead" style="font-size:16px;padding:12px 16px;min-height:96px"></div>
+        <div class="hint rise" style="--i:2">→ step through · drag P along the floor</div>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:640px"><canvas id="idCv"></canvas><div class="cap top r">a directional light: all rays parallel</div></div>
+    </div>
+  </section>
+
+  <!-- 7 pass 1 -->
+  <section class="slide" data-id="pass1">
+    <h2 class="rise" style="--i:0"><span class="n">PASS 1 · DEPTH FROM THE LIGHT</span>Render the scene from the light</h2>
+    <div style="display:grid;grid-template-columns:400px minmax(0,1fr);gap:30px;margin-top:18px">
+      <div class="stack rise" style="--i:1;gap:12px">
+        <ul class="bul" style="gap:10px">
+          <li style="font-size:19px">A directional light's rays are parallel, so its camera is an <b class="y">orthographic box</b>.</li>
+          <li style="font-size:19px"><b>Depth only</b>: no color target. Near = <b>black</b> (0), far = <b>white</b> (1).</li>
+        </ul>
+        <div style="position:relative;height:300px" class="card"><canvas id="p1Dm" style="position:absolute;inset:0;width:100%;height:100%;border-radius:18px"></canvas><div class="cap">the shadow map: depth from the light</div></div>
+        <div class="ctl" style="grid-template-columns:110px 1fr 60px"><span>direction</span><input type="range" id="p1Az" min="0" max="360" step="1"><output id="p1AzO"></output></div>
+        <div class="ctl" style="grid-template-columns:110px 1fr 60px"><span>height</span><input type="range" id="p1El" min="20" max="80" step="1"><output id="p1ElO"></output></div>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:620px"><canvas id="p1Cv"></canvas><div class="cap">the yellow box is the light's view · drag to orbit</div></div>
+    </div>
+  </section>
+
+  <!-- 8 pass 1 code -->
+  <section class="slide" data-id="pass1code">
+    <h2 class="rise" style="--i:0"><span class="n">PASS 1 · SDL3 GPU</span>A depth texture you can sample</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:24px;margin-top:16px">
+      <div class="rise" style="--i:1"><div class="codeHead"><span>Renderer.cpp</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cShadowPass" id="spCode"></pre></div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div><div class="codeHead"><span>shadow.vert.hlsl</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="hShadowVert" id="spVert"></pre></div>
+        <div><div class="codeHead"><span>shadow.frag.hlsl</span></div><pre class="src xxs" data-code="hShadowFrag" id="spFrag"></pre></div>
+        <div class="card tip" id="spTip" style="min-height:120px;font-size:17px;padding:14px 18px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9 the light's matrix -->
+  <section class="slide" data-id="lightmatrix">
+    <h2 class="rise" style="--i:0"><span class="n">THE LIGHT'S MATRIX</span>An orthographic box around the scene</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:26px;margin-top:16px">
+      <div class="stack rise" style="--i:1;gap:12px">
+        <div><div class="codeHead"><span>Renderer.cpp</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cLightMatrix" id="lmCode"></pre></div>
+        <div class="ctl" style="grid-template-columns:110px 1fr 60px"><span>size</span><input type="range" id="lmS" min="3" max="20" step="0.1"><output id="lmSO"></output></div>
+        <div class="card readout" id="lmRead" style="font-size:15px;padding:10px 16px"></div>
+        <div class="card tip" id="lmTip" style="min-height:0;font-size:16px;padding:12px 16px"></div>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:640px"><canvas id="lmCv"></canvas><div class="cap">blue = outside the box: no shadow there</div>
+        <div class="insetBox" style="width:200px;height:200px"><canvas id="lmDm"></canvas><div class="cap">2048 × 2048</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10 pass 2 -->
+  <section class="slide" data-id="pass2">
+    <div class="two" style="grid-template-columns:.8fr 1.2fr;gap:40px">
+      <div class="stack" style="gap:16px">
+        <h2 class="rise" style="--i:0"><span class="n">PASS 2 · COMPARE</span>Is anything between the pixel and the light?</h2>
+        <ol class="num steps rise" style="--i:1" id="p2Steps">
+          <li>Every pixel's depth <b>from the light</b>: move its position with <code>lightViewProjection</code>.</li>
+          <li>The depth the light <b>stored</b> there in pass 1, read from the shadow map.</li>
+          <li><b>Compare</b>: pixel depth &gt; stored depth means something is in front: <b class="y">shadow</b>.</li>
+          <li>Darken the shadowed pixels: the final image.</li>
+        </ol>
+        <div class="callout" style="font-size:18px" id="p2Note"></div>
+        <div class="hint rise" style="--i:2">→ step through · drag to orbit</div>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:640px"><canvas id="p2Cv"></canvas><div class="cap" id="p2Cap"></div></div>
+    </div>
+  </section>
+
+  <!-- 11 NDC to UV -->
+  <section class="slide" data-id="uv">
+    <h2 class="rise" style="--i:0"><span class="n">LIGHT SPACE → TEXTURE</span>From NDC to UV</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:30px;margin-top:18px">
+      <div class="stack rise" style="--i:1;gap:14px">
+        <p style="font-size:20px">After the divide by w the light-space position is in <b>NDC</b>. The shadow map is read with <b class="y">UV</b>: a different range, and in SDL3 GPU a different direction for y.</p>
+        <pre class="src sm" data-code="hUV"></pre>
+        <div class="card readout" id="uvRead" style="font-size:16px;padding:12px 16px"></div>
+        <div class="callout" style="font-size:17px"><b>z</b> needs no change: NDC z is already 0 to 1 in SDL3 GPU, the same range as the depth texture. (OpenGL's −1 to 1 needs <code>z * 0.5 + 0.5</code> too.)</div>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:620px"><canvas id="uvCv"></canvas><div class="cap">drag the point in the NDC square</div></div>
+    </div>
+  </section>
+
+  <!-- 12 lit vertex shader -->
+  <section class="slide" data-id="litvert">
+    <h2 class="rise" style="--i:0"><span class="n">PASS 2 · VERTEX SHADER</span>Each vertex goes through two matrices</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px">
+      <div class="rise" style="--i:1"><div class="codeHead"><span>lit.vert.hlsl</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="hLitVert" id="lvCode"></pre></div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div><div class="codeHead"><span>uniforms.hlsli</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="hFrameAdd" id="lvFrame"></pre></div>
+        <div><div class="codeHead"><span>Renderer.cpp · pass 2</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cBind" id="lvBind"></pre></div>
+        <div class="card tip" id="lvTip" style="min-height:120px;font-size:17px;padding:14px 18px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 13 lit fragment shader -->
+  <section class="slide" data-id="litfrag">
+    <h2 class="rise" style="--i:0"><span class="n">PASS 2 · FRAGMENT SHADER</span><span class="mono" style="font-size:.86em;font-weight:600;letter-spacing:0">Shadow()</span>: one comparison</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:24px;margin-top:16px">
+      <div class="rise" style="--i:1"><div class="codeHead"><span>lit.frag.hlsl</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="hLitFrag" id="lfCode"></pre></div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div class="stage-box grabbable" style="height:330px"><canvas id="lfCv"></canvas><div class="cap" id="lfCap"></div></div>
+        <div class="card tip" id="lfTip" style="min-height:200px;font-size:17px;padding:14px 18px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 14 shadow acne -->
+  <section class="slide" data-id="acne">
+    <h2 class="rise" style="--i:0"><span class="n">SHADOW ACNE</span>Stripes on a surface that should be lit</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:30px;margin-top:18px">
+      <div class="stack rise" style="--i:1;gap:14px">
+        <p style="font-size:19px">One shadow-map texel covers a patch of the floor but stores <b>one</b> depth, from its center. Across the patch the real depth keeps changing, so half of it is <b class="y">farther</b> than the stored value and shadows <b>itself</b>.</p>
+        <figure class="fig" style="height:250px"><img src="img/acne.png" alt="a lit floor and cylinder covered in moire stripes of false shadow"><figcaption>acne: false shadow stripes</figcaption></figure>
+        <div class="ctl" style="grid-template-columns:150px 1fr 70px"><span>light height</span><input type="range" id="acEl" min="15" max="75" step="1"><output id="acElO"></output></div>
+        <div class="ctl" style="grid-template-columns:150px 1fr 70px"><span>bias</span><input type="range" id="acB" min="0" max="1" step="0.01"><output id="acBO"></output></div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:620px"><canvas id="acCv"></canvas><div class="cap" id="acCap"></div></div>
+    </div>
+  </section>
+
+  <!-- 15 bias -->
+  <section class="slide" data-id="bias">
+    <h2 class="rise" style="--i:0"><span class="n">BIAS</span>Push the comparison a little farther</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:28px;margin-top:16px">
+      <div class="stack rise" style="--i:1;gap:12px">
+        <pre class="src xs" data-code="hBias"></pre>
+        <div class="acts" id="biBtns"><button class="btn sm" data-k="0">constant</button><button class="btn sm" data-k="1">slope-scaled</button></div>
+        <div class="ctl" style="grid-template-columns:90px 1fr 80px"><span>bias</span><input type="range" id="biB" min="0" max="0.04" step="0.0005"><output id="biBO"></output></div>
+        <div class="card tip" id="biTip" style="min-height:0;font-size:17px;padding:12px 16px"></div>
+        <div><div class="codeHead"><span>or in the shadow pipeline</span></div><pre class="src xxs" data-code="cDepthBias"></pre></div>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:640px"><canvas id="biCv"></canvas><div class="cap" id="biCap"></div></div>
+    </div>
+  </section>
+
+  <!-- 16 resolution -->
+  <section class="slide" data-id="resolution">
+    <div class="two" style="grid-template-columns:.8fr 1.2fr;gap:40px">
+      <div class="stack" style="gap:16px">
+        <h2 class="rise" style="--i:0"><span class="n">SHADOW MAP RESOLUTION</span>More texels, sharper edges</h2>
+        <p class="rise" style="--i:1;font-size:20px">Each shadow-map texel covers a patch of the scene. A bigger texture means smaller patches and less <b class="y">blocky</b> edges, but more memory and more pixels to render in pass 1.</p>
+        <div class="ctl rise" style="--i:2;grid-template-columns:110px 1fr 110px"><span>size</span><input type="range" id="reN" min="6" max="12" step="1"><output id="reNO"></output></div>
+        <div class="card readout rise" style="--i:3;font-size:16px;padding:12px 16px" id="reRead"></div>
+        <figure class="fig rise" style="--i:4;height:220px"><img src="img/resolution.png" alt="the same shadow with an 800 by 600 and a 1600 by 1200 shadow map; the larger one has smaller steps"></figure>
+      </div>
+      <div class="stage-box rise grabbable" style="--i:2;height:640px"><canvas id="reCv"></canvas><div class="cap">close up on a shadow edge · drag to orbit</div></div>
+    </div>
+  </section>
+
+  <!-- 17 PCF -->
+  <section class="slide" data-id="pcf">
+    <h2 class="rise" style="--i:0"><span class="n">PERCENTAGE CLOSER FILTERING</span>Average the neighbors: soft edges</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px;margin-top:16px">
+      <div class="stack rise" style="--i:1;gap:12px">
+        <div><div class="codeHead"><span>lit.frag.hlsl</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="hPCF" id="pcCode"></pre></div>
+        <div class="card tip" id="pcTip" style="min-height:0;font-size:16px;padding:12px 16px"></div>
+      </div>
+      <div class="stack rise" style="--i:2;gap:12px">
+        <div class="stage-box grabbable" style="height:380px"><canvas id="pcCv"></canvas><div class="cap" id="pcCap"></div></div>
+        <div class="acts" id="pcBtns"><button class="btn sm" data-k="0">1 sample</button><button class="btn sm" data-k="1">3 × 3</button><button class="btn sm" data-k="2">5 × 5</button></div>
+        <figure class="fig" style="height:150px"><img src="img/pcf.png" alt="a character's shadow with point sampling, 1-tap PCF and 16-tap PCF, each softer than the last"></figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- 18 recap -->
+  <section class="slide" data-id="recap">
+    <canvas class="bg" id="rcBg"></canvas>
+    <div class="vignette"></div>
+    <div class="content center" style="gap:30px">
+      <div class="eyebrow rise" style="--i:0">Recap</div>
+      <h2 class="rise" style="--i:1;font-size:76px">In shadow = <span class="y">farther</span> than the light saw.</h2>
+      <div class="chips rise" style="--i:2" id="rcChips"></div>
+    </div>
+  </section>
+
+  <div id="chrome"><span class="sp"></span><button class="nbtn" id="prev" aria-label="Previous">←</button><span class="ver" style="font-size:12px;opacity:.6;margin-right:8px">updated Dec 7, 4:11 PM</span><span id="count"></span><button class="nbtn" id="next" aria-label="Next">→</button><button class="nbtn" id="fs" aria-label="Fullscreen" title="Fullscreen (F)">⤢</button></div>
+  <div id="progress"></div>
+  <div id="livewrap"><span id="liveauth"></span><div id="livebar"></div></div>
+  <div id="toast" role="status"></div>
+</div>
+
+<!-- code listings (plain text, highlighted by app.js) -->
+<script type="text/plain" id="cShadowPass">// the shadow map: a depth texture we can also sample
+SDL_GPUTextureCreateInfo s{};
+s.type   = SDL_GPU_TEXTURETYPE_2D;
+s.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+s.usage  = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+s.width  = 2048;
+s.height = 2048;
+s.layer_count_or_depth = 1;
+s.num_levels = 1;
+SDL_GPUTexture* shadowTexture = SDL_CreateGPUTexture(device, &s);
+
+// the shadow pipeline: depth only, no color targets
+SDL_GPUGraphicsPipelineCreateInfo p{};
+p.vertex_shader   = shadowVertexShader;
+p.fragment_shader = shadowFragmentShader;
+p.target_info.num_color_targets = 0;
+p.target_info.has_depth_stencil_target = true;
+p.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+p.depth_stencil_state.enable_depth_test  = true;
+p.depth_stencil_state.enable_depth_write = true;
+p.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS;
+SDL_GPUGraphicsPipeline* shadowPipeline = SDL_CreateGPUGraphicsPipeline(device, &p);
+
+// every frame, pass 1: draw the scene into the shadow map
+SDL_GPUDepthStencilTargetInfo depth{};
+depth.texture     = shadowTexture;
+depth.clear_depth = 1.0f;
+depth.load_op     = SDL_GPU_LOADOP_CLEAR;
+depth.store_op    = SDL_GPU_STOREOP_STORE;
+SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, nullptr, 0, &depth);
+SDL_BindGPUGraphicsPipeline(pass, shadowPipeline);
+// ... draw every object ...
+SDL_EndGPURenderPass(pass);</script>
+<script type="text/plain" id="hShadowVert">#include "uniforms.hlsli"
+
+cbuffer ObjectUniforms : register(OBJECT_SLOT, VERTEX_UNIFORM_SPACE)
+{
+    Object object;
+};
+
+cbuffer FrameUniforms : register(FRAME_SLOT, VERTEX_UNIFORM_SPACE)
+{
+    Frame frame;
+};
+
+float4 main(float3 position : TEXCOORD0) : SV_Position
+{
+    float4 worldPosition = mul(object.model, float4(position, 1.0));
+    return mul(frame.lightViewProjection, worldPosition);
+}</script>
+<script type="text/plain" id="hShadowFrag">// depth only: the GPU writes the depth by itself
+void main()
+{
+}</script>
+<script type="text/plain" id="cLightMatrix">// a directional light only has a direction
+glm::vec3 lightDirection = glm::normalize(glm::vec3{ -0.5f, -1.0f, -0.4f });
+
+// an eye far back along that direction, looking at the scene
+glm::vec3 center{ 0, 0, 0 };
+glm::vec3 eye = center - lightDirection * 18.0f;
+glm::mat4 lightView = glm::lookAt(eye, center, glm::vec3{ 0, 1, 0 });
+
+// an orthographic box: parallel rays, no perspective
+float size = 9.0f;
+glm::mat4 lightProjection =
+    glm::orthoRH_ZO(-size, size, -size, size, 6.0f, 30.0f);
+
+frame.lightViewProjection = lightProjection * lightView;
+frame.lightDirection = lightDirection;</script>
+<script type="text/plain" id="hUV">// clip space -> NDC (an orthographic light has w = 1)
+float3 ndc = lightPosition.xyz / lightPosition.w;
+
+// x, y: -1..1 -> 0..1, and flip y (UV starts at the top)
+float2 uv = float2(ndc.x * 0.5 + 0.5, -ndc.y * 0.5 + 0.5);</script>
+<script type="text/plain" id="hLitVert">#include "uniforms.hlsli"
+
+// ObjectUniforms and FrameUniforms: the same cbuffers as before
+
+struct Input
+{
+    float3 position : TEXCOORD0;
+    float2 texcoord : TEXCOORD1;
+    float3 normal : TEXCOORD2;
+};
+
+struct Output
+{
+    float2 texcoord : TEXCOORD0;
+    float3 normal : TEXCOORD1;
+    float4 lightPosition : TEXCOORD2;
+    float4 position : SV_Position;
+};
+
+Output main(Input input)
+{
+    Output output;
+
+    float4 worldPosition = mul(object.model, float4(input.position, 1.0));
+    output.normal = normalize(mul((float3x3) object.normalMatrix, input.normal));
+    output.texcoord = input.texcoord;
+
+    // the same point, seen from the light
+    output.lightPosition = mul(frame.lightViewProjection, worldPosition);
+    output.position = mul(frame.viewProjection, worldPosition);
+
+    return output;
+}</script>
+<script type="text/plain" id="hFrameAdd">struct Frame
+{
+    // ... viewProjection, cameraPosition, time ...
+    float4x4 lightViewProjection;
+    float3 lightDirection;   // the way the light travels
+    float padding;
+};</script>
+<script type="text/plain" id="cBind">// a plain sampler: no filtering, no wrapping
+SDL_GPUSamplerCreateInfo si{};
+si.min_filter = SDL_GPU_FILTER_NEAREST;
+si.mag_filter = SDL_GPU_FILTER_NEAREST;
+si.address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+si.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+SDL_GPUSampler* shadowSampler = SDL_CreateGPUSampler(device, &si);
+
+// pass 2: the shadow map goes in slot 1, next to the base texture
+SDL_GPUTextureSamplerBinding bindings[2] = {
+    { baseTexture, baseSampler },
+    { shadowTexture, shadowSampler }
+};
+SDL_BindGPUFragmentSamplers(pass, 0, bindings, 2);</script>
+<script type="text/plain" id="hLitFrag">#include "uniforms.hlsli"
+Texture2D<float4> base_texture : register(t0, FRAGMENT_TEXTURE_SPACE);
+SamplerState base_sampler : register(s0, FRAGMENT_TEXTURE_SPACE);
+Texture2D<float> shadow_texture : register(t1, FRAGMENT_TEXTURE_SPACE);
+SamplerState shadow_sampler : register(s1, FRAGMENT_TEXTURE_SPACE);
+// ... FrameUniforms, MaterialUniforms and Input as before ...
+
+float Shadow(float4 lightPosition, float bias)
+{
+    float3 ndc = lightPosition.xyz / lightPosition.w;
+    float2 uv = float2(ndc.x * 0.5 + 0.5, -ndc.y * 0.5 + 0.5);
+
+    // outside the shadow box: nothing to compare, so lit
+    if (any(uv < 0.0) || any(uv > 1.0) || ndc.z > 1.0) return 1.0;
+
+    float storedDepth = shadow_texture.Sample(shadow_sampler, uv);
+
+    // farther from the light than what the light saw: in shadow
+    return (ndc.z - bias > storedDepth) ? 0.0 : 1.0;
+}
+
+float4 main(Input input) : SV_Target0
+{
+    float3 normal = normalize(input.normal);
+    float diffuse = max(dot(normal, -frame.lightDirection), 0.0);
+
+    float bias = max(0.005 * (1.0 - diffuse), 0.0005);
+    float shadow = Shadow(input.lightPosition, bias);
+
+    float3 albedo = base_texture.Sample(base_sampler, input.texcoord).rgb;
+    albedo *= material.baseColor.rgb;
+
+    float3 color = albedo * (0.25 + diffuse * shadow);
+    return float4(color, 1.0);
+}</script>
+<script type="text/plain" id="hBias">// constant: the same push everywhere
+float bias = 0.005;
+
+// slope-scaled: a bigger push where the light grazes the surface
+float bias = max(0.005 * (1.0 - diffuse), 0.0005);
+
+return (ndc.z - bias > storedDepth) ? 0.0 : 1.0;</script>
+<script type="text/plain" id="cDepthBias">p.rasterizer_state.enable_depth_bias = true;
+p.rasterizer_state.depth_bias_constant_factor = 1.0f;
+p.rasterizer_state.depth_bias_slope_factor = 1.5f;</script>
+<script type="text/plain" id="hPCF">float PCF(float2 uv, float depth)
+{
+    // the size of one texel in UV
+    float width, height;
+    shadow_texture.GetDimensions(width, height);
+    float2 texel = 1.0 / float2(width, height);
+
+    // test a 3 x 3 block of texels around uv
+    float lit = 0.0;
+    for (int y = -1; y <= 1; y++)
+    {
+        for (int x = -1; x <= 1; x++)
+        {
+            float2 offset = float2(x, y) * texel;
+            float storedDepth = shadow_texture.Sample(shadow_sampler, uv + offset);
+            lit += (depth > storedDepth) ? 0.0 : 1.0;
+        }
+    }
+
+    // the fraction of tests that were lit: 0, 1/9, 2/9 ... 1
+    return lit / 9.0;
+}
+
+// in Shadow(), instead of one comparison:
+return PCF(uv, ndc.z - bias);</script>
+
+<script>(() => {
+"use strict";
+const Y="#ffc20e", BLUE="#6ab8ff", GREEN="#5fd68a", RED="#ff5a4e", AMBER="#ff8a1f", PURPLE="#b18cff", INK="#f3f1ea", MUTE="#9b988f", LINE="#2e2e35";
+const stage=document.getElementById("stage");
+const slides=[...document.querySelectorAll(".slide")];
+const $=id=>document.getElementById(id);
+const NS="http://www.w3.org/2000/svg";
+const svgEl=(tag,attrs={},parent)=>{ const e=document.createElementNS(NS,tag); for(const k in attrs) e.setAttribute(k,attrs[k]); if(parent) parent.appendChild(e); return e; };
+const rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[(Math.random()*a.length)|0];
+const ease=t=>1-Math.pow(1-Math.min(1,Math.max(0,t)),3);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+// seeded random, so demos look the same every class
+function srand(seed){ let a=seed>>>0; return ()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+const gauss=r=>{ let u=0,v=0; while(!u) u=r(); while(!v) v=r(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); };
+const fmt=(v,d=2)=>{ const s=(+v).toFixed(d); return s.replace(/\.?0+$/,"")||"0"; };
+const comma=n=>Math.round(n).toLocaleString("en-US");
+let cur=-1;
+
+/* ---------- stage + canvas sizing ---------- */
+function fitStage(){
+  const s=Math.min(innerWidth/1600,innerHeight/900);
+  stage.style.transform=`translate(-50%,-50%) scale(${s})`;
+  document.querySelectorAll("canvas").forEach(fitCanvas);
+}
+function fitCanvas(c){
+  if(!c.offsetWidth) return;
+  const r=c.getBoundingClientRect(), dpr=devicePixelRatio||1;
+  const w=Math.max(1,Math.round(r.width*dpr)), h=Math.max(1,Math.round(r.height*dpr));
+  if(c.width!==w||c.height!==h){ c.width=w; c.height=h; }
+  c._k=c.width/c.offsetWidth;
+}
+function ctxOf(c){ const x=c.getContext("2d"); x.setTransform(c._k||1,0,0,c._k||1,0,0); return x; }
+// pointer position in an element's own (unscaled) pixels
+function localXY(e,el){ const r=el.getBoundingClientRect(), k=r.width/el.offsetWidth; return [(e.clientX-r.left)/k,(e.clientY-r.top)/k]; }
+function svgXY(e,svg){ const p=svg.createSVGPoint(); p.x=e.clientX; p.y=e.clientY; const q=p.matrixTransform(svg.getScreenCTM().inverse()); return [q.x,q.y]; }
+function tabs(el,cb){ el.querySelectorAll("button[data-k]").forEach(b=>b.onclick=()=>{ set(b.dataset.k); cb(b.dataset.k); }); function set(k){ el.querySelectorAll("button[data-k]").forEach(b=>b.classList.toggle("on",b.dataset.k===k)); } return set; }
+function slider(id,fmtf,cb){ const el=$(id), out=$(id+"O"); const upd=()=>{ if(out) out.textContent=fmtf(+el.value); cb&&cb(+el.value); }; el.addEventListener("input",upd); return { get:()=>+el.value, set:v=>{ el.value=v; upd(); } }; }
+const A={};
+
+/* shared canvas helpers */
+function label(x,t,px,py,col=MUTE,size=14,align="left",font="JetBrains Mono"){ x.fillStyle=col; x.font=`${size}px "${font}",monospace`; x.textAlign=align; x.fillText(t,px,py); x.textAlign="left"; }
+function dot(x,px,py,r,fill,stroke){ x.beginPath(); x.arc(px,py,r,0,7); if(fill){ x.fillStyle=fill; x.fill(); } if(stroke){ x.strokeStyle=stroke; x.lineWidth=2; x.stroke(); } }
+function img(src){ const im=new Image(); im.decoding="async"; im.src=src; return im; }
+function whenLoaded(im,cb){ if(im.complete&&im.naturalWidth) cb(); else im.addEventListener("load",cb,{once:true}); }
+function arrowSvg(g,x1,y1,x2,y2,col,w=4,dash){
+  const a=Math.atan2(y2-y1,x2-x1), h=16;
+  svgEl("line",{x1,y1,x2:x2-Math.cos(a)*h*.6,y2:y2-Math.sin(a)*h*.6,stroke:col,"stroke-width":w,"stroke-linecap":"round","stroke-dasharray":dash||""},g);
+  svgEl("path",{d:`M${x2},${y2} L${x2-Math.cos(a-.4)*h},${y2-Math.sin(a-.4)*h} L${x2-Math.cos(a+.4)*h},${y2-Math.sin(a+.4)*h}Z`,fill:col},g);
+}
+function textSvg(g,t,x,y,col=INK,size=20,anchor="start",weight=500){ const e=svgEl("text",{x,y,fill:col,"font-size":size,"font-family":"JetBrains Mono, monospace","text-anchor":anchor,"font-weight":weight},g); e.textContent=t; return e; }
+function arrow2d(x,x1,y1,x2,y2,col,w=3,head=12){ const a=Math.atan2(y2-y1,x2-x1); x.strokeStyle=col; x.fillStyle=col; x.lineWidth=w; x.lineCap="round";
+  x.beginPath(); x.moveTo(x1,y1); x.lineTo(x2-Math.cos(a)*head*.6,y2-Math.sin(a)*head*.6); x.stroke();
+  x.beginPath(); x.moveTo(x2,y2); x.lineTo(x2-Math.cos(a-.4)*head,y2-Math.sin(a-.4)*head); x.lineTo(x2-Math.cos(a+.4)*head,y2-Math.sin(a+.4)*head); x.closePath(); x.fill(); }
+const contain=(iw,ih,W,H)=>{ const s=Math.min(W/iw,H/ih); return {x:(W-iw*s)/2,y:(H-ih*s)/2,w:iw*s,h:ih*s}; };
+const cover=(iw,ih,W,H)=>{ const s=Math.max(W/iw,H/ih); return {x:(W-iw*s)/2,y:(H-ih*s)/2,w:iw*s,h:ih*s}; };
+// an image plus its pixels, so slides can read values under the mouse
+function imgData(src){ const o={im:img(src),d:null,w:0,h:0,ready:false};
+  whenLoaded(o.im,()=>{ o.w=o.im.naturalWidth; o.h=o.im.naturalHeight; const c=document.createElement("canvas"); c.width=o.w; c.height=o.h; const x=c.getContext("2d"); x.drawImage(o.im,0,0);
+    try{ o.d=x.getImageData(0,0,o.w,o.h).data; }catch(e){ o.d=null; } o.ready=true; });
+  return o; }
+function pixelAt(o,u,v){ if(!o.ready||!o.d) return null; const i=clamp(Math.floor(u*o.w),0,o.w-1), j=clamp(Math.floor(v*o.h),0,o.h-1), k=(j*o.w+i)*4; return [o.d[k],o.d[k+1],o.d[k+2],o.d[k+3],i,j]; }
+
+/* ---------- code listings: highlight + line helpers ---------- */
+const KW=new Set("struct class public private return void const static if else for while true false nullptr cbuffer register in out bool int uint float float2 float3 float4 float3x3 float4x4 auto".split(" "));
+const TY=/^(Uint32|Texture2D|SamplerState|SDL_[A-Z][A-Za-z]*[a-z][A-Za-z]*|Input|Output|RenderTarget|SamplerComparisonState|Object|Frame|Material)$/;
+function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function highlight(src){
+  return src.split("\n").map(line=>{
+    let out="", m; const re=/(\/\/.*$)|("[^"]*")|(\b0x[0-9A-Fa-f]+\b|\b\d+(?:\.\d+)?f?\b)|([A-Za-z_][A-Za-z0-9_]*)|([^A-Za-z0-9_"\/]+|\/)/g;
+    while((m=re.exec(line))){
+      if(m[1]) out+=`<span class="c">${esc(m[1])}</span>`;
+      else if(m[2]) out+=`<span class="s">${esc(m[2])}</span>`;
+      else if(m[3]) out+=`<span class="nu">${m[3]}</span>`;
+      else if(m[4]){ const w=m[4], next=line.slice(re.lastIndex).trimStart()[0];
+        if(KW.has(w)) out+=`<span class="kw">${w}</span>`;
+        else if(/^(SV_\w+|TEXCOORD\d)$/.test(w)) out+=`<span class="sem">${w}</span>`;
+        else if(/^SDL_[A-Z0-9_]+$/.test(w)) out+=`<span class="k2">${w}</span>`;
+        else if(TY.test(w)) out+=`<span class="ty">${w}</span>`;
+        else if(next==="(") out+=`<span class="fn">${w}</span>`;
+        else out+=w; }
+      else out+=esc(m[5]);
+    }
+    return `<span class="ln">${out||" "}</span>`;
+  }).join("");
+}
+function setCode(pre,src){ pre.innerHTML=highlight(src); pre._lines=[...pre.querySelectorAll(".ln")]; }
+document.querySelectorAll("pre.src[data-code]").forEach(p=>setCode(p,$(p.dataset.code).textContent));
+// highlight line ranges [[a,b],...] (1-based); empty = no dimming
+function hlLines(pre,ranges){
+  pre.classList.toggle("dim",ranges.length>0);
+  pre._lines.forEach((l,i)=>l.classList.toggle("hl",ranges.some(([a,b])=>i+1>=a&&i+1<=b)));
+}
+// hover a line to explain it: tips = [[a,b,html],...], the smallest matching range wins
+function codeTips(pre,tipEl,tips,idle){
+  tipEl.innerHTML=idle;
+  pre._lines.forEach((l,i)=>{
+    const n=i+1, cands=tips.filter(t=>n>=t[0]&&n<=t[1]).sort((p,q)=>(p[1]-p[0])-(q[1]-q[0]));
+    if(!cands.length) return;
+    l.classList.add("hov");
+    l.addEventListener("mouseenter",()=>{ const t=cands[0]; hlLines(pre,[[t[0],t[1]]]); tipEl.innerHTML=t[2]; });
+  });
+  pre.addEventListener("mouseleave",()=>{ hlLines(pre,[]); tipEl.innerHTML=idle; });
+}
+// a step-through code slide: steps = [{lines:[[a,b]], tip:html}], optional pipe of nodes and an onStep callback
+function codeSteps(id,{pre,tip,pipe,steps,onStep}){
+  let k=0; const nodes=pipe?[...pipe.querySelectorAll(".pnode")]:[];
+  function show(){ const s=steps[k]; hlLines(pre,s.lines); tip.innerHTML=s.tip;
+    nodes.forEach((n,i)=>{ const on=s.node!=null?i===s.node:i===k; n.classList.toggle("on",on); n.classList.toggle("done",s.node!=null?i<s.node:i<k); });
+    if(onStep) onStep(k); }
+  A[id]={ enter(d){ k=d<0?steps.length-1:0; show(); },
+    step(){ if(k>=steps.length-1) return false; k++; show(); return true; },
+    back(){ if(k<=0) return false; k--; show(); return true; } };
+  return ()=>k;
+}
+
+
+/* ---------- tiny mat4 / vec3 library (column-major, like glm) ---------- */
+const V3={ sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]], add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]], mul:(a,s)=>[a[0]*s,a[1]*s,a[2]*s], dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
+  cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], norm:a=>{ const l=Math.hypot(...a)||1; return a.map(v=>v/l); } };
+const M4={
+  id:()=>new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]),
+  mul(a,b){ const o=new Float32Array(16); for(let c=0;c<4;c++) for(let r=0;r<4;r++){ let s=0; for(let k=0;k<4;k++) s+=a[k*4+r]*b[c*4+k]; o[c*4+r]=s; } return o; },
+  persp(fy,asp,n,f){ const t=1/Math.tan(fy/2), o=new Float32Array(16); o[0]=t/asp; o[5]=t; o[10]=(f+n)/(n-f); o[11]=-1; o[14]=2*f*n/(n-f); return o; },
+  ortho(l,r,b,t,n,f){ const o=M4.id(); o[0]=2/(r-l); o[5]=2/(t-b); o[10]=-2/(f-n); o[12]=-(r+l)/(r-l); o[13]=-(t+b)/(t-b); o[14]=-(f+n)/(f-n); return o; },
+  lookAt(e,c,up){ const z=V3.norm(V3.sub(e,c)), x=V3.norm(V3.cross(up,z)), y=V3.cross(z,x);
+    return new Float32Array([x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0, -V3.dot(x,e),-V3.dot(y,e),-V3.dot(z,e),1]); },
+  T(x,y,z){ const o=M4.id(); o[12]=x; o[13]=y; o[14]=z; return o; },
+  S(x,y=x,z=x){ const o=M4.id(); o[0]=x; o[5]=y; o[10]=z; return o; },
+  RY(a){ const c=Math.cos(a), s=Math.sin(a), o=M4.id(); o[0]=c; o[2]=-s; o[8]=s; o[10]=c; return o; },
+  chain:(...ms)=>ms.reduce((a,b)=>M4.mul(a,b))
+};
+// world point -> canvas pixels (null if behind the camera)
+function proj(VP,p,w,h){ const c=[0,1,2,3].map(r=>VP[r]*p[0]+VP[4+r]*p[1]+VP[8+r]*p[2]+VP[12+r]); if(c[3]<=.01) return null; return [(c[0]/c[3]*.5+.5)*w,(1-(c[1]/c[3]*.5+.5))*h]; }
+function clip4(VP,p){ return [0,1,2,3].map(r=>VP[r]*p[0]+VP[4+r]*p[1]+VP[8+r]*p[2]+VP[12+r]); }
+function line3(x,VP,a,b,w,h,col,lw=2,dash){ let A=clip4(VP,a), B=clip4(VP,b); const e=.05;
+  if(A[3]<e&&B[3]<e) return; if(A[3]<e||B[3]<e){ const t=(e-A[3])/(B[3]-A[3]), M=A.map((v,i)=>v+(B[i]-v)*t); if(A[3]<e) A=M; else B=M; }
+  const sc=c=>[(c[0]/c[3]*.5+.5)*w,(1-(c[1]/c[3]*.5+.5))*h];
+  x.strokeStyle=col; x.lineWidth=lw; x.setLineDash(dash||[]); x.beginPath(); x.moveTo(...sc(A)); x.lineTo(...sc(B)); x.stroke(); x.setLineDash([]); }
+// the 12 edges of a box given its 8 corners (index bits: x, y, far)
+function box3(x,VP,C,w,h,col,lw){ for(let i=0;i<8;i++) for(const b of [1,2,4]) if(!(i&b)) line3(x,VP,C[i],C[i|b],w,h,col,lw); }
+
+/* ---------- one shared WebGL2 context, copied into each demo's 2D canvas ---------- */
+const GL=(()=>{
+  const cv=document.createElement("canvas");
+  const gl=cv.getContext("webgl2",{antialias:true,preserveDrawingBuffer:true,alpha:false});
+  if(!gl){ console.warn("WebGL2 not available"); return null; }
+  const SETTER={[gl.FLOAT]:"uniform1f",[gl.FLOAT_VEC2]:"uniform2fv",[gl.FLOAT_VEC3]:"uniform3fv",[gl.FLOAT_VEC4]:"uniform4fv",[gl.INT]:"uniform1i",[gl.BOOL]:"uniform1i",[gl.SAMPLER_2D]:"uniform1i"};
+  function program(vs,fs){
+    const p=gl.createProgram();
+    for(const [t,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){ const sh=gl.createShader(t); gl.shaderSource(sh,"#version 300 es\nprecision highp float;\nprecision highp int;\n"+s); gl.compileShader(sh);
+      if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); gl.attachShader(p,sh); }
+    gl.bindAttribLocation(p,0,"aPos"); gl.bindAttribLocation(p,1,"aUV"); gl.bindAttribLocation(p,2,"aNrm");
+    gl.linkProgram(p); if(!gl.getProgramParameter(p,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const U={}; for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){ const a=gl.getActiveUniform(p,i); U[a.name]={loc:gl.getUniformLocation(p,a.name),type:a.type}; }
+    return {p,U};
+  }
+  function use(pr,u){ gl.useProgram(pr.p); for(const k in u){ const e=pr.U[k]; if(!e) continue; const v=u[k];
+    if(e.type===gl.FLOAT_MAT4) gl.uniformMatrix4fv(e.loc,false,v); else gl[SETTER[e.type]](e.loc,typeof v==="boolean"?+v:v); } }
+  function mesh(d){
+    const vao=gl.createVertexArray(); gl.bindVertexArray(vao);
+    [[0,d.pos,3],[1,d.uv,2],[2,d.nrm,3]].forEach(([loc,arr,n])=>{ if(!arr) return; const b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(arr),gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc,n,gl.FLOAT,false,0,0); });
+    const ib=gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(d.idx),gl.STATIC_DRAW);
+    gl.bindVertexArray(null); return {vao,count:d.idx.length};
+  }
+  function draw(m){ gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_INT,0); }
+  const empty=gl.createVertexArray();
+  function fullscreen(){ gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES,0,3); }
+  function bind(unit,t){ gl.activeTexture(gl.TEXTURE0+unit); gl.bindTexture(gl.TEXTURE_2D,t); gl.bindSampler(unit,null); }
+  // the shadow map: a depth-only target (like D32_FLOAT with DEPTH_STENCIL_TARGET | SAMPLER)
+  function depthTarget(){ const o={fbo:gl.createFramebuffer(),tex:gl.createTexture(),n:0};
+    o.size=n=>{ if(o.n===n) return; o.n=n;
+      gl.bindTexture(gl.TEXTURE_2D,o.tex); gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT32F,n,n,0,gl.DEPTH_COMPONENT,gl.FLOAT,null);
+      for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D,k,v);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,o.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,o.tex,0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null); };
+    return o; }
+  function depthPass(t){ gl.bindFramebuffer(gl.FRAMEBUFFER,t.fbo); gl.viewport(0,0,t.n,t.n); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.disable(gl.CULL_FACE); }
+  let cw=1, ch=1;
+  function pass(clear){ gl.bindFramebuffer(gl.FRAMEBUFFER,null); gl.viewport(0,0,cw,ch);
+    gl.clearColor(clear[0],clear[1],clear[2],1); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.disable(gl.CULL_FACE); }
+  function render(targetCanvas,fn){
+    fitCanvas(targetCanvas); const w=targetCanvas.width, h=targetCanvas.height; if(w<2||h<2) return false;
+    if(cv.width!==w||cv.height!==h){ cv.width=w; cv.height=h; } cw=w; ch=h;
+    fn(w,h);
+    const x=targetCanvas.getContext("2d"); x.setTransform(1,0,0,1,0,0); x.drawImage(cv,0,0); return true;
+  }
+  return {gl,program,use,mesh,draw,fullscreen,bind,depthTarget,depthPass,pass,render};
+})();
+
+/* meshes */
+function cubeData(){ const pos=[],uv=[],nrm=[],idx=[];
+  const F=[[[1,0,0],[0,0,-1],[0,1,0]],[[-1,0,0],[0,0,1],[0,1,0]],[[0,1,0],[1,0,0],[0,0,-1]],[[0,-1,0],[1,0,0],[0,0,1]],[[0,0,1],[1,0,0],[0,1,0]],[[0,0,-1],[-1,0,0],[0,1,0]]];
+  F.forEach(([n,u,v])=>{ const b=pos.length/3;
+    for(const [a,c] of [[-1,-1],[1,-1],[1,1],[-1,1]]){ pos.push(n[0]+u[0]*a+v[0]*c,n[1]+u[1]*a+v[1]*c,n[2]+u[2]*a+v[2]*c); uv.push((a+1)/2,(1-c)/2); nrm.push(...n); }
+    idx.push(b,b+1,b+2,b,b+2,b+3); });
+  return {pos,uv,nrm,idx}; }
+function planeData(){ return {pos:[-1,0,-1, 1,0,-1, 1,0,1, -1,0,1], uv:[0,0,1,0,1,1,0,1], nrm:[0,1,0,0,1,0,0,1,0,0,1,0], idx:[0,1,2,0,2,3]}; }
+function sphereData(R=1,la=28,lo=48){
+  const pos=[],uv=[],nrm=[],idx=[];
+  for(let i=0;i<=la;i++){ const th=i/la*Math.PI; for(let j=0;j<=lo;j++){ const ph=j/lo*Math.PI*2; const n=[Math.sin(th)*Math.sin(ph),Math.cos(th),Math.sin(th)*Math.cos(ph)];
+    pos.push(...n.map(v=>v*R)); nrm.push(...n); uv.push(j/lo,i/la); } }
+  for(let i=0;i<la;i++) for(let j=0;j<lo;j++){ const a=i*(lo+1)+j, b=a+lo+1; idx.push(a,b,a+1,a+1,b,b+1); }
+  return {pos,uv,nrm,idx};
+}
+
+/* ---------- shaders: the same math as the HLSL on the slides ---------- */
+const MESH={}, P={};
+const SRC={
+  depthV:`in vec3 aPos; uniform mat4 uModel, uLVP; void main(){ gl_Position=uLVP*uModel*vec4(aPos,1.); }`,
+  depthF:`out vec4 o; void main(){ o=vec4(1.); }`,
+  sceneV:`in vec3 aPos; in vec2 aUV; in vec3 aNrm; uniform mat4 uModel, uVP, uLVP; out vec3 vN; out vec3 vW; out vec4 vL;
+    void main(){ vec4 w=uModel*vec4(aPos,1.); vW=w.xyz; vN=mat3(uModel)*aNrm; vL=uLVP*w; gl_Position=uVP*w; }`,
+  // uMode: 0 lit · 1 pixel depth from the light · 2 stored depth · 3 shadow test
+  sceneF:`in vec3 vN; in vec3 vW; in vec4 vL; uniform vec3 uColor, uLightDir; uniform sampler2D uShadow; uniform float uBias, uTexel;
+    uniform int uSlope, uPCF, uOn, uMode, uChk, uBoxTint; out vec4 o;
+    void main(){
+      vec3 n=normalize(vN); float nd=max(dot(n,normalize(-uLightDir)),0.);
+      vec3 p=vL.xyz/vL.w; vec2 uv=p.xy*.5+.5; float z=p.z*.5+.5;
+      bool inside=uv.x>=0.&&uv.x<=1.&&uv.y>=0.&&uv.y<=1.&&z<=1.;
+      float bias=uSlope==1?max(uBias*(1.-nd),uBias*.1):uBias;
+      float lit=1.;
+      if(uOn==1&&inside){ float s=0.,c=0.;
+        for(int y=-2;y<=2;y++) for(int x=-2;x<=2;x++){ if(abs(x)>uPCF||abs(y)>uPCF) continue;
+          float st=texture(uShadow,uv+vec2(x,y)*uTexel).r; s+=(z-bias>st)?0.:1.; c+=1.; }
+        lit=s/c; }
+      vec3 base=uColor; if(uChk==1){ float k=mod(floor(vW.x)+floor(vW.z),2.); base*=k<.5?1.:.86; }
+      vec3 col=base*(.3+.72*nd*lit);
+      if(uBoxTint==1&&!inside) col*=vec3(.45,.55,1.);
+      if(uMode==1) col=vec3(z);
+      else if(uMode==2) col=vec3(inside?texture(uShadow,uv).r:1.);
+      else if(uMode==3) col=mix(vec3(.9,.28,.22),vec3(.93,.9,.84),lit);
+      o=vec4(col,1.); }`,
+  fsV:`out vec2 vUV; void main(){ vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); vUV=p; gl_Position=vec4(p*2.-1.,0.,1.); }`,
+  dviewF:`in vec2 vUV; uniform sampler2D uTex; out vec4 o; void main(){ float d=texture(uTex,vUV).r; o=vec4(vec3(d),1.); }`
+};
+if(GL){
+  try{
+    P.depth=GL.program(SRC.depthV,SRC.depthF); P.scene=GL.program(SRC.sceneV,SRC.sceneF); P.dview=GL.program(SRC.fsV,SRC.dviewF);
+    MESH.cube=GL.mesh(cubeData()); MESH.plane=GL.mesh(planeData()); MESH.sphere=GL.mesh(sphereData());
+  }catch(e){ console.error(e); }
+}
+function noGL(cv,msg="This demo needs WebGL2."){ const x=ctxOf(cv); x.fillStyle="#0d0d0f"; x.fillRect(0,0,cv.offsetWidth,cv.offsetHeight); label(x,msg,cv.offsetWidth/2,cv.offsetHeight/2,MUTE,18,"center"); }
+function orbit(el,st,{minP=-1.35,maxP=-.12,k=.008}={}){
+  let last=null;
+  el.addEventListener("pointerdown",e=>{ last=[e.clientX,e.clientY]; el.setPointerCapture(e.pointerId); });
+  el.addEventListener("pointermove",e=>{ if(!last) return; st.yaw+=(e.clientX-last[0])*k; st.pitch=clamp(st.pitch+(e.clientY-last[1])*k,minP,maxP); last=[e.clientX,e.clientY]; });
+  el.addEventListener("pointerup",()=>last=null); el.addEventListener("pointercancel",()=>last=null);
+  return st;
+}
+function eyeOf(st){ const R=st.r||12, t=st.t||[0,.6,0]; return [t[0]+Math.sin(st.yaw)*Math.cos(st.pitch)*R,t[1]-Math.sin(st.pitch)*R,t[2]+Math.cos(st.yaw)*Math.cos(st.pitch)*R]; }
+
+/* the scene every shadow demo uses */
+const SCN=[
+  {mesh:"plane",m:M4.S(9,1,9),c:[.66,.64,.6],chk:1},
+  {mesh:"cube",m:M4.chain(M4.T(-1.7,.8,-.3),M4.RY(.45),M4.S(.8)),c:[.88,.32,.27]},
+  {mesh:"sphere",m:M4.chain(M4.T(1.5,1,.8),M4.S(1)),c:[.36,.6,.95]},
+  {mesh:"cube",m:M4.chain(M4.T(.4,1.7,-2.4),M4.S(.32,1.7,.32)),c:[1,.78,.1]},
+  {mesh:"cube",m:M4.chain(M4.T(2.9,.4,-1.6),M4.RY(-.3),M4.S(.4)),c:[.4,.82,.52]},
+  {mesh:"sphere",m:M4.chain(M4.T(-3.2,.5,2.3),M4.S(.5)),c:[.7,.55,1]}
+];
+const NEAR=6, FAR=30, DIST=18;
+// a directional light: az, el in radians. d = the way the light travels
+function lightOf(az,el,size){ const d=[-Math.cos(el)*Math.sin(az),-Math.sin(el),-Math.cos(el)*Math.cos(az)], C=[0,.8,0], eye=V3.sub(C,V3.mul(d,DIST));
+  const LV=M4.lookAt(eye,C,[0,1,0]); return {d,eye,C,size,LVP:M4.mul(M4.ortho(-size,size,-size,size,NEAR,FAR),LV)}; }
+// the 8 corners of the light's box, in world space
+function lightBox(L){ const z=V3.norm(V3.sub(L.eye,L.C)), x=V3.norm(V3.cross([0,1,0],z)), y=V3.cross(z,x), out=[];
+  for(let i=0;i<8;i++){ const sx=i&1?1:-1, sy=i&2?1:-1, dd=i&4?FAR:NEAR; out.push(V3.add(V3.add(V3.add(L.eye,V3.mul(x,sx*L.size)),V3.mul(y,sy*L.size)),V3.mul(z,-dd))); }
+  return out; }
+const SH={t:null};
+// pass 1 into the shared shadow map, pass 2 into canvas cv. o: {az, el, size, res, bias, slope, pcf, on, mode, boxTint, eye, target, fov, VP(w,h)}
+function shadowFrame(cv,o){
+  if(!GL||!P.scene){ noGL(cv); return null; }
+  if(!SH.t) SH.t=GL.depthTarget();
+  const L=lightOf(o.az,o.el,o.size||9); let VP=null, w=0, h=0;
+  const ok=GL.render(cv,(W,H)=>{ w=cv.offsetWidth; h=cv.offsetHeight;
+    SH.t.size(o.res||2048); GL.depthPass(SH.t);
+    SCN.forEach(it=>{ GL.use(P.depth,{uModel:it.m,uLVP:L.LVP}); GL.draw(MESH[it.mesh]); });
+    GL.pass([.07,.07,.085]);
+    VP=o.VP?o.VP(W,H):M4.mul(M4.persp(o.fov||.75,W/H,.1,80),M4.lookAt(o.eye,o.target||[0,.6,0],[0,1,0]));
+    GL.bind(0,SH.t.tex);
+    const u={uVP:VP,uLVP:L.LVP,uLightDir:L.d,uShadow:0,uBias:o.bias==null?.002:o.bias,uSlope:o.slope?1:0,uPCF:o.pcf||0,uOn:o.on===false?0:1,uMode:o.mode||0,uTexel:1/(o.res||2048),uBoxTint:o.boxTint?1:0};
+    SCN.forEach(it=>{ GL.use(P.scene,{...u,uModel:it.m,uColor:it.c,uChk:it.chk||0}); GL.draw(MESH[it.mesh]); });
+  });
+  return ok?{VP,L,w,h}:null;
+}
+// show the shadow map itself (call right after shadowFrame)
+function depthView(cv){ if(!GL||!SH.t||!P.dview) return; GL.render(cv,()=>{ GL.pass([0,0,0]); GL.gl.disable(GL.gl.DEPTH_TEST); GL.bind(0,SH.t.tex); GL.use(P.dview,{uTex:0}); GL.fullscreen(); }); }
+const deg=d=>d*Math.PI/180;
+
+/* ---------- title + recap backgrounds: the light circles the scene ---------- */
+function bgScene(id){ const cv=$(id); let t=0;
+  return { enter(){ t=0; }, tick(dt){ t+=dt/1000; const st={yaw:.5+t*.05,pitch:-.5,r:12.5}; shadowFrame(cv,{az:t*.35,el:deg(42),res:2048,bias:.005,slope:1,pcf:1,eye:eyeOf(st),fov:.7}); } }; }
+A.title=bgScene("tiBg");
+A.recap=(()=>{ const b=bgScene("rcBg");
+  $("rcChips").innerHTML=["projection","perspective","orthographic","projection matrix","clip space","NDC","divide by w","z from 0 to 1","shadow map","depth texture","D32_FLOAT","two passes","directional light","orthographic shadow box","lightViewProjection","NDC → UV","flip y","depth compare","shadow acne","bias","slope-scaled bias","peter panning","resolution","PCF"].map(t=>`<span class="tag t-y">${t}</span>`).join("");
+  return b; })();
+
+/* ---------- 2: projection, seen from the side ---------- */
+A.projection=(()=>{ const cv=$("prCv"); let mode=0, drag=-1;
+  const OBJ=[{z:3,y:-1.4,r:.55,c:RED},{z:5.6,y:.3,r:.55,c:Y},{z:8.6,y:1.6,r:.55,c:BLUE}], ZP=1.7;
+  const set=tabs($("prBtns"),k=>mode=+k);
+  let G=null;
+  cv.addEventListener("pointerdown",e=>{ if(!G) return; const [mx,my]=localXY(e,cv); let best=-1, bd=40; OBJ.forEach((o,i)=>{ const d=Math.hypot(mx-G.X(o.z),my-G.Yw(o.y)); if(d<bd){ bd=d; best=i; } }); drag=best; if(best>=0) cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener("pointermove",e=>{ if(drag<0||!G) return; const [mx]=localXY(e,cv); OBJ[drag].z=clamp((mx-G.x0)/G.s,2.4,9.6); });
+  cv.addEventListener("pointerup",()=>drag=-1);
+  return { enter(){ mode=0; set("0"); OBJ[0].z=3; OBJ[1].z=5.6; OBJ[2].z=8.6; },
+    tick(){ fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const x0=60, sw=W*.64, s=(sw-x0)/10, y0=H*.5, X=z=>x0+z*s, Yw=y=>y0-y*s; G={x0,s,X,Yw};
+      const hp=mode?2.4:ZP*.62, xp=X(ZP);
+      // frustum or box
+      x.setLineDash([6,6]); x.strokeStyle="#4a4a52"; x.lineWidth=1.5; x.beginPath();
+      if(mode){ x.moveTo(xp,Yw(hp)); x.lineTo(X(10),Yw(hp)); x.moveTo(xp,Yw(-hp)); x.lineTo(X(10),Yw(-hp)); }
+      else { x.moveTo(x0,y0); x.lineTo(X(10),Yw(hp/ZP*10)); x.moveTo(x0,y0); x.lineTo(X(10),Yw(-hp/ZP*10)); }
+      x.stroke(); x.setLineDash([]);
+      // the view plane
+      x.strokeStyle=Y; x.lineWidth=4; x.beginPath(); x.moveTo(xp,Yw(hp)); x.lineTo(xp,Yw(-hp)); x.stroke(); label(x,"view plane",xp,Yw(hp)-12,Y,13,"center");
+      // projection lines
+      OBJ.forEach(o=>{ [o.y+o.r,o.y-o.r].forEach(yy=>{ const py=mode?yy:yy*ZP/o.z; x.strokeStyle=o.c+"88"; x.lineWidth=1.5; x.beginPath(); x.moveTo(X(o.z),Yw(yy)); if(mode) x.lineTo(xp,Yw(py)); else { x.lineTo(x0,y0); } x.stroke(); }); });
+      OBJ.forEach(o=>{ dot(x,X(o.z),Yw(o.y),o.r*s,o.c); const py1=mode?o.y+o.r:(o.y+o.r)*ZP/o.z, py2=mode?o.y-o.r:(o.y-o.r)*ZP/o.z; x.strokeStyle=o.c; x.lineWidth=7; x.lineCap="round"; x.beginPath(); x.moveTo(xp,Yw(py1)); x.lineTo(xp,Yw(py2)); x.stroke(); });
+      // the eye
+      if(!mode){ dot(x,x0,y0,8,INK); label(x,"eye",x0-6,y0+28,MUTE,14,"left"); } else { label(x,"parallel →",x0-20,y0+6,MUTE,14,"left"); }
+      // the screen
+      const sx=W*.71, sW=W*.26, sH=Math.min(H*.62,sW*1.25), sy=(H-sH)/2; x.fillStyle="#18181c"; x.fillRect(sx,sy,sW,sH); x.strokeStyle=LINE; x.lineWidth=2; x.strokeRect(sx,sy,sW,sH);
+      label(x,"on the screen",sx+sW/2,sy-14,MUTE,14,"center");
+      const k=sH/2/hp; x.save(); x.beginPath(); x.rect(sx,sy,sW,sH); x.clip();
+      OBJ.forEach((o,i)=>{ const py=mode?o.y:o.y*ZP/o.z, pr=mode?o.r:o.r*ZP/o.z; dot(x,sx+sW*(.25+.25*i),sy+sH/2-py*k,pr*k,o.c); });
+      x.restore();
+      label(x,mode?"same size at every distance":"farther = smaller",sx+sW/2,sy+sH+26,mode?BLUE:Y,15,"center"); } }; })();
+
+/* ---------- 3: the projection matrix, one step at a time ---------- */
+A.matrix=(()=>{ const cv=$("pmCv"), nodes=[...$("pmPipe").children]; let k=0, px=1.2, pz=8;
+  slider("pmX",v=>v.toFixed(2),v=>px=v); slider("pmZ",v=>v.toFixed(1),v=>pz=v);
+  const n=.1, f=100, a=16/9, F=1/Math.tan(deg(30));
+  function calc(){ const v=[px,1,-pz], cx=F/a*v[0], cy=F*v[1], cz=f/(n-f)*v[2]+n*f/(n-f), cw=-v[2];
+    const nd=[cx/cw,cy/cw,cz/cw], sx=(nd[0]*.5+.5)*1280, sy=(1-(nd[1]*.5+.5))*720; return {v,c:[cx,cy,cz,cw],nd,sx,sy}; }
+  const f2=v=>v.toFixed(2);
+  function show(){ nodes.forEach((e,i)=>{ e.classList.toggle("on",i===k); e.classList.toggle("done",i<k); }); }
+  return { enter(d){ k=d<0?3:0; $("pmX").value=1.2; $("pmZ").value=8; px=1.2; pz=8; $("pmXO").textContent="1.20"; $("pmZO").textContent="8.0"; show(); },
+    step(){ if(k>=3) return false; k++; show(); return true; }, back(){ if(k<=0) return false; k--; show(); return true; },
+    tick(){ const r=calc();
+      $("pm0").textContent=`(${f2(r.v[0])}, ${f2(r.v[1])}, ${f2(r.v[2])})`;
+      $("pm1").textContent=k>=1?`(${f2(r.c[0])}, ${f2(r.c[1])}, ${f2(r.c[2])}, ${f2(r.c[3])})`:"";
+      $("pm2").textContent=k>=2?`(${f2(r.nd[0])}, ${f2(r.nd[1])}, ${r.nd[2].toFixed(3)})`:"";
+      $("pm3").textContent=k>=3?`(${Math.round(r.sx)}, ${Math.round(r.sy)})`:"";
+      fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const sw=Math.min(W-60,(H-60)*16/9), sh=sw*9/16, ox=(W-sw)/2, oy=(H-sh)/2-6;
+      x.fillStyle="#17171b"; x.fillRect(ox,oy,sw,sh); x.strokeStyle=LINE; x.lineWidth=1;
+      for(let i=1;i<8;i++){ x.beginPath(); x.moveTo(ox+sw*i/8,oy); x.lineTo(ox+sw*i/8,oy+sh); x.stroke(); }
+      for(let i=1;i<4;i++){ x.beginPath(); x.moveTo(ox,oy+sh*i/4); x.lineTo(ox+sw,oy+sh*i/4); x.stroke(); }
+      x.strokeStyle="#4a4a52"; x.lineWidth=2; x.strokeRect(ox,oy,sw,sh);
+      label(x,"(0, 0)",ox+6,oy+16,MUTE,12); label(x,"(1280, 720)",ox+sw-6,oy+sh-8,MUTE,12,"right");
+      const qx=ox+r.sx/1280*sw, qy=oy+r.sy/720*sh, inside=r.sx>=0&&r.sx<=1280&&r.sy>=0&&r.sy<=720;
+      if(k>=3){ if(inside){ dot(x,qx,qy,9,Y); label(x,`(${Math.round(r.sx)}, ${Math.round(r.sy)})`,qx+(r.sx>900?-14:14),qy-12,Y,14,r.sx>900?"right":"left"); } else label(x,"off the screen: clipped",ox+sw/2,oy+sh/2,RED,16,"center"); }
+      else label(x,"→ to reach the screen",ox+sw/2,oy+sh/2,MUTE,15,"center"); } }; })();
+
+/* ---------- 4: perspective vs orthographic ---------- */
+A.persportho=(()=>{ const cv=$("poCv"), inC=$("poIn"); let mode=0, fov=60, size=2.6, near=1.5, far=11; const st=orbit(cv,{yaw:-.95,pitch:-.5,r:21,t:[0,1,1.5]});
+  const CAM=[0,1.6,8], TGT=[0,.8,0];
+  const set=tabs($("poBtns"),k=>{ mode=+k; ui(); });
+  const sF=slider("poFov",v=>v+"°",v=>fov=v), sS=slider("poSize",v=>v.toFixed(1),v=>size=v), sN=slider("poNear",v=>v.toFixed(1),v=>near=v), sR=slider("poFar",v=>v.toFixed(1),v=>far=v);
+  function ui(){ $("poFovRow").style.opacity=mode?.35:1; $("poSizeRow").style.opacity=mode?1:.35;
+    $("poTip").innerHTML=mode?`<span class="k">orthographic</span>A <b>box</b>: <code>glm::orthoRH_ZO(left, right, bottom, top, near, far)</code>. Every ray is parallel, so a shape is the same size at any distance.`
+      :`<span class="k">perspective</span>A <b>frustum</b>, a pyramid with its top cut off: <code>glm::perspectiveRH_ZO(fov, aspect, near, far)</code>. A wider field of view sees more and makes everything smaller.`; }
+  function camVP(w,h){ const V=M4.lookAt(CAM,TGT,[0,1,0]), a=w/h; return M4.mul(mode?M4.ortho(-size*a,size*a,-size,size,near,far):M4.persp(deg(fov),a,near,far),V); }
+  function corners(a){ const z=V3.norm(V3.sub(CAM,TGT)), x=V3.norm(V3.cross([0,1,0],z)), y=V3.cross(z,x), out=[];
+    for(let i=0;i<8;i++){ const d=i&4?far:near, hh=mode?size:Math.tan(deg(fov)/2)*d, hw=hh*a; out.push(V3.add(V3.add(V3.add(CAM,V3.mul(x,(i&1?1:-1)*hw)),V3.mul(y,(i&2?1:-1)*hh)),V3.mul(z,-d))); }
+    return out; }
+  return { enter(){ mode=0; set("0"); sF.set(60); sS.set(2.6); sN.set(1.5); sR.set(11); ui(); },
+    tick(){ const R=shadowFrame(cv,{az:deg(35),el:deg(55),res:2048,bias:.005,slope:1,pcf:1,eye:eyeOf(st),target:st.t,fov:.8});
+      shadowFrame(inC,{az:deg(35),el:deg(55),res:2048,bias:.005,slope:1,pcf:1,VP:camVP});
+      if(!R) return; const x=ctxOf(cv), C=corners(inC.offsetWidth/inC.offsetHeight||16/9);
+      box3(x,R.VP,C,R.w,R.h,Y,2.5); for(let i=0;i<4;i++) line3(x,R.VP,CAM,C[i],R.w,R.h,"rgba(255,194,14,.4)",1.5,[4,5]);
+      const e=proj(R.VP,CAM,R.w,R.h); if(e){ dot(x,...e,7,INK); label(x,"camera",e[0]+12,e[1]+5,INK,14); } } }; })();
+
+/* ---------- 5: why shadows ---------- */
+A.why=(()=>{ const cv=$("whyCv"); let on=1, az=35; const st=orbit(cv,{yaw:.6,pitch:-.42,r:12});
+  const set=tabs($("whyBtns"),k=>on=+k); const sA=slider("whyAz",v=>v+"°",v=>az=v);
+  return { enter(){ on=0; set("0"); sA.set(35); st.yaw=.6; st.pitch=-.42; },
+    tick(){ shadowFrame(cv,{az:deg(az),el:deg(45),res:2048,bias:.005,slope:1,pcf:1,on:!!on,eye:eyeOf(st)}); $("whyCap").textContent=on?"with shadows":"no shadows: does the sphere touch the floor?"; } }; })();
+
+/* ---------- 6: the idea, in 2D ---------- */
+A.idea=(()=>{ const cv=$("idCv"), lis=[...$("idSteps").children]; let k=0, Px=2.6, drag=false, G=null;
+  const BOX=[-1.6,0,.1,2.2], dir=V3.norm([1,-1.25,0]).slice(0,2), L0=[-7.5,8.5];
+  function hit(o,d){ let best=1e9, what="floor"; // floor y=0
+    if(d[1]<0){ const t=-o[1]/d[1]; if(t>0) best=t; }
+    // box slab test
+    let t0=-1e9, t1=1e9; for(let a=0;a<2;a++){ const lo=a?BOX[1]:BOX[0], hi=a?BOX[3]:BOX[2]; if(Math.abs(d[a])<1e-9){ if(o[a]<lo||o[a]>hi){ t0=1e9; } continue; } let ta=(lo-o[a])/d[a], tb=(hi-o[a])/d[a]; if(ta>tb) [ta,tb]=[tb,ta]; t0=Math.max(t0,ta); t1=Math.min(t1,tb); }
+    if(t0<=t1&&t0>0&&t0<best){ best=t0; what="box"; }
+    return {t:best,p:[o[0]+d[0]*best,o[1]+d[1]*best],what}; }
+  const depthOf=p=>((p[0]-L0[0])*dir[0]+(p[1]-L0[1])*dir[1]); // distance along the light direction
+  cv.addEventListener("pointerdown",e=>{ if(!G) return; const [mx,my]=localXY(e,cv); if(Math.abs(my-G.Y(0))<40){ drag=true; cv.setPointerCapture(e.pointerId); Px=clamp(G.ix(mx),-5.6,5.6); } });
+  cv.addEventListener("pointermove",e=>{ if(!drag||!G) return; const [mx]=localXY(e,cv); Px=clamp(G.ix(mx),-5.6,5.6); });
+  cv.addEventListener("pointerup",()=>drag=false);
+  function show(){ lis.forEach((l,i)=>{ l.classList.toggle("on",i===k); l.classList.toggle("done",i<k); }); }
+  return { enter(d){ k=d<0?3:0; Px=2.6; show(); },
+    step(){ if(k>=3) return false; k++; show(); return true; }, back(){ if(k<=0) return false; k--; show(); return true; },
+    tick(){ fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const s=W/13.5, SX=v=>W/2+v*s, SY=v=>H*.8-v*s; G={Y:SY,ix:mx=>(mx-W/2)/s};
+      // floor + box
+      x.fillStyle="#2a2a30"; x.fillRect(0,SY(0),W,H-SY(0)); x.fillStyle=RED; x.fillRect(SX(BOX[0]),SY(BOX[3]),(BOX[2]-BOX[0])*s,(BOX[3]-BOX[1])*s);
+      // the real shadow region
+      const sh=[hit([BOX[0],BOX[3]],dir).p,hit([BOX[2],BOX[3]],dir).p];
+      x.fillStyle="rgba(0,0,0,.45)"; x.beginPath(); x.moveTo(SX(BOX[2]),SY(0)); x.lineTo(SX(BOX[2]),SY(BOX[3])); x.lineTo(SX(sh[1][0]),SY(0)); x.closePath(); x.fill();
+      // sun
+      dot(x,SX(-6),SY(7.2),16,Y); label(x,"light",SX(-6)+24,SY(7.2)+5,Y,15);
+      // pass 1: rays from the light plane to the first hit
+      const perp=[-dir[1],dir[0]];
+      if(k>=0){ for(let i=-7;i<=9;i++){ const o=[L0[0]+perp[0]*i*.8,L0[1]+perp[1]*i*.8], h=hit(o,dir); if(h.t>60) continue;
+          x.strokeStyle="rgba(255,194,14,.28)"; x.lineWidth=1.5; x.beginPath(); x.moveTo(SX(o[0]),SY(o[1])); x.lineTo(SX(h.p[0]),SY(h.p[1])); x.stroke(); dot(x,SX(h.p[0]),SY(h.p[1]),3.5,Y); }
+        label(x,"depth map: the first surface each ray hits",SX(-6.4),SY(-.75),Y,14); }
+      // pass 2
+      const P=[Px,0], cam=[5.6,4.6];
+      if(k>=1){ x.strokeStyle="#cfcbc2"; x.lineWidth=2; x.setLineDash([6,6]); x.beginPath(); x.moveTo(SX(cam[0]),SY(cam[1])); x.lineTo(SX(P[0]),SY(P[1])); x.stroke(); x.setLineDash([]);
+        x.fillStyle=INK; x.beginPath(); x.moveTo(SX(cam[0])+16,SY(cam[1])-10); x.lineTo(SX(cam[0])-6,SY(cam[1])-2); x.lineTo(SX(cam[0])+10,SY(cam[1])+14); x.closePath(); x.fill(); label(x,"camera",SX(cam[0])-12,SY(cam[1])-18,INK,14,"right");
+        const o=[P[0]-dir[0]*30,P[1]-dir[1]*30], h=hit(o,dir), C=h.p, blocked=Math.hypot(C[0]-P[0],C[1]-P[1])>.05;
+        x.strokeStyle=GREEN; x.lineWidth=2.5; x.beginPath(); x.moveTo(SX(P[0]-dir[0]*9),SY(P[1]-dir[1]*9)); x.lineTo(SX(P[0]),SY(P[1])); x.stroke();
+        dot(x,SX(P[0]),SY(P[1]),9,blocked&&k>=3?RED:INK,"#0d0d0f"); label(x,"P",SX(P[0])+10,SY(P[1])+26,INK,17);
+        if(blocked){ dot(x,SX(C[0]),SY(C[1]),8,GREEN); label(x,"C",SX(C[0])-24,SY(C[1])-6,GREEN,17); }
+        const dC=depthOf(C)/22, dP=depthOf(P)/22;
+        let html=`<div class="rw"><span>P = the pixel</span><span>on the floor</span></div>`;
+        if(k>=2) html=`<div class="rows"><div class="rw"><span class="cG">depth(C) stored</span><b>${dC.toFixed(2)}</b></div><div class="rw"><span>depth(P) pixel</span><b>${dP.toFixed(2)}</b></div>${k>=3?`<div class="rw"><span>result</span><b style="color:${blocked?"var(--red)":"var(--green)"}">${blocked?"P is farther: shadow":"equal: lit"}</b></div>`:""}</div>`;
+        else html=`<div class="rows"><div class="rw"><span>P</span><span>where the camera's pixel lands</span></div><div class="rw"><span class="cG">light ray</span><span>the light's view of P</span></div></div>`;
+        $("idRead").innerHTML=html; }
+      else $("idRead").innerHTML=`<div class="rows"><div class="rw"><span>pass 1</span><span>only the light's view</span></div></div>`; } }; })();
+
+/* ---------- 7: pass 1, depth from the light ---------- */
+A.pass1=(()=>{ const cv=$("p1Cv"), dm=$("p1Dm"); let az=35, el=50; const st=orbit(cv,{yaw:.9,pitch:-.5,r:40,t:[0,0,0]});
+  const sA=slider("p1Az",v=>v+"°",v=>az=v), sE=slider("p1El",v=>v+"°",v=>el=v);
+  return { enter(){ sA.set(35); sE.set(50); st.yaw=.9; st.pitch=-.55; },
+    tick(){ const R=shadowFrame(cv,{az:deg(az),el:deg(el),size:9,res:2048,bias:.005,slope:1,pcf:1,eye:eyeOf(st),target:st.t,fov:.65}); depthView(dm);
+      if(!R) return; const x=ctxOf(cv), C=lightBox(R.L); box3(x,R.VP,C,R.w,R.h,Y,2);
+      const e=proj(R.VP,R.L.eye,R.w,R.h), c=proj(R.VP,R.L.C,R.w,R.h); if(e&&c){ x.setLineDash([5,6]); x.strokeStyle=Y; x.lineWidth=1.5; x.beginPath(); x.moveTo(...e); x.lineTo(...c); x.stroke(); x.setLineDash([]); dot(x,...e,9,Y); label(x,"light",e[0]+12,e[1]+5,Y,14); } } }; })();
+
+/* ---------- 8: pass 1 code ---------- */
+A.pass1code=(()=>{ const tip=$("spTip");
+  const IDLE="Hover a line. Pass 1 is a normal render pass with <b>no color target</b>: only the depth is kept.";
+  codeTips($("spCode"),tip,[
+    [1,10,"<span class='k'>the shadow map</span>A depth texture like the one in the Framebuffer lesson, with one more usage flag."],
+    [5,5,"<span class='k'>| SAMPLER</span><code>DEPTH_STENCIL_TARGET</code> lets pass 1 draw depth into it; <code>SAMPLER</code> lets pass 2 read it in a shader. You need both."],
+    [6,7,"<span class='k'>2048 × 2048</span>Square and independent of the window. Bigger means sharper shadows (slide 16)."],
+    [12,22,"<span class='k'>shadow pipeline</span>Its own shaders and <b>zero color targets</b>. Depth test and write work exactly as in a normal pass."],
+    [16,18,"<span class='k'>no color targets</span><code>num_color_targets = 0</code>, but it still has a depth-stencil target in <code>D32_FLOAT</code>, the texture's format."],
+    [25,29,"<span class='k'>clear, then STORE</span>Clear to 1.0 (far). <code>STOREOP_STORE</code> keeps the result: pass 2 needs to read it. With <code>DONT_CARE</code> the shadow map could be thrown away."],
+    [30,30,"<span class='k'>nullptr, 0</span>No color targets, just the depth target: <code>SDL_BeginGPURenderPass(cmd, nullptr, 0, &amp;depth)</code>."],
+    [31,33,"<span class='k'>draw the scene</span>Every object that casts a shadow, with the same vertex buffers as always. End the pass before pass 2 samples the texture."]],IDLE);
+  codeTips($("spVert"),tip,[
+    [1,11,"<span class='k'>uniforms</span>The same <code>Object</code> and <code>Frame</code> cbuffers as the lit shaders."],
+    [13,13,"<span class='k'>position only</span>Depth needs nothing but where the vertex is: no normal, no texture coordinates."],
+    [15,16,"<span class='k'>lightViewProjection</span>The light's camera instead of the player's. The rasterizer writes the resulting depth into the shadow map."]],IDLE);
+  return { enter(){ tip.innerHTML=IDLE; } }; })();
+
+/* ---------- 9: the light's matrix ---------- */
+A.lightmatrix=(()=>{ const cv=$("lmCv"), dm=$("lmDm"), tip=$("lmTip"); let size=9, last=""; const st=orbit(cv,{yaw:.75,pitch:-.5,r:42,t:[0,0,0]});
+  const sS=slider("lmS",v=>v.toFixed(1),v=>size=v);
+  const IDLE="Drag <b>size</b>. Too small and objects fall outside the box. Too big and each texel covers more of the scene.";
+  codeTips($("lmCode"),tip,[
+    [1,2,"<span class='k'>direction</span>A directional light (the sun) has no position, only a direction. It travels down and to the side."],
+    [4,7,"<span class='k'>lookAt</span>Put an eye 18 units back along the direction, aimed at the scene. Any distance works, as long as the scene is between near and far."],
+    [9,12,"<span class='k'>orthoRH_ZO</span>An orthographic box: parallel rays, like the sun's. <code>size</code> is half its width and height. <b>_ZO</b> makes z go from 0 to 1, like SDL3 GPU."],
+    [14,15,"<span class='k'>into the uniforms</span>Both shaders read it: pass 1 to draw depth, pass 2 to find each pixel in the shadow map."]],IDLE);
+  return { enter(){ sS.set(9); st.yaw=.75; st.pitch=-.62; tip.innerHTML=IDLE; last=""; },
+    tick(){ const R=shadowFrame(cv,{az:deg(35),el:deg(50),size,res:2048,bias:.005,slope:1,pcf:0,boxTint:1,eye:eyeOf(st),target:st.t,fov:.75}); depthView(dm);
+      if(R){ const x=ctxOf(cv); box3(x,R.VP,lightBox(R.L),R.w,R.h,Y,2); }
+      const tex=size*2/2048, html=`<div>the box: <b>${(size*2).toFixed(1)} × ${(size*2).toFixed(1)}</b> units · one texel = <b>${(tex*100).toFixed(1)} cm</b> of the scene</div>`;
+      if(html!==last){ $("lmRead").innerHTML=html; last=html; } } }; })();
+
+/* ---------- 10: pass 2, step by step ---------- */
+A.pass2=(()=>{ const cv=$("p2Cv"), lis=[...$("p2Steps").children]; let k=0; const st=orbit(cv,{yaw:.6,pitch:-.45,r:12});
+  const NOTE=["Black = close to the light, white = far. The <b>same</b> depth the light measured, but now computed for every camera pixel.",
+    "Each pixel looks up the shadow map at its own UV. Where something blocks the light, the stored depth is <b>closer</b> (darker) than the pixel's.",
+    "<span class='cR'>Red</span>: the pixel is farther than what the light stored. Something is in front of it.",
+    "Shadowed pixels lose their direct light and keep only the ambient part."];
+  const CAP=["pixel depth from the light","stored depth (shadow map)","the comparison","final image"];
+  function show(){ lis.forEach((l,i)=>{ l.classList.toggle("on",i===k); l.classList.toggle("done",i<k); }); $("p2Note").innerHTML=NOTE[k]; $("p2Cap").textContent=CAP[k]; }
+  return { enter(d){ k=d<0?3:0; st.yaw=.6; st.pitch=-.45; show(); },
+    step(){ if(k>=3) return false; k++; show(); return true; }, back(){ if(k<=0) return false; k--; show(); return true; },
+    tick(){ shadowFrame(cv,{az:deg(35),el:deg(45),res:2048,bias:.005,slope:1,pcf:0,mode:[1,2,3,0][k],eye:eyeOf(st)}); } }; })();
+
+/* ---------- 11: NDC -> UV ---------- */
+A.uv=(()=>{ const cv=$("uvCv"); let p=[.4,.5], drag=false, G=null, last="";
+  cv.addEventListener("pointerdown",e=>{ if(!G) return; drag=true; cv.setPointerCapture(e.pointerId); mv(e); });
+  cv.addEventListener("pointermove",e=>{ if(drag) mv(e); }); cv.addEventListener("pointerup",()=>drag=false);
+  function mv(e){ const [mx,my]=localXY(e,cv); p=[clamp((mx-G.ax)/G.S*2-1,-1,1),clamp(1-(my-G.ay)/G.S*2,-1,1)]; }
+  return { enter(){ p=[.4,.5]; last=""; },
+    tick(){ fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const S=Math.min(W*.38,H*.6), ax=W*.07, ay=(H-S)/2, bx=W-W*.07-S; G={ax,ay,S};
+      const sq=(ox,t)=>{ x.fillStyle="#17171b"; x.fillRect(ox,ay,S,S); x.strokeStyle="#4a4a52"; x.lineWidth=2; x.strokeRect(ox,ay,S,S); label(x,t,ox+S/2,ay-18,INK,16,"center"); };
+      sq(ax,"NDC (light space)"); sq(bx,"UV (shadow map)");
+      // NDC axes
+      x.strokeStyle="#33333a"; x.lineWidth=1; x.beginPath(); x.moveTo(ax+S/2,ay); x.lineTo(ax+S/2,ay+S); x.moveTo(ax,ay+S/2); x.lineTo(ax+S,ay+S/2); x.stroke();
+      label(x,"(−1, +1)",ax+6,ay+18,MUTE,12); label(x,"(+1, −1)",ax+S-6,ay+S-8,MUTE,12,"right"); arrow2d(x,ax+S/2,ay+S/2,ax+S/2,ay+S/2-40,GREEN,2,9); label(x,"+y",ax+S/2+8,ay+S/2-30,GREEN,13);
+      label(x,"(0, 0)",bx+6,ay+18,MUTE,12); label(x,"(1, 1)",bx+S-6,ay+S-8,MUTE,12,"right"); arrow2d(x,bx+20,ay+30,bx+20,ay+70,GREEN,2,9); label(x,"+v",bx+28,ay+60,GREEN,13);
+      const uv=[p[0]*.5+.5,-p[1]*.5+.5], P1=[ax+(p[0]*.5+.5)*S,ay+(1-(p[1]*.5+.5))*S], P2=[bx+uv[0]*S,ay+uv[1]*S];
+      x.setLineDash([5,6]); x.strokeStyle="rgba(255,194,14,.45)"; x.lineWidth=1.5; x.beginPath(); x.moveTo(...P1); x.lineTo(...P2); x.stroke(); x.setLineDash([]);
+      dot(x,...P1,10,Y); dot(x,...P2,10,Y);
+      label(x,"same spot in both: the top-left corner is (−1, +1) in NDC and (0, 0) in UV",W/2,ay+S+40,MUTE,14,"center");
+      const html=`<div class="rows"><div class="rw"><span>ndc.xy</span><b>(${p[0].toFixed(2)}, ${p[1].toFixed(2)})</b></div><div class="rw"><span>ndc.x × 0.5 + 0.5</span><b>${uv[0].toFixed(2)}</b></div><div class="rw"><span>−ndc.y × 0.5 + 0.5</span><b>${uv[1].toFixed(2)}</b></div></div>`;
+      if(html!==last){ $("uvRead").innerHTML=html; last=html; } } }; })();
+
+/* ---------- 12: lit vertex shader ---------- */
+A.litvert=(()=>{ const tip=$("lvTip");
+  const IDLE="Hover a line. The vertex shader does one extra multiply: the same world position, <b>seen from the light</b>.";
+  codeTips($("lvCode"),tip,[
+    [3,3,"<span class='k'>uniforms</span>The <code>Object</code> and <code>Frame</code> cbuffers, declared exactly as in the shadow vertex shader."],
+    [5,10,"<span class='k'>Input</span>The usual vertex: position, texture coordinates and normal."],
+    [12,18,"<span class='k'>Output</span>One new value for the fragment shader: <code>lightPosition</code>. The rasterizer interpolates it across the triangle like any other output."],
+    [24,24,"<span class='k'>world position</span>Computed once, used twice."],
+    [29,30,"<span class='k'>two matrices</span><code>lightViewProjection</code> gives the position in the shadow map; <code>viewProjection</code> gives the position on the screen. Same point, two cameras."]],IDLE);
+  codeTips($("lvFrame"),tip,[
+    [3,3,"<span class='k'>existing fields</span>Whatever Frame already holds stays as it is."],
+    [4,6,"<span class='k'>new fields</span>The light's matrix and direction. A <code>float3</code> fills 12 of 16 bytes, so add a padding float, and keep the C++ struct in the same order (<code>glm::mat4</code>, <code>glm::vec3</code>, <code>float</code>)."]],IDLE);
+  codeTips($("lvBind"),tip,[
+    [1,7,"<span class='k'>sampler</span>Nearest filtering: a depth is a measurement, so don't blend it with its neighbors. Clamp, so UVs just outside the map don't wrap to the other side."],
+    [9,14,"<span class='k'>slot 1</span>Binding two textures starting at slot 0: the base texture is <code>t0/s0</code>, the shadow map is <code>t1/s1</code> in the fragment shader."]],IDLE);
+  return { enter(){ tip.innerHTML=IDLE; } }; })();
+
+/* ---------- 13: lit fragment shader ---------- */
+A.litfrag=(()=>{ const cv=$("lfCv"), tip=$("lfTip"); let mode=0; const st=orbit(cv,{yaw:.6,pitch:-.45,r:12});
+  const IDLE="Hover a line. The picture shows what that part of the shader computes.";
+  const tips=[
+    [4,5,"<span class='k'>t1, s1</span>The shadow map. <code>Texture2D&lt;float&gt;</code>: a depth texture has one channel.",0],
+    [10,11,"<span class='k'>NDC → UV</span>Divide by w, then map x and y to 0–1 with y flipped (slide 11). This is the pixel's spot in the shadow map.",1],
+    [13,14,"<span class='k'>outside the box</span>The light never saw this point, so there's nothing to compare against. Treat it as lit.",0],
+    [16,16,"<span class='k'>stored depth</span>What the light saw at this UV in pass 1: the nearest surface along that ray.",2],
+    [18,19,"<span class='k'>the test</span><code>ndc.z</code> is this pixel's depth from the light. Farther than the stored depth: something is in front, return 0 (shadow).",3],
+    [24,25,"<span class='k'>diffuse</span>The usual Lambert term. <code>-lightDirection</code> points toward the light.",0],
+    [27,28,"<span class='k'>bias</span>A small push to stop surfaces shadowing themselves: slides 14 and 15.",3],
+    [33,33,"<span class='k'>shadow scales diffuse</span>0 removes the direct light, 1 keeps it. The 0.25 ambient stays, so shadows aren't pitch black.",0]];
+  codeTips($("lfCode"),tip,tips.map(t=>t.slice(0,3)),IDLE);
+  const CAP=["final image","pixel depth from the light","stored depth","the comparison"];
+  $("lfCode")._lines.forEach((l,i)=>{ const n=i+1, t=tips.filter(t=>n>=t[0]&&n<=t[1]).sort((p,q)=>(p[1]-p[0])-(q[1]-q[0]))[0]; if(t) l.addEventListener("mouseenter",()=>mode=t[3]); });
+  $("lfCode").addEventListener("mouseleave",()=>mode=0);
+  return { enter(){ mode=0; tip.innerHTML=IDLE; },
+    tick(){ shadowFrame(cv,{az:deg(35),el:deg(45),res:2048,bias:.005,slope:1,pcf:0,mode:[0,1,2,3][mode],eye:eyeOf(st)}); $("lfCap").textContent=CAP[mode]; } }; })();
+
+/* ---------- 14: shadow acne, in 2D ---------- */
+A.acne=(()=>{ const cv=$("acCv"); let el=35, b=0;
+  const sE=slider("acEl",v=>v+"°",v=>el=v), sB=slider("acB",v=>v.toFixed(2),v=>b=v);
+  return { enter(){ sE.set(35); sB.set(0); },
+    tick(){ fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const a=deg(el), d=[Math.cos(a),-Math.sin(a)], q=[Math.sin(a),Math.cos(a)], tw=1, s=W/9.5, ox=W*.06, oy=H*.72;
+      const SX=v=>ox+v*s, SY=v=>oy-v*s;
+      // light rays through the texel edges
+      const n0=Math.floor(-3), n1=Math.ceil(9.5*Math.sin(a))+3;
+      for(let i=n0;i<=n1;i++){ const u=i*tw, xf=u/Math.sin(a); x.strokeStyle="rgba(255,194,14,.16)"; x.lineWidth=1; x.beginPath(); x.moveTo(SX(xf-d[0]*8),SY(-d[1]*8)); x.lineTo(SX(xf),SY(0)); x.stroke(); }
+      // the floor, colored by the shadow test
+      let bad=0, tot=0;
+      for(let xf=0;xf<=9.3;xf+=.02){ const u=xf*Math.sin(a), sd=xf*Math.cos(a), i=Math.floor(u/tw), uc=(i+.5)*tw, xc=uc/Math.sin(a), sc=xc*Math.cos(a), shadow=sd>sc+b*tw*Math.cos(a)/Math.sin(a)*.5;
+        tot++; if(shadow) bad++; x.fillStyle=shadow?RED:GREEN; x.fillRect(SX(xf),SY(0),s*.02+1,10); }
+      // the stored depth of each texel: a short step across the texel's width
+      for(let i=n0;i<=n1;i++){ const uc=(i+.5)*tw, xc=uc/Math.sin(a), sc=xc*Math.cos(a)+b*tw*Math.cos(a)/Math.sin(a)*.5;
+        const P0=[q[0]*i*tw+d[0]*sc,q[1]*i*tw+d[1]*sc], P1=[q[0]*(i+1)*tw+d[0]*sc,q[1]*(i+1)*tw+d[1]*sc];
+        if(P1[0]<-.5||P0[0]>9.5) continue; x.strokeStyle=Y; x.lineWidth=3; x.beginPath(); x.moveTo(SX(P0[0]),SY(P0[1])); x.lineTo(SX(P1[0]),SY(P1[1])); x.stroke();
+        dot(x,SX(xc),SY(0),3,INK); }
+      x.fillStyle="#24242a"; x.fillRect(0,SY(0)+10,W,H-SY(0)-10);
+      label(x,"yellow: the depth each texel stored (+ bias)",SX(.1),SY(0)+40,Y,14); label(x,"floor: green = lit · red = shadows itself",SX(.1),SY(0)+62,MUTE,14);
+      const pct=Math.round(bad/tot*100); $("acCap").textContent=`${pct}% of a fully lit floor in shadow`; } }; })();
+
+/* ---------- 15: bias ---------- */
+A.bias=(()=>{ const cv=$("biCv"), tip=$("biTip"); let slope=0, b=0; const st=orbit(cv,{yaw:.35,pitch:-.32,r:7.2,t:[1,.5,.4]});
+  const set=tabs($("biBtns"),k=>{ slope=+k; note(); }); const sB=slider("biB",v=>v.toFixed(4),v=>{ b=v; note(); });
+  function note(){ tip.innerHTML=b<.0006?`<span class="k">too little</span><b>Acne</b>: the lit floor shadows itself in stripes.`:b>.012?`<span class="k">too much</span><b>Peter panning</b>: the shadow comes loose from the object, which seems to float (like Peter Pan's shadow).`:`<span class="k">about right</span>Clean lit surfaces, and the shadows still touch the objects.${slope?" Slope-scaled bias needs less push on surfaces that face the light.":""}`; }
+  return { enter(){ set("0"); slope=0; sB.set(0); st.yaw=.35; st.pitch=-.32; },
+    tick(){ shadowFrame(cv,{az:deg(35),el:deg(28),res:1024,bias:b,slope:!!slope,pcf:0,eye:eyeOf(st),target:st.t,fov:.75}); $("biCap").textContent=`bias ${b.toFixed(4)} · ${slope?"slope-scaled":"constant"} · drag to orbit`; } }; })();
+
+/* ---------- 16: resolution ---------- */
+A.resolution=(()=>{ const cv=$("reCv"); let n=9, last=""; const st=orbit(cv,{yaw:.35,pitch:-.55,r:6,t:[2.2,.3,-.6]});
+  const sN=slider("reN",v=>{ const r=1<<v; return r+" × "+r; },v=>n=v);
+  return { enter(){ sN.set(9); st.yaw=.35; st.pitch=-.55; last=""; },
+    tick(){ const r=1<<n; shadowFrame(cv,{az:deg(35),el:deg(45),res:r,bias:Math.min(.006*2048/r,.05),slope:1,pcf:0,eye:eyeOf(st),target:st.t,fov:.75});
+      const mb=r*r*4/1048576, html=`<div class="rows"><div class="rw"><span>memory (D32_FLOAT)</span><b>${mb<1?(mb*1024).toFixed(0)+" KB":mb.toFixed(mb<10?1:0)+" MB"}</b></div><div class="rw"><span>one texel covers</span><b>${(18/r*100).toFixed(1)} cm</b></div></div>`;
+      if(html!==last){ $("reRead").innerHTML=html; last=html; } } }; })();
+
+/* ---------- 17: PCF ---------- */
+A.pcf=(()=>{ const cv=$("pcCv"), tip=$("pcTip"); let k=0; const st=orbit(cv,{yaw:.35,pitch:-.55,r:6,t:[2.2,.3,-.6]});
+  const set=tabs($("pcBtns"),v=>k=+v);
+  const IDLE="Hover a line. One test gives 0 or 1, a hard edge. Several tests give the <b>fraction</b> that is lit: a soft edge.";
+  codeTips($("pcCode"),tip,[
+    [3,6,"<span class='k'>one texel</span><code>GetDimensions</code> returns the shadow map's size; 1 / size is one texel in UV."],
+    [8,17,"<span class='k'>3 × 3 tests</span>Nine comparisons, each against a neighboring texel. Near an edge some say lit, some say shadow."],
+    [19,20,"<span class='k'>the fraction</span>Average the results: 0 = fully in shadow, 1 = fully lit, in between at the edges. Try 5 × 5 (25 tests) in the demo."],
+    [23,24,"<span class='k'>use it</span>Replace the single comparison in <code>Shadow()</code>. Hardware can do a 2 × 2 version for free: a sampler with <code>enable_compare = true</code> and <code>SampleCmp</code>."]],IDLE);
+  return { enter(){ k=0; set("0"); st.yaw=.35; st.pitch=-.55; tip.innerHTML=IDLE; },
+    tick(){ shadowFrame(cv,{az:deg(35),el:deg(45),res:512,bias:.025,slope:1,pcf:k,eye:eyeOf(st),target:st.t,fov:.75}); $("pcCap").textContent=["1 sample: hard, blocky edge","3 × 3: 9 samples","5 × 5: 25 samples"][k]+" · 512 × 512 map"; } }; })();
+
+
+/* ---------- navigation ---------- */
+const countEl=$("count"), prog=$("progress");
+/* ---------- live class sync: instructor drives, students follow ---------- */
+// a backend "adapter" plugs in here: claude artifacts (below) or firebase (live.js on the web site)
+// adapter = { role:"presenter"|"student", get(), set(state), subscribe(cb) -> unsub, followers?(cb) -> unsub }
+const Live={role:"solo",ad:null,state:null,locked:false,writing:false,want:null,written:null,room:false,followers:0,unsub:[]};
+const liveBar=document.getElementById("livebar"), toastEl=document.getElementById("toast");
+function toast(msg){ toastEl.textContent=msg; toastEl.classList.add("on"); clearTimeout(toast.t); toast.t=setTimeout(()=>toastEl.classList.remove("on"),2200); }
+function liveCap(){ return Live.role==="student"&&Live.state&&Live.state.locked ? Live.state.slide : Infinity; }
+function clampSlide(v){ v=Math.floor(+v); return Number.isFinite(v)?Math.max(0,Math.min(slides.length-1,v)):0; }
+function renderLive(){
+  if(Live.role==="presenter"){
+    liveBar.innerHTML=`<button class="lv ${Live.locked?"on":""}" id="lvBtn" title="Lock students to your slide"><span class="dot"></span>${Live.locked?"Class follows you":"Class can roam"}</button>`+(Live.room?`<span class="lvc">${Live.followers} student${Live.followers===1?"":"s"} watching</span>`:"");
+    document.getElementById("lvBtn").onclick=toggleLock;
+  } else if(Live.role==="student"&&Live.state&&Live.state.locked){
+    liveBar.innerHTML=`<span class="lv on"><span class="dot"></span>Following your instructor</span>`;
+  } else liveBar.innerHTML="";
+  document.getElementById("next").disabled = cur>=liveCap();
+}
+async function pushLive(){
+  if(Live.role!=="presenter"||!Live.ad) return;
+  Live.want={slide:cur,locked:Live.locked};
+  if(Live.writing) return; Live.writing=true;
+  try{ while(Live.want && JSON.stringify(Live.want)!==JSON.stringify(Live.written)){ const w=Live.want; await Live.ad.set(w); Live.written=w; } }
+  catch(e){ console.warn("live sync write failed",e); toast("Couldn’t sync the class. Check your connection."); }
+  Live.writing=false;
+}
+function toggleLock(){ Live.locked=!Live.locked; renderLive(); pushLive(); toast(Live.locked?"Students now follow your slides":"Students can move freely"); }
+function onLiveState(d){
+  const prev=Live.state;
+  Live.state=d?{slide:clampSlide(d.slide),locked:d.locked===true}:null;
+  const s=Live.state;
+  if(s&&s.locked&&(!prev||!prev.locked||prev.slide!==s.slide||cur>s.slide)) go(s.slide);
+  renderLive();
+}
+async function attachLive(ad){
+  Live.unsub.forEach(u=>{ try{ u&&u(); }catch(e){} }); Live.unsub=[];
+  Live.ad=ad; Live.role=ad?ad.role:"solo"; Live.state=null; Live.written=null; Live.room=false;
+  if(!ad){ renderLive(); return; }
+  if(ad.role==="presenter"){
+    try{ const d=await ad.get(); if(d){ Live.locked=d.locked===true; Live.written={slide:clampSlide(d.slide),locked:Live.locked}; if(Live.locked) go(clampSlide(d.slide)); } else Live.locked=false; }catch(e){}
+  } else Live.unsub.push(ad.subscribe(onLiveState));
+  if(ad.followers){ try{ Live.unsub.push(ad.followers(n=>{ Live.room=true; Live.followers=n; renderLive(); })); }catch(e){} }
+  renderLive();
+}
+// backend 1: claude artifact capabilities (db + room + user)
+async function claudeAdapter(){
+  const C=window.claude; if(!C||typeof C.use!=="function") return;
+  let user=null, db=null, room=null;
+  try{ [user,db,room]=await Promise.all([C.use("user"),C.use("db"),C.use("room")]); }catch(e){ return; }
+  if(!db) return;
+  let pres=false; try{ pres=!!user&&(!!(await user.isOwner())||!!(await user.canEdit())); }catch(e){}
+  const ref=db.doc("live/state");
+  attachLive({
+    role:pres?"presenter":"student",
+    get:async()=>{ const s=await ref.get(); return s.exists?s.data():null; },
+    set:w=>ref.set(w),
+    subscribe:cb=>ref.onSnapshot(s=>cb(s.exists?s.data():null),e=>console.warn("live sync stopped",e)),
+    followers:room?cb=>{ if(!pres) room.presence({following:true}).catch(()=>{}); return room.onPeers(ch=>cb(ch.peers.filter(p=>!p.isMe&&p.presence&&p.presence.following).length)); }:null,
+  });
+}
+// backend 2 (web site): live.js calls window.Deck.attachLive(...)
+window.Deck={attachLive,toast,current:()=>cur,count:slides.length};
+
+
+function go(i,fromHash){
+  i=Math.max(0,Math.min(slides.length-1,i));
+  const capS=liveCap(); if(i>capS){ if(cur>=capS) toast("Waiting for your instructor…"); i=capS; }
+  if(i===cur) return;
+  const dir=i>cur?1:-1;
+  if(cur>=0) slides[cur].classList.remove("active");
+  cur=i; const s=slides[cur]; s.classList.add("active");
+  s.querySelectorAll("canvas").forEach(fitCanvas);
+  const a=A[s.dataset.id]; if(a&&a.enter) a.enter(dir);
+  countEl.textContent=`${cur+1} / ${slides.length}`; prog.style.width=((cur+1)/slides.length*100)+"%";
+  if(!fromHash){ try{ history.replaceState(null,"","#s"+(cur+1)); }catch(e){} }
+  if(Live.role==="presenter"&&Live.locked) pushLive();
+  if(Live.role!=="solo") renderLive();
+}
+function fromHash(){ const m=/^#s(\d+)$/.exec(location.hash); go(m?+m[1]-1:0,true); }
+addEventListener("hashchange",fromHash);
+function advance(){ const a=A[slides[cur].dataset.id]; if(a&&a.step&&a.step()) return; go(cur+1); }
+function retreat(){ const a=A[slides[cur].dataset.id]; if(a&&a.back&&a.back()) return; go(cur-1); }
+$("prev").onclick=retreat; $("next").onclick=advance;
+function toggleFS(){ try{ if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(()=>{}); }catch(e){} }
+$("fs").onclick=toggleFS;
+addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT") return;
+  const k=e.key;
+  if(["ArrowRight","PageDown"].includes(k)||(k===" "&&e.target.tagName!=="BUTTON")){ advance(); e.preventDefault(); }
+  else if(["ArrowLeft","PageUp"].includes(k)){ retreat(); e.preventDefault(); }
+  else if(k==="Home") go(0); else if(k==="End") go(slides.length-1);
+  else if(k==="f"||k==="F") toggleFS();
+});
+let sx=null; stage.addEventListener("touchstart",e=>{ if(e.target.closest("input,button,svg,canvas,table,.grabbable,pre")) return; sx=e.touches[0].clientX; },{passive:true});
+stage.addEventListener("touchend",e=>{ if(sx===null) return; const dx=e.changedTouches[0].clientX-sx; if(Math.abs(dx)>60) (dx<0?advance:retreat)(); sx=null; });
+addEventListener("resize",fitStage);
+fitStage(); fromHash(); claudeAdapter();
+let last=performance.now();
+function loop(now){ const dt=Math.min(100,now-last); last=now; const s=slides[cur], a=s&&A[s.dataset.id]; if(a&&a.tick){ try{ a.tick(dt,now); }catch(err){ console.error(err); } } requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+})();
+</script>
+<script type="module" src="../live.js"></script>
+</body>
+</html>

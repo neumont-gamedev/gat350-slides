@@ -30,6 +30,9 @@ def framebuffer():
 def ray_tracing():
     return shell_deck("gat350-ray-tracing")
 
+def shadow_mapping():
+    return shell_deck("gat350-shadow-mapping")
+
 DECKS = [
     # slug, builder, number, title, blurb
     ("gat350-texture-mapping", texture_mapping, "01", "Texture Mapping",
@@ -40,6 +43,8 @@ DECKS = [
      "Color, depth and stencil buffers, SDL3 GPU render targets, render to texture and post-processing effects."),
     ("gat350-ray-tracing", ray_tracing, "04", "Ray Tracing",
      "Rasterization vs. ray tracing, forward and backward rays, the algorithm, recursion, and Whitted, distributed and path tracing."),
+    ("gat350-shadow-mapping", shadow_mapping, "05", "Shadow Mapping",
+     "Perspective and orthographic projection, a depth map from the light, the two passes, bias, resolution and PCF."),
 ]
 
 def stamp():
