@@ -614,6 +614,43 @@
     </div>
   </section>
 
+  <!-- 28 perlin noise: the idea -->
+  <section class="slide" data-id="perlin">
+    <div class="two" style="grid-template-columns:.8fr 1.2fr;gap:40px">
+      <div class="stack" style="gap:18px">
+        <h2 class="rise" style="--i:0"><span class="n">PERLIN NOISE</span>Random, but smooth</h2>
+        <p class="rise" style="--i:1;font-size:20px"><span class="mono" style="font-size:.9em">Random()</span> gives every pixel its own value: static. Perlin noise picks random values on a <b class="y">grid</b> and blends between them, so neighbors look alike: clouds, terrain, fire, water.</p>
+        <ol class="num steps rise" id="plSteps" style="--i:2;gap:10px">
+          <li style="font-size:19px">Find the <b>grid cell</b> the point is in, and where it is inside the cell.</li>
+          <li style="font-size:19px">Each grid corner gets a random <b>gradient</b>: a unit vector, from a hash.</li>
+          <li style="font-size:19px"><b>Dot</b> each corner’s gradient with the vector from that corner to the point.</li>
+          <li style="font-size:19px"><b>Blend</b> the four values with a smooth <b>fade</b> curve.</li>
+        </ol>
+        <div class="card readout rise" id="plRead" style="--i:3;font-size:15px;line-height:1.5;padding:12px 16px;height:142px"></div>
+        <div class="hint rise" style="--i:4">→ next step · hover the grid</div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:680px;cursor:crosshair"><canvas id="plCv"></canvas><div class="cap" id="plCap"></div></div>
+    </div>
+  </section>
+
+  <!-- 29 perlin noise: HLSL -->
+  <section class="slide" data-id="perlincode">
+    <h2 class="rise" style="--i:0"><span class="n">HLSL · PERLIN NOISE</span>Four dot products and three lerps</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,.78fr);gap:24px;margin-top:16px">
+      <div class="stack rise" style="--i:1;gap:12px">
+        <div><div class="codeHead"><span>noise.hlsli</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="hPerlin" id="pnCode"></pre></div>
+        <div><div class="codeHead"><span>using it</span></div><pre class="src xxs" data-code="hPerlinUse" id="pnUse"></pre></div>
+      </div>
+      <div class="stack rise" style="--i:2;gap:10px">
+        <div class="stage-box" style="height:270px;cursor:crosshair"><canvas id="pnCv"></canvas><div class="cap top" id="pnCap"></div></div>
+        <div class="ctl" style="grid-template-columns:90px 1fr 60px"><span>scale</span><input type="range" id="pnS" min="2" max="24" step="1" value="6"><output id="pnSO"></output></div>
+        <div class="acts" id="pnFade"><span class="hint" style="margin-right:4px">fade</span><button class="btn sm" data-k="quintic">quintic</button><button class="btn sm" data-k="cubic">cubic</button><button class="btn sm" data-k="linear">none</button></div>
+        <div class="card tip" id="pnTip" style="min-height:0;font-size:16px;padding:12px 16px"></div>
+        <div class="card readout" id="pnRead" style="font-size:14px;line-height:1.45;padding:10px 16px"></div>
+      </div>
+    </div>
+  </section>
+
   <!-- 28 bit flags: postprocess.hlsli -->
   <section class="slide" data-id="bitflags">
     <h2 class="rise" style="--i:0"><span class="n">POSTPROCESS.HLSLI · BIT FLAGS</span>One uint turns on any mix of effects</h2>
@@ -658,7 +695,7 @@
     </div>
   </section>
 
-  <div id="chrome"><span class="sp"></span><button class="nbtn" id="prev" aria-label="Previous">←</button><span class="ver" style="font-size:12px;opacity:.6;margin-right:8px">updated Dec 7, 8:28 PM</span><span id="count"></span><button class="nbtn" id="next" aria-label="Next">→</button><button class="nbtn" id="fs" aria-label="Fullscreen" title="Fullscreen (F)">⤢</button></div>
+  <div id="chrome"><span class="sp"></span><button class="nbtn" id="prev" aria-label="Previous">←</button><span class="ver" style="font-size:12px;opacity:.6;margin-right:8px">updated Dec 8, 7:43 AM</span><span id="count"></span><button class="nbtn" id="next" aria-label="Next">→</button><button class="nbtn" id="fs" aria-label="Fullscreen" title="Fullscreen (F)">⤢</button></div>
   <div id="progress"></div>
   <div id="livewrap"><span id="liveauth"></span><div id="livebar"></div></div>
   <div id="toast" role="status"></div>
@@ -830,6 +867,33 @@ float Random(float2 p)
 }</script>
 <script type="text/plain" id="hRandomUse">float noise = Random(input.position.xy + frame.time);
 color += (noise - 0.5) * 0.25;</script>
+<script type="text/plain" id="hPerlin">float2 PerlinGradient2D(float2 gridPoint)
+{
+    float angle = frac(sin(dot(gridPoint, float2(127.1, 311.7))) * 43758.5453) * 6.2831853;
+
+    return float2(cos(angle), sin(angle));
+}
+
+float PerlinNoise2D(float2 position)
+{
+    float2 cell = floor(position);
+    float2 local = frac(position);
+
+    // quintic fade curve
+    float2 fade = local * local * local * (local * (local * 6.0 - 15.0) + 10.0);
+
+    float n00 = dot(PerlinGradient2D(cell), local);
+    float n10 = dot(PerlinGradient2D(cell + float2(1.0, 0.0)), local - float2(1.0, 0.0));
+    float n01 = dot(PerlinGradient2D(cell + float2(0.0, 1.0)), local - float2(0.0, 1.0));
+    float n11 = dot(PerlinGradient2D(cell + float2(1.0, 1.0)), local - float2(1.0, 1.0));
+
+    float noiseBottom = lerp(n00, n10, fade.x);
+    float noiseTop = lerp(n01, n11, fade.x);
+
+    return lerp(noiseBottom, noiseTop, fade.y);
+}</script>
+<script type="text/plain" id="hPerlinUse">// about -0.7 to 0.7: remap to 0..1 before using it as a color
+float n = PerlinNoise2D(input.texcoord * scale) * 0.5 + 0.5;</script>
 <script type="text/plain" id="hFlags">#pragma once
 
 // one bit per effect (material.iparams[0] holds the flags)
@@ -1185,7 +1249,7 @@ function pixelBg(id){ const cv=$(id); let t0=0;
       x.globalAlpha=1; x.fillStyle="rgba(255,194,14,.75)"; x.fillRect(0,Math.floor(row)*s,W*((row%1)),s);
     } }; }
 A.title=pixelBg("tiBg"); A.recap=pixelBg("rcBg");
-$("rcChips").innerHTML=["framebuffer","swapchain texture","render target","color buffer","bits per pixel","5-6-5","resolution","depth buffer","D32_FLOAT","compare_op","depth 0.0 – 1.0","z-fighting","painter’s algorithm","stencil buffer","REPLACE / EQUAL","SDL_SetGPUStencilReference","COLOR_TARGET | SAMPLER","render pass","STOREOP_STORE","render to texture","RenderTarget class","post-processing","full-screen triangle","effect bit flags","shadow map"]
+$("rcChips").innerHTML=["framebuffer","swapchain texture","render target","color buffer","bits per pixel","5-6-5","resolution","depth buffer","D32_FLOAT","compare_op","depth 0.0 – 1.0","z-fighting","painter’s algorithm","stencil buffer","REPLACE / EQUAL","SDL_SetGPUStencilReference","COLOR_TARGET | SAMPLER","render pass","STOREOP_STORE","render to texture","RenderTarget class","post-processing","full-screen triangle","Perlin noise","effect bit flags","shadow map"]
   .map(t=>`<span class="tag t-y">${t}</span>`).join("");
 
 /* ---------- what: swapchain vs render target ---------- */
@@ -1650,6 +1714,88 @@ A.hash=(()=>{ const cv=$("hsCv"), tip=$("hsTip"); let useT=false, t=0, hov=[37,2
       const row=(a,b)=>`<div style="display:grid;grid-template-columns:220px 1fr"><span>${a}</span><span>${b}</span></div>`;
       const html=row("p",`<b>(${px.toFixed(2)}, ${py.toFixed(2)})</b>`)+row("frac(p.xyx · 0.1031)",v3(k.p3))+row("+ dot(…) = + "+k.d.toFixed(2),v3(k.q))+row("frac((x + y) · z)",`<b>${k.r.toFixed(4)}</b>`);
       if(html!==last){ $("hsRead").innerHTML=html; last=html; } } }; })();
+
+/* ---------- perlin noise: the same math as noise.hlsli ---------- */
+const FADES={ quintic:t=>t*t*t*(t*(t*6-15)+10), cubic:t=>t*t*(3-2*t), linear:t=>t };
+function pGrad(gx,gy){ const a=frac(f32(Math.sin(gx*127.1+gy*311.7)*43758.5453))*6.2831853; return [Math.cos(a),Math.sin(a)]; }
+function perlin(px,py,fade=FADES.quintic){
+  const cx=Math.floor(px), cy=Math.floor(py), lx=px-cx, ly=py-cy, fx=fade(lx), fy=fade(ly);
+  const g00=pGrad(cx,cy), g10=pGrad(cx+1,cy), g01=pGrad(cx,cy+1), g11=pGrad(cx+1,cy+1);
+  const n00=g00[0]*lx+g00[1]*ly, n10=g10[0]*(lx-1)+g10[1]*ly, n01=g01[0]*lx+g01[1]*(ly-1), n11=g11[0]*(lx-1)+g11[1]*(ly-1);
+  const b=lerp(n00,n10,fx), t=lerp(n01,n11,fx);
+  return {cx,cy,lx,ly,fx,fy,g:[g00,g10,g01,g11],n:[n00,n10,n01,n11],b,t,v:lerp(b,t,fy)};
+}
+// the noise as gray pixels: map(x,y) gives the noise position of pixel (x,y)
+function noiseCanvas(W,H,map,fade){ const c=document.createElement("canvas"); c.width=W; c.height=H;
+  const x=c.getContext("2d"), id=x.createImageData(W,H), d=id.data;
+  for(let j=0;j<H;j++) for(let i=0;i<W;i++){ const [u,v]=map(i+.5,j+.5), g=Math.round(clamp(perlin(u,v,fade).v*.5+.5,0,1)*255), k=(j*W+i)*4; d[k]=d[k+1]=d[k+2]=g; d[k+3]=255; }
+  x.putImageData(id,0,0); return c; }
+const v2=(a,d=2)=>`(${a[0].toFixed(d)}, ${a[1].toFixed(d)})`;
+const nCol=n=>n>=0?GREEN:RED;
+const pRow=(a,b,w=210)=>`<div style="display:grid;grid-template-columns:${w}px 1fr"><span>${a}</span><span>${b}</span></div>`;
+
+A.perlin=(()=>{ const cv=$("plCv"), steps=[...$("plSteps").children]; let k=0, P=[2.38,1.62], field=null, fkey="", last="";
+  const C=150, OX=.55, OY=.6;   // cell size in px, where the grid starts (in cells)
+  const toN=(x,y,H)=>[x/C-OX,(H-y)/C-OY];   // y up, like the code: n00 is bottom-left
+  const toS=(u,v,H)=>[(u+OX)*C,H-(v+OY)*C];
+  const CAPS=["cell = floor(p) · local = frac(p)","a random gradient at every corner","dot(gradient, point − corner)","fade + lerp: the noise"];
+  const NM=["n00","n10","n01","n11"], CO=[[0,0],[1,0],[0,1],[1,1]];
+  cv.addEventListener("pointermove",e=>{ const [mx,my]=localXY(e,cv); P=toN(mx,my,cv.offsetHeight); });
+  function show(){ steps.forEach((li,i)=>{ li.classList.toggle("on",i===k); li.classList.toggle("done",i<k); }); $("plCap").textContent=CAPS[k]; last=""; }
+  return { enter(d){ k=d<0?3:0; P=[2.38,1.62]; show(); }, step(){ if(k>=3) return false; k++; show(); return true; }, back(){ if(k<=0) return false; k--; show(); return true; },
+    tick(){ fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight, r=perlin(P[0],P[1]);
+      x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      if(k>=3){ const key=W+"x"+H; if(fkey!==key){ field=noiseCanvas(W,H,(i,j)=>toN(i,j,H)); fkey=key; } x.drawImage(field,0,0,W,H); x.fillStyle="rgba(13,13,15,.35)"; x.fillRect(0,0,W,H); }
+      const u0=Math.floor(-OX), u1=Math.ceil(W/C-OX), w0=Math.floor(-OY), w1=Math.ceil(H/C-OY);
+      x.strokeStyle=k>=3?"rgba(255,255,255,.22)":LINE; x.lineWidth=2; x.beginPath();
+      for(let u=u0;u<=u1;u++){ const [sx]=toS(u,0,H); x.moveTo(sx,0); x.lineTo(sx,H); }
+      for(let v=w0;v<=w1;v++){ const [,sy]=toS(0,v,H); x.moveTo(0,sy); x.lineTo(W,sy); }
+      x.stroke();
+      const [ax,ay]=toS(r.cx,r.cy+1,H); x.strokeStyle=Y; x.lineWidth=3; x.strokeRect(ax,ay,C,C);
+      const [px,py]=toS(P[0],P[1],H);
+      if(k>=1) for(let u=u0;u<=u1;u++) for(let v=w0;v<=w1;v++){ const g=pGrad(u,v), [sx,sy]=toS(u,v,H), mine=u>=r.cx&&u<=r.cx+1&&v>=r.cy&&v<=r.cy+1;
+        x.globalAlpha=mine?1:.45; arrow2d(x,sx,sy,sx+g[0]*C*.42,sy-g[1]*C*.42,BLUE,mine?4:3,mine?14:11); dot(x,sx,sy,mine?5:4,BLUE); x.globalAlpha=1; }
+      if(k===0){ const [sx,sy]=toS(r.cx,r.cy,H); arrow2d(x,sx,sy,px,py,Y,3,13); dot(x,sx,sy,6,Y); label(x,"cell "+`(${r.cx}, ${r.cy})`,sx+8,sy+22,Y,15); }
+      if(k>=2) CO.forEach(([i,j],q)=>{ const [sx,sy]=toS(r.cx+i,r.cy+j,H), n=r.n[q];
+        x.setLineDash([6,6]); x.strokeStyle=INK; x.lineWidth=2; x.beginPath(); x.moveTo(sx,sy); x.lineTo(px,py); x.stroke(); x.setLineDash([]);
+        const lx=sx+(i?12:-12), ly=sy+(j?-12:24);
+        x.font='600 16px "JetBrains Mono",monospace'; x.textAlign=i?"left":"right"; const t=`${NM[q]} ${n>=0?"+":""}${n.toFixed(2)}`, tw=x.measureText(t).width;
+        x.fillStyle="rgba(13,13,15,.85)"; x.fillRect(i?lx-4:lx-tw-4,ly-17,tw+8,24); x.fillStyle=nCol(n); x.fillText(t,lx,ly); x.textAlign="left"; });
+      dot(x,px,py,8,Y,"#0d0d0f");
+      let html;
+      if(k===0) html=pRow("p",`<b>${v2(P)}</b>`)+pRow("cell = floor(p)",v2([r.cx,r.cy],0))+pRow("local = frac(p)",`<b>${v2([r.lx,r.ly])}</b>`)+`<div class="muted" style="margin-top:6px">local runs 0 → 1 across the cell, on each axis</div>`;
+      else if(k===1) html=NM.map((m,q)=>pRow(`gradient at ${v2([r.cx+CO[q][0],r.cy+CO[q][1]],0)}`,`<span style="color:${BLUE}">${v2(r.g[q])}</span>`,250)).join("")+`<div class="muted" style="margin-top:6px">length 1: only the direction is random</div>`;
+      else if(k===2) html=NM.map((m,q)=>pRow(`${m} = dot(g, local − ${v2(CO[q],0)})`,`<b style="color:${nCol(r.n[q])}">${r.n[q].toFixed(3)}</b>`,330)).join("")+`<div class="muted" style="margin-top:6px">gradient points at p: <span style="color:${GREEN}">+</span> · away: <span style="color:${RED}">−</span></div>`;
+      else html=pRow("fade(local)",v2([r.fx,r.fy]),250)+pRow("bottom = lerp(n00, n10)",r.b.toFixed(3),250)+pRow("top = lerp(n01, n11)",r.t.toFixed(3),250)+pRow("lerp(bottom, top)",`<b>${r.v.toFixed(3)}</b>`,250)+pRow("* 0.5 + 0.5",`<b>${(r.v*.5+.5).toFixed(3)}</b>`,250);
+      if(html!==last){ $("plRead").innerHTML=html; last=html; } } }; })();
+
+A.perlincode=(()=>{ const cv=$("pnCv"), tip=$("pnTip"); let fade="quintic", scale=6, P=[2.4,3.6], field=null, fkey="", last="";
+  const IDLE="Hover a line, or a pixel. Drag <b>scale</b> for more, smaller blobs, and switch the <b>fade</b> to see why it matters.";
+  codeTips($("pnCode"),tip,[
+    [1,6,"<span class='k'>PerlinGradient2D</span>A random <b>direction</b> for one grid corner. The same corner always gets the same direction, so the noise never changes from frame to frame."],
+    [3,3,"<span class='k'>hash → angle</span>The classic sine hash: <code>dot</code> mixes x and y, <code>sin</code> × a big number scrambles it, <code>frac</code> keeps 0–1. × 2π (6.2831853) turns it into an angle."],
+    [5,5,"<span class='k'>unit vector</span>cos and sin of an angle always give length 1. Only the direction is random."],
+    [10,11,"<span class='k'>cell, local</span><code>floor</code> is the bottom-left corner of the cell. <code>frac</code> is the position inside the cell, 0 to 1 on each axis."],
+    [13,14,"<span class='k'>quintic fade</span>6t⁵ − 15t⁴ + 10t³ goes 0 → 1 and is flat at both ends, so there are no creases at the cell edges. Try <b>none</b>."],
+    [16,19,"<span class='k'>four corners</span>Each corner’s gradient, dotted with the vector from that corner to the point. Pointing at the point: positive. Away: negative. On a corner the vector is 0, so the noise is always 0 at grid points."],
+    [21,22,"<span class='k'>blend along x</span>Mix the bottom pair, then the top pair, by <code>fade.x</code>."],
+    [24,24,"<span class='k'>blend along y</span>Mix the two rows by <code>fade.y</code>. Bilinear interpolation, with a smooth curve instead of a straight line."]],IDLE);
+  codeTips($("pnUse"),tip,[[1,2,"<span class='k'>remap</span>The result is centered on 0 and stays within about ±0.7. <code>* 0.5 + 0.5</code> moves it into 0–1. <code>scale</code> is how many cells fit across the texture."]],IDLE);
+  const setFade=tabs($("pnFade"),f=>{ fade=f; });
+  const sl=slider("pnS",v=>v,v=>{ scale=v; });
+  const toN=(x,y,H)=>[x/H*scale,(H-y)/H*scale];
+  cv.addEventListener("pointermove",e=>{ const [mx,my]=localXY(e,cv); P=toN(mx,my,cv.offsetHeight); });
+  return { enter(){ fade="quintic"; setFade("quintic"); sl.set(6); P=[2.4,3.6]; tip.innerHTML=IDLE; last=""; },
+    tick(){ fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight, key=[W,H,scale,fade].join();
+      if(fkey!==key){ field=noiseCanvas(W,H,(i,j)=>toN(i,j,H),FADES[fade]); fkey=key; }
+      x.drawImage(field,0,0,W,H);
+      const r=perlin(P[0],P[1],FADES[fade]), c=H/scale, sx=r.cx*c, sy=H-(r.cy+1)*c, px=P[0]*c, py=H-P[1]*c;
+      x.strokeStyle=Y; x.lineWidth=2; x.strokeRect(sx,sy,c,c); dot(x,px,py,6,Y,"#0d0d0f");
+      $("pnCap").textContent=`PerlinNoise2D(uv * ${scale}) · ${fade==="linear"?"no fade":fade+" fade"}`;
+      const n=r.n.map(v=>`<span style="color:${nCol(v)}">${v>=0?"+":""}${v.toFixed(2)}</span>`);
+      const html=pRow("position",v2(P),130)+pRow("cell · local",`${v2([r.cx,r.cy],0)} · ${v2([r.lx,r.ly])}`,130)+pRow("fade",v2([r.fx,r.fy]),130)
+        +pRow("n00 n10",`${n[0]}  ${n[1]}`,130)+pRow("n01 n11",`${n[2]}  ${n[3]}`,130)+pRow("result",`<b>${r.v.toFixed(3)}</b> → ${(r.v*.5+.5).toFixed(3)}`,130);
+      if(html!==last){ $("pnRead").innerHTML=html; last=html; } } }; })();
 
 /* ---------- bit flags: postprocess.hlsli ---------- */
 A.bitflags=(()=>{ const cv=$("flgCv"), box=$("flgFx"), pre=$("flgCode"), tip=$("flgTip"); let fx=1|32, t=0;

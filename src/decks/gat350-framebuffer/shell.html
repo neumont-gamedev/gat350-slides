@@ -613,6 +613,43 @@
     </div>
   </section>
 
+  <!-- 28 perlin noise: the idea -->
+  <section class="slide" data-id="perlin">
+    <div class="two" style="grid-template-columns:.8fr 1.2fr;gap:40px">
+      <div class="stack" style="gap:18px">
+        <h2 class="rise" style="--i:0"><span class="n">PERLIN NOISE</span>Random, but smooth</h2>
+        <p class="rise" style="--i:1;font-size:20px"><span class="mono" style="font-size:.9em">Random()</span> gives every pixel its own value: static. Perlin noise picks random values on a <b class="y">grid</b> and blends between them, so neighbors look alike: clouds, terrain, fire, water.</p>
+        <ol class="num steps rise" id="plSteps" style="--i:2;gap:10px">
+          <li style="font-size:19px">Find the <b>grid cell</b> the point is in, and where it is inside the cell.</li>
+          <li style="font-size:19px">Each grid corner gets a random <b>gradient</b>: a unit vector, from a hash.</li>
+          <li style="font-size:19px"><b>Dot</b> each corner’s gradient with the vector from that corner to the point.</li>
+          <li style="font-size:19px"><b>Blend</b> the four values with a smooth <b>fade</b> curve.</li>
+        </ol>
+        <div class="card readout rise" id="plRead" style="--i:3;font-size:15px;line-height:1.5;padding:12px 16px;height:142px"></div>
+        <div class="hint rise" style="--i:4">→ next step · hover the grid</div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:680px;cursor:crosshair"><canvas id="plCv"></canvas><div class="cap" id="plCap"></div></div>
+    </div>
+  </section>
+
+  <!-- 29 perlin noise: HLSL -->
+  <section class="slide" data-id="perlincode">
+    <h2 class="rise" style="--i:0"><span class="n">HLSL · PERLIN NOISE</span>Four dot products and three lerps</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,.78fr);gap:24px;margin-top:16px">
+      <div class="stack rise" style="--i:1;gap:12px">
+        <div><div class="codeHead"><span>noise.hlsli</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="hPerlin" id="pnCode"></pre></div>
+        <div><div class="codeHead"><span>using it</span></div><pre class="src xxs" data-code="hPerlinUse" id="pnUse"></pre></div>
+      </div>
+      <div class="stack rise" style="--i:2;gap:10px">
+        <div class="stage-box" style="height:270px;cursor:crosshair"><canvas id="pnCv"></canvas><div class="cap top" id="pnCap"></div></div>
+        <div class="ctl" style="grid-template-columns:90px 1fr 60px"><span>scale</span><input type="range" id="pnS" min="2" max="24" step="1" value="6"><output id="pnSO"></output></div>
+        <div class="acts" id="pnFade"><span class="hint" style="margin-right:4px">fade</span><button class="btn sm" data-k="quintic">quintic</button><button class="btn sm" data-k="cubic">cubic</button><button class="btn sm" data-k="linear">none</button></div>
+        <div class="card tip" id="pnTip" style="min-height:0;font-size:16px;padding:12px 16px"></div>
+        <div class="card readout" id="pnRead" style="font-size:14px;line-height:1.45;padding:10px 16px"></div>
+      </div>
+    </div>
+  </section>
+
   <!-- 28 bit flags: postprocess.hlsli -->
   <section class="slide" data-id="bitflags">
     <h2 class="rise" style="--i:0"><span class="n">POSTPROCESS.HLSLI · BIT FLAGS</span>One uint turns on any mix of effects</h2>
@@ -829,6 +866,33 @@ float Random(float2 p)
 }</script>
 <script type="text/plain" id="hRandomUse">float noise = Random(input.position.xy + frame.time);
 color += (noise - 0.5) * 0.25;</script>
+<script type="text/plain" id="hPerlin">float2 PerlinGradient2D(float2 gridPoint)
+{
+    float angle = frac(sin(dot(gridPoint, float2(127.1, 311.7))) * 43758.5453) * 6.2831853;
+
+    return float2(cos(angle), sin(angle));
+}
+
+float PerlinNoise2D(float2 position)
+{
+    float2 cell = floor(position);
+    float2 local = frac(position);
+
+    // quintic fade curve
+    float2 fade = local * local * local * (local * (local * 6.0 - 15.0) + 10.0);
+
+    float n00 = dot(PerlinGradient2D(cell), local);
+    float n10 = dot(PerlinGradient2D(cell + float2(1.0, 0.0)), local - float2(1.0, 0.0));
+    float n01 = dot(PerlinGradient2D(cell + float2(0.0, 1.0)), local - float2(0.0, 1.0));
+    float n11 = dot(PerlinGradient2D(cell + float2(1.0, 1.0)), local - float2(1.0, 1.0));
+
+    float noiseBottom = lerp(n00, n10, fade.x);
+    float noiseTop = lerp(n01, n11, fade.x);
+
+    return lerp(noiseBottom, noiseTop, fade.y);
+}</script>
+<script type="text/plain" id="hPerlinUse">// about -0.7 to 0.7: remap to 0..1 before using it as a color
+float n = PerlinNoise2D(input.texcoord * scale) * 0.5 + 0.5;</script>
 <script type="text/plain" id="hFlags">#pragma once
 
 // one bit per effect (material.iparams[0] holds the flags)
