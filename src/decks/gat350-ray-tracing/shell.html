@@ -963,7 +963,7 @@
   <!-- 38 Scene.h -->
   <section class="slide" data-id="sceneh">
     <h2 class="rise" style="--i:0"><span class="n">SCENE.H</span>A scene owns its objects</h2>
-    <div style="display:grid;grid-template-columns:600px minmax(0,1fr);gap:28px;margin-top:18px">
+    <div style="display:grid;grid-template-columns:700px minmax(0,1fr);gap:28px;margin-top:18px">
       <div class="rise" style="--i:1"><div class="codeHead"><span>Scene.h</span><span class="tag t-y">hover a line</span></div><pre class="src xs" data-code="cSceneH" id="snCode"></pre></div>
       <div class="stack rise" style="--i:2;gap:12px">
         <div class="stage-box" style="height:270px"><canvas id="snCv"></canvas><div class="cap r" id="snCap"></div></div>
@@ -983,7 +983,7 @@
           <div class="stack" style="gap:10px">
             <div class="stage-box" style="height:225px;cursor:crosshair"><canvas id="rnImg"></canvas></div>
             <span class="hint">hover the image to pick a column</span>
-            <button class="btn sm" id="rnBug">bug: pass 1000.0f, not closest</button>
+            <button class="btn sm" id="rnBug">bug: pass infinity, not closest</button>
             <p id="rnNote" style="font-size:16px;line-height:1.4"></p>
           </div>
         </div>
@@ -1005,6 +1005,47 @@
         <div class="card tip rise" style="--i:2;min-height:0;font-size:18px;padding:12px 18px" id="mnTip"></div>
       </div>
       <div class="rise" style="--i:2"><div class="codeHead"><span>Main.cpp</span><span class="hint">→ one step at a time</span></div><pre class="src xxs" id="mnCode"></pre></div>
+    </div>
+  </section>
+  <section class="slide" data-id="randomgen">
+    <h2 class="rise" style="--i:0"><span class="n">RANDOM.H</span>One generator for the whole program</h2>
+    <div style="display:grid;grid-template-columns:720px minmax(0,1fr);gap:26px;margin-top:18px">
+      <div class="rise" style="--i:1"><div class="codeHead"><span>Random.h</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cRandomGen" id="rgnCode"></pre></div>
+      <div class="stack rise" style="--i:2;gap:10px">
+        <div class="stage-box" style="height:300px"><canvas id="rgnCv"></canvas><div class="cap top">GetFloat(): how many land in each tenth of 0 to 1</div></div>
+        <div class="acts"><button class="btn sm" id="rgnSeed">Seed(42)</button><button class="btn sm" id="rgnRand">random_device</button><span class="hint">restart the generator</span></div>
+        <div class="card readout" id="rgnRead" style="font-size:15px;padding:10px 16px"></div>
+        <div class="card tip" id="rgnTip" style="min-height:0;font-size:16px;padding:12px 16px"></div>
+      </div>
+    </div>
+  </section>
+  <section class="slide" data-id="aliasing">
+    <div class="two" style="grid-template-columns:.8fr 1.2fr;gap:40px">
+      <div class="stack" style="gap:14px">
+        <h2 class="rise" style="--i:0"><span class="n">SAMPLES PER PIXEL</span>One ray per pixel: jagged edges</h2>
+        <p class="rise" style="--i:1;font-size:19px">A pixel is a little square, but one ray through its center sees a single point. At an edge every pixel is all sphere or all sky: <b class="y">jaggies</b> (aliasing). Shoot several rays at <b>random</b> spots inside the pixel and <b>average</b> their colors.</p>
+        <div class="ctl rise" style="--i:2;grid-template-columns:120px 1fr 50px"><span>samples</span><input type="range" id="sppN" min="0" max="6" step="1"><output id="sppNO"></output></div>
+        <div class="acts rise" style="--i:3"><button class="btn sm" id="sppNew">new random samples</button><button class="btn sm" id="sppDots">hide rays</button></div>
+        <div class="card readout rise" style="--i:4;font-size:15px;padding:10px 16px" id="sppRead"></div>
+        <div class="rise" style="--i:5;display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div class="stage-box" style="height:170px"><canvas id="sppA"></canvas><div class="cap">before: x + 0.5f</div></div>
+          <div class="stage-box" style="height:170px"><canvas id="sppB"></canvas><div class="cap" id="sppBCap"></div></div>
+        </div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:680px;cursor:crosshair"><canvas id="sppCv"></canvas><div class="cap" id="sppCap"></div></div>
+    </div>
+  </section>
+  <section class="slide" data-id="samples">
+    <h2 class="rise" style="--i:0"><span class="n">SCENE · RENDER WITH SAMPLES</span>Several rays per pixel, averaged</h2>
+    <div style="display:grid;grid-template-columns:720px minmax(0,1fr);gap:26px;margin-top:18px">
+      <div class="rise" style="--i:1"><div class="codeHead"><span>Scene.cpp</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cSamples" id="smCode"></pre></div>
+      <div class="stack rise" style="--i:2;gap:10px">
+        <div class="stage-box" style="height:300px"><canvas id="smCv"></canvas><div class="cap" id="smCap"></div></div>
+        <div class="acts" id="smBtns"><button class="btn sm" data-k="1">1 sample</button><button class="btn sm" data-k="8">8 samples</button></div>
+        <div><div class="codeHead"><span>Main.cpp</span></div><pre class="src xxs" data-code="cSamplesMain"></pre></div>
+        <div class="card readout" id="smRead" style="font-size:15px;padding:10px 16px"></div>
+        <div class="card tip" id="smTip" style="min-height:0;font-size:16px;padding:12px 16px"></div>
+      </div>
     </div>
   </section>
 
@@ -1150,18 +1191,6 @@
   </section>
 
   <!-- M9a Random.h -->
-  <section class="slide" data-id="randomgen">
-    <h2 class="rise" style="--i:0"><span class="n">RANDOM.H</span>One generator for the whole program</h2>
-    <div style="display:grid;grid-template-columns:720px minmax(0,1fr);gap:26px;margin-top:18px">
-      <div class="rise" style="--i:1"><div class="codeHead"><span>Random.h</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cRandomGen" id="rgnCode"></pre></div>
-      <div class="stack rise" style="--i:2;gap:10px">
-        <div class="stage-box" style="height:300px"><canvas id="rgnCv"></canvas><div class="cap top">GetFloat(): how many land in each tenth of 0 to 1</div></div>
-        <div class="acts"><button class="btn sm" id="rgnSeed">Seed(42)</button><button class="btn sm" id="rgnRand">random_device</button><span class="hint">restart the generator</span></div>
-        <div class="card readout" id="rgnRead" style="font-size:15px;padding:10px 16px"></div>
-        <div class="card tip" id="rgnTip" style="min-height:0;font-size:16px;padding:12px 16px"></div>
-      </div>
-    </div>
-  </section>
   <!-- M9 random in unit sphere -->
   <section class="slide" data-id="randsphere">
     <h2 class="rise" style="--i:0"><span class="n">RANDOM IN UNIT SPHERE</span>Throw darts, keep the ones inside</h2>
@@ -1670,8 +1699,11 @@ class Scene
 public:
     Scene() = default;
 
-    void Render(Framebuffer& framebuffer, Camera& camera);
+    void Render(Framebuffer& framebuffer, Camera& camera, size_t numSamples = 1);
     void AddObject(std::unique_ptr<Object> object);
+
+private:
+    glm::vec3 Trace(const Ray& ray);
 
 private:
     glm::vec3 GetSkyColor(const Ray& ray) const;
@@ -1703,26 +1735,70 @@ void Scene::AddObject(std::unique_ptr<Object> object)
             // generate ray from camera through viewport
             Ray ray = camera.GetRay(uv);
 
-            HitRecord record;
-            bool hit = false;
-            float closest = 1000.0f;
-            for (auto& object : m_objects)
-            {
-                if (object->Hit(ray, 0, closest, record))
-                {
-                    closest = record.t;
-                    hit = true;
-                }
-            }
-
-            // get color from ray
-            glm::vec3 color = (hit) ? record.color : GetSkyColor(ray);
+            // trace ray
+            glm::vec3 color = Trace(ray);
 
             // set the framebuffer pixel
             framebuffer.SetPixel(x, y, color);
         }
     }
+}
+
+glm::vec3 Scene::Trace(const Ray& ray)
+{
+    // find the closest object intersected by this ray
+    HitRecord record;
+    bool hit = false;
+    float closest = std::numeric_limits<float>::infinity();
+    for (auto& object : m_objects)
+    {
+        if (object->Hit(ray, 0.01f, closest, record))
+        {
+            closest = record.t;
+            hit = true;
+        }
+    }
+
+    // get color from ray
+    return (hit) ? record.color : GetSkyColor(ray);
 }</script>
+<script type="text/plain" id="cSamples">void Scene::Render(Framebuffer& framebuffer, Camera& camera, size_t numSamples)
+{
+    // make sure there is at least one sample
+    numSamples = glm::max<size_t>(1, numSamples);
+
+    for (int y = 0; y < framebuffer.GetHeight(); y++)
+    {
+        for (int x = 0; x < framebuffer.GetWidth(); x++)
+        {
+            // accumulate the color contributions for this pixel
+            glm::vec3 color{ 0.0f, 0.0f, 0.0f };
+            for (size_t i = 0; i < numSamples; i++)
+            {
+                // get a random location within the pixel for this sample
+                glm::vec2 offset{ Random::GetFloat(), Random::GetFloat() };
+
+                // convert pixels to normalized uv coordinates
+                float u = (x + offset.x) / framebuffer.GetWidth();
+                float v = 1 - ((y + offset.y) / framebuffer.GetHeight());
+                glm::vec2 uv{ u, v };
+
+                // generate ray from camera through viewport
+                Ray ray = camera.GetRay(uv);
+
+                // trace ray
+                color += Trace(ray);
+            }
+
+            // average the accumulated sample colors
+            color /= (float)numSamples;
+            // set the framebuffer pixel
+            framebuffer.SetPixel(x, y, color);
+        }
+    }
+}</script>
+<script type="text/plain" id="cSamplesMain">// 8 rays per pixel, averaged
+scene.Render(framebuffer, camera, 8);</script>
 <script type="text/plain" id="cMain">#include "Scene.h"
 #include "Sphere.h"
 
@@ -1806,10 +1882,10 @@ scene.AddObject(std::make_unique<Sphere>(
 
     HitRecord record;
     bool hit = false;
-    float closest = 1000.0f;
+    float closest = std::numeric_limits<float>::infinity();
     for (auto& object : m_objects)
     {
-        if (object->Hit(ray, 0.001f, closest, record))
+        if (object->Hit(ray, 0.01f, closest, record))
         {
             closest = record.t;
             hit = true;
@@ -1830,9 +1906,9 @@ scene.AddObject(std::make_unique<Sphere>(
     // absorbed (or a light): no bounce
     return record.material->GetEmission();
 }</script>
-<script type="text/plain" id="cTraceRender">Ray ray = camera.GetRay(uv);
-glm::vec3 color = Trace(ray, 10);   // was: record.color
-framebuffer.SetPixel(x, y, color);</script>
+<script type="text/plain" id="cTraceRender">// inside the sample loop in Scene::Render
+Ray ray = camera.GetRay(uv);
+color += Trace(ray, 10);   // was: Trace(ray)</script>
 <script type="text/plain" id="cMatDeclA">class Lambertian : public Material
 {
 public:

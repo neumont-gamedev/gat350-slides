@@ -964,7 +964,7 @@
   <!-- 38 Scene.h -->
   <section class="slide" data-id="sceneh">
     <h2 class="rise" style="--i:0"><span class="n">SCENE.H</span>A scene owns its objects</h2>
-    <div style="display:grid;grid-template-columns:600px minmax(0,1fr);gap:28px;margin-top:18px">
+    <div style="display:grid;grid-template-columns:700px minmax(0,1fr);gap:28px;margin-top:18px">
       <div class="rise" style="--i:1"><div class="codeHead"><span>Scene.h</span><span class="tag t-y">hover a line</span></div><pre class="src xs" data-code="cSceneH" id="snCode"></pre></div>
       <div class="stack rise" style="--i:2;gap:12px">
         <div class="stage-box" style="height:270px"><canvas id="snCv"></canvas><div class="cap r" id="snCap"></div></div>
@@ -984,7 +984,7 @@
           <div class="stack" style="gap:10px">
             <div class="stage-box" style="height:225px;cursor:crosshair"><canvas id="rnImg"></canvas></div>
             <span class="hint">hover the image to pick a column</span>
-            <button class="btn sm" id="rnBug">bug: pass 1000.0f, not closest</button>
+            <button class="btn sm" id="rnBug">bug: pass infinity, not closest</button>
             <p id="rnNote" style="font-size:16px;line-height:1.4"></p>
           </div>
         </div>
@@ -1006,6 +1006,47 @@
         <div class="card tip rise" style="--i:2;min-height:0;font-size:18px;padding:12px 18px" id="mnTip"></div>
       </div>
       <div class="rise" style="--i:2"><div class="codeHead"><span>Main.cpp</span><span class="hint">→ one step at a time</span></div><pre class="src xxs" id="mnCode"></pre></div>
+    </div>
+  </section>
+  <section class="slide" data-id="randomgen">
+    <h2 class="rise" style="--i:0"><span class="n">RANDOM.H</span>One generator for the whole program</h2>
+    <div style="display:grid;grid-template-columns:720px minmax(0,1fr);gap:26px;margin-top:18px">
+      <div class="rise" style="--i:1"><div class="codeHead"><span>Random.h</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cRandomGen" id="rgnCode"></pre></div>
+      <div class="stack rise" style="--i:2;gap:10px">
+        <div class="stage-box" style="height:300px"><canvas id="rgnCv"></canvas><div class="cap top">GetFloat(): how many land in each tenth of 0 to 1</div></div>
+        <div class="acts"><button class="btn sm" id="rgnSeed">Seed(42)</button><button class="btn sm" id="rgnRand">random_device</button><span class="hint">restart the generator</span></div>
+        <div class="card readout" id="rgnRead" style="font-size:15px;padding:10px 16px"></div>
+        <div class="card tip" id="rgnTip" style="min-height:0;font-size:16px;padding:12px 16px"></div>
+      </div>
+    </div>
+  </section>
+  <section class="slide" data-id="aliasing">
+    <div class="two" style="grid-template-columns:.8fr 1.2fr;gap:40px">
+      <div class="stack" style="gap:14px">
+        <h2 class="rise" style="--i:0"><span class="n">SAMPLES PER PIXEL</span>One ray per pixel: jagged edges</h2>
+        <p class="rise" style="--i:1;font-size:19px">A pixel is a little square, but one ray through its center sees a single point. At an edge every pixel is all sphere or all sky: <b class="y">jaggies</b> (aliasing). Shoot several rays at <b>random</b> spots inside the pixel and <b>average</b> their colors.</p>
+        <div class="ctl rise" style="--i:2;grid-template-columns:120px 1fr 50px"><span>samples</span><input type="range" id="sppN" min="0" max="6" step="1"><output id="sppNO"></output></div>
+        <div class="acts rise" style="--i:3"><button class="btn sm" id="sppNew">new random samples</button><button class="btn sm" id="sppDots">hide rays</button></div>
+        <div class="card readout rise" style="--i:4;font-size:15px;padding:10px 16px" id="sppRead"></div>
+        <div class="rise" style="--i:5;display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div class="stage-box" style="height:170px"><canvas id="sppA"></canvas><div class="cap">before: x + 0.5f</div></div>
+          <div class="stage-box" style="height:170px"><canvas id="sppB"></canvas><div class="cap" id="sppBCap"></div></div>
+        </div>
+      </div>
+      <div class="stage-box rise" style="--i:2;height:680px;cursor:crosshair"><canvas id="sppCv"></canvas><div class="cap" id="sppCap"></div></div>
+    </div>
+  </section>
+  <section class="slide" data-id="samples">
+    <h2 class="rise" style="--i:0"><span class="n">SCENE · RENDER WITH SAMPLES</span>Several rays per pixel, averaged</h2>
+    <div style="display:grid;grid-template-columns:720px minmax(0,1fr);gap:26px;margin-top:18px">
+      <div class="rise" style="--i:1"><div class="codeHead"><span>Scene.cpp</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cSamples" id="smCode"></pre></div>
+      <div class="stack rise" style="--i:2;gap:10px">
+        <div class="stage-box" style="height:300px"><canvas id="smCv"></canvas><div class="cap" id="smCap"></div></div>
+        <div class="acts" id="smBtns"><button class="btn sm" data-k="1">1 sample</button><button class="btn sm" data-k="8">8 samples</button></div>
+        <div><div class="codeHead"><span>Main.cpp</span></div><pre class="src xxs" data-code="cSamplesMain"></pre></div>
+        <div class="card readout" id="smRead" style="font-size:15px;padding:10px 16px"></div>
+        <div class="card tip" id="smTip" style="min-height:0;font-size:16px;padding:12px 16px"></div>
+      </div>
     </div>
   </section>
 
@@ -1151,18 +1192,6 @@
   </section>
 
   <!-- M9a Random.h -->
-  <section class="slide" data-id="randomgen">
-    <h2 class="rise" style="--i:0"><span class="n">RANDOM.H</span>One generator for the whole program</h2>
-    <div style="display:grid;grid-template-columns:720px minmax(0,1fr);gap:26px;margin-top:18px">
-      <div class="rise" style="--i:1"><div class="codeHead"><span>Random.h</span><span class="tag t-y">hover a line</span></div><pre class="src xxs" data-code="cRandomGen" id="rgnCode"></pre></div>
-      <div class="stack rise" style="--i:2;gap:10px">
-        <div class="stage-box" style="height:300px"><canvas id="rgnCv"></canvas><div class="cap top">GetFloat(): how many land in each tenth of 0 to 1</div></div>
-        <div class="acts"><button class="btn sm" id="rgnSeed">Seed(42)</button><button class="btn sm" id="rgnRand">random_device</button><span class="hint">restart the generator</span></div>
-        <div class="card readout" id="rgnRead" style="font-size:15px;padding:10px 16px"></div>
-        <div class="card tip" id="rgnTip" style="min-height:0;font-size:16px;padding:12px 16px"></div>
-      </div>
-    </div>
-  </section>
   <!-- M9 random in unit sphere -->
   <section class="slide" data-id="randsphere">
     <h2 class="rise" style="--i:0"><span class="n">RANDOM IN UNIT SPHERE</span>Throw darts, keep the ones inside</h2>
@@ -1354,7 +1383,7 @@
     </div>
   </section>
 
-  <div id="chrome"><span class="sp"></span><button class="nbtn" id="prev" aria-label="Previous">←</button><span class="ver" style="font-size:12px;opacity:.6;margin-right:8px">updated Dec 7, 5:48 PM</span><span id="count"></span><button class="nbtn" id="next" aria-label="Next">→</button><button class="nbtn" id="fs" aria-label="Fullscreen" title="Fullscreen (F)">⤢</button></div>
+  <div id="chrome"><span class="sp"></span><button class="nbtn" id="prev" aria-label="Previous">←</button><span class="ver" style="font-size:12px;opacity:.6;margin-right:8px">updated Dec 7, 8:28 PM</span><span id="count"></span><button class="nbtn" id="next" aria-label="Next">→</button><button class="nbtn" id="fs" aria-label="Fullscreen" title="Fullscreen (F)">⤢</button></div>
   <div id="progress"></div>
   <div id="livewrap"><span id="liveauth"></span><div id="livebar"></div></div>
   <div id="toast" role="status"></div>
@@ -1671,8 +1700,11 @@ class Scene
 public:
     Scene() = default;
 
-    void Render(Framebuffer& framebuffer, Camera& camera);
+    void Render(Framebuffer& framebuffer, Camera& camera, size_t numSamples = 1);
     void AddObject(std::unique_ptr<Object> object);
+
+private:
+    glm::vec3 Trace(const Ray& ray);
 
 private:
     glm::vec3 GetSkyColor(const Ray& ray) const;
@@ -1704,26 +1736,70 @@ void Scene::AddObject(std::unique_ptr<Object> object)
             // generate ray from camera through viewport
             Ray ray = camera.GetRay(uv);
 
-            HitRecord record;
-            bool hit = false;
-            float closest = 1000.0f;
-            for (auto& object : m_objects)
-            {
-                if (object->Hit(ray, 0, closest, record))
-                {
-                    closest = record.t;
-                    hit = true;
-                }
-            }
-
-            // get color from ray
-            glm::vec3 color = (hit) ? record.color : GetSkyColor(ray);
+            // trace ray
+            glm::vec3 color = Trace(ray);
 
             // set the framebuffer pixel
             framebuffer.SetPixel(x, y, color);
         }
     }
+}
+
+glm::vec3 Scene::Trace(const Ray& ray)
+{
+    // find the closest object intersected by this ray
+    HitRecord record;
+    bool hit = false;
+    float closest = std::numeric_limits<float>::infinity();
+    for (auto& object : m_objects)
+    {
+        if (object->Hit(ray, 0.01f, closest, record))
+        {
+            closest = record.t;
+            hit = true;
+        }
+    }
+
+    // get color from ray
+    return (hit) ? record.color : GetSkyColor(ray);
 }</script>
+<script type="text/plain" id="cSamples">void Scene::Render(Framebuffer& framebuffer, Camera& camera, size_t numSamples)
+{
+    // make sure there is at least one sample
+    numSamples = glm::max<size_t>(1, numSamples);
+
+    for (int y = 0; y < framebuffer.GetHeight(); y++)
+    {
+        for (int x = 0; x < framebuffer.GetWidth(); x++)
+        {
+            // accumulate the color contributions for this pixel
+            glm::vec3 color{ 0.0f, 0.0f, 0.0f };
+            for (size_t i = 0; i < numSamples; i++)
+            {
+                // get a random location within the pixel for this sample
+                glm::vec2 offset{ Random::GetFloat(), Random::GetFloat() };
+
+                // convert pixels to normalized uv coordinates
+                float u = (x + offset.x) / framebuffer.GetWidth();
+                float v = 1 - ((y + offset.y) / framebuffer.GetHeight());
+                glm::vec2 uv{ u, v };
+
+                // generate ray from camera through viewport
+                Ray ray = camera.GetRay(uv);
+
+                // trace ray
+                color += Trace(ray);
+            }
+
+            // average the accumulated sample colors
+            color /= (float)numSamples;
+            // set the framebuffer pixel
+            framebuffer.SetPixel(x, y, color);
+        }
+    }
+}</script>
+<script type="text/plain" id="cSamplesMain">// 8 rays per pixel, averaged
+scene.Render(framebuffer, camera, 8);</script>
 <script type="text/plain" id="cMain">#include "Scene.h"
 #include "Sphere.h"
 
@@ -1807,10 +1883,10 @@ scene.AddObject(std::make_unique<Sphere>(
 
     HitRecord record;
     bool hit = false;
-    float closest = 1000.0f;
+    float closest = std::numeric_limits<float>::infinity();
     for (auto& object : m_objects)
     {
-        if (object->Hit(ray, 0.001f, closest, record))
+        if (object->Hit(ray, 0.01f, closest, record))
         {
             closest = record.t;
             hit = true;
@@ -1831,9 +1907,9 @@ scene.AddObject(std::make_unique<Sphere>(
     // absorbed (or a light): no bounce
     return record.material->GetEmission();
 }</script>
-<script type="text/plain" id="cTraceRender">Ray ray = camera.GetRay(uv);
-glm::vec3 color = Trace(ray, 10);   // was: record.color
-framebuffer.SetPixel(x, y, color);</script>
+<script type="text/plain" id="cTraceRender">// inside the sample loop in Scene::Render
+Ray ray = camera.GetRay(uv);
+color += Trace(ray, 10);   // was: Trace(ray)</script>
 <script type="text/plain" id="cMatDeclA">class Lambertian : public Material
 {
 public:
@@ -3332,11 +3408,12 @@ A.sceneh=(()=>{ const cv=$("snCv"), add=$("snAdd"), tip=$("snTip"); let k=0;
   codeTips($("snCode"),tip,[
     [4,6,"<span class='k'>includes</span><code>&lt;vector&gt;</code> for the list, <code>&lt;memory&gt;</code> for <code>std::unique_ptr</code>."],
     [8,10,"<span class='k'>forward declarations</span>Scene.h only uses these by reference, so it just says they exist. Scene.cpp includes their real headers. Fewer includes, faster builds."],
-    [17,17,"<span class='k'>Render</span>The pixel loop moves out of main and in here: for every pixel, make a ray, find the <b>nearest</b> hit, set the pixel."],
+    [17,17,"<span class='k'>Render</span>The pixel loop moves out of main and in here: for every pixel, make a ray, trace it, set the pixel. <code>numSamples = 1</code> is a default: a plain <code>Render(framebuffer, camera)</code> still works. Samples come after Main.cpp."],
     [18,18,"<span class='k'>AddObject</span>Takes ownership of any Object: a Sphere today, a Plane or a Triangle later."],
-    [21,21,"<span class='k'>GetSkyColor</span>Last part's <code>RayColor</code>, now a member: rays that hit nothing get the sky."],
-    [24,24,"<span class='k'>m_objects</span>Owns every object in the scene. <b>Object</b> pointers, so one list holds any shape and <code>object-&gt;Hit</code> calls the right one."],
-    [25,26,"<span class='k'>sky colors</span>The gradient's two ends are members now, so a scene can have its own sky."]],()=>STEP[k]);
+    [21,21,"<span class='k'>Trace</span>Private: only Render calls it. It follows one ray, finds the <b>nearest</b> hit and returns the color that ray sees."],
+    [24,24,"<span class='k'>GetSkyColor</span>Last part's <code>RayColor</code>, now a member: rays that hit nothing get the sky."],
+    [27,27,"<span class='k'>m_objects</span>Owns every object in the scene. <b>Object</b> pointers, so one list holds any shape and <code>object-&gt;Hit</code> calls the right one."],
+    [28,29,"<span class='k'>sky colors</span>The gradient's two ends are members now, so a scene can have its own sky."]],()=>STEP[k]);
   function show(){ hlLines(add,LN[k]); tip.innerHTML=STEP[k]; $("snCap").textContent=CAP[k]; }
   function box(x,bx,by,w,h,stroke,dash){ x.beginPath(); x.roundRect(bx,by,w,h,10); x.fillStyle="#1c1c20"; x.fill(); x.setLineDash(dash||[]); x.strokeStyle=stroke; x.lineWidth=2; x.stroke(); x.setLineDash([]); }
   return { enter(d){ k=d<0?4:0; show(); }, step(){ if(k>=4) return false; k++; show(); return true; }, back(){ if(k<=0) return false; k--; show(); return true; },
@@ -3360,10 +3437,10 @@ A.sceneh=(()=>{ const cv=$("snCv"), add=$("snAdd"), tip=$("snTip"); let k=0;
 /* ---------- Scene::Render: keep the nearest hit ---------- */
 A.render=(()=>{ const tv=$("rnTop"), iv=$("rnImg"), pre=$("rnCode"), AS=4/3, IW=160, IH=120; let k=0, bug=false, col=80, built="", last="";
   const OBJ=[{name:"red",c:[.5,0,-5],r:1.1,col:[.9,.2,.15]},{name:"green",c:[-.4,0,-3],r:.8,col:[.2,.8,.3]},{name:"blue",c:[.9,0,-7.5],r:1.8,col:[.25,.45,1]},{name:"amber",c:[-2,0,-4.5],r:.7,col:[1,.6,.1]}];
-  const SRC=CODE("cRender"), SRC_BUG=SRC.replace("if (object->Hit(ray, 0, closest, record))","if (object->Hit(ray, 0, 1000.0f, record))   // bug!");
+  const SRC=CODE("cRender"), SRC_BUG=SRC.replace("if (object->Hit(ray, 0.01f, closest, record))","if (object->Hit(ray, 0.01f, INFINITY, record))   // bug!");
   // the loop over m_objects, stopped after n objects
-  function run(d,n=OBJ.length){ let closest=1000, rec=-1; const st=[];
-    for(let i=0;i<n;i++){ const tm=bug?1000:closest, t=raySphere([0,0,0],d,OBJ[i].c,OBJ[i].r,0,tm), any=raySphere([0,0,0],d,OBJ[i].c,OBJ[i].r,0,1000);
+  function run(d,n=OBJ.length){ let closest=Infinity, rec=-1; const st=[];
+    for(let i=0;i<n;i++){ const tm=bug?Infinity:closest, t=raySphere([0,0,0],d,OBJ[i].c,OBJ[i].r,.01,tm), any=raySphere([0,0,0],d,OBJ[i].c,OBJ[i].r,.01,1e9);
       st.push({tm,t,any,before:closest}); if(t!==null){ closest=t; rec=i; } }
     return {closest,rec,st}; }
   const off=document.createElement("canvas");
@@ -3397,13 +3474,13 @@ A.render=(()=>{ const tv=$("rnTop"), iv=$("rnImg"), pre=$("rnCode"), AS=4/3, IW=
       const cx=(col+.5)/IW*W, cy=(IH/2+.5)/IH*H; x.strokeStyle="rgba(18,18,20,.5)"; x.setLineDash([4,4]); x.lineWidth=1; x.beginPath(); x.moveTo(cx,0); x.lineTo(cx,H); x.stroke(); x.setLineDash([]);
       dot(x,cx,cy,6,"#121214"); dot(x,cx,cy,3.5,Y);
       // readout + code
-      let html=row("record, hit = false, closest = 1000","ready");
+      let html=row("record, hit = false, closest = ∞","nothing hit yet");
       OBJ.forEach((o,i)=>{ const q=r.st[i], on=i<r.st.length; let b="";
         if(on) b=q.t!==null?`<span class="cG">true</span> · t = ${q.t.toFixed(2)} → closest = <b>${q.t.toFixed(2)}</b>`:q.any!==null?`<span class="cR">false</span> · its hit at t = ${q.any.toFixed(2)} is past tMax`:`<span class="cR">false</span> · the ray misses it`;
-        html+=row(`[${i}] ${nm(i)} · Hit(ray, 0, ${on?(bug?"1000":fmt(q.tm,2)):"…"})`,b,on); });
-      html+=row("color",k>=5?(r.rec>=0?`record.color · ${nm(r.rec)}`:"GetSkyColor(ray)"):"",k>=5);
-      const lines=k===0?[[15,17]]:k<=4?[[18,20]].concat(r.st[k-1].t!==null?[[22,23]]:[]):[[28,28],[31,31]];
-      const fr=full.rec, nearest=(()=>{ let b=-1,bt=1e9; OBJ.forEach((o,i)=>{ const t=raySphere([0,0,0],d,o.c,o.r,0,1000); if(t!==null&&t<bt){ bt=t; b=i; } }); return b; })();
+        html+=row(`[${i}] ${nm(i)} · Hit(ray, 0.01f, ${on?(q.tm===Infinity?"∞":fmt(q.tm,2)):"…"})`,b,on); });
+      html+=row("Trace returns",k>=5?(r.rec>=0?`record.color · ${nm(r.rec)}`:"GetSkyColor(ray)"):"",k>=5);
+      const lines=k===0?[[27,29]]:k<=4?[[30,32]].concat(r.st[k-1].t!==null?[[34,35]]:[]):[[16,16],[19,19],[40,40]];
+      const fr=full.rec, nearest=(()=>{ let b=-1,bt=1e9; OBJ.forEach((o,i)=>{ const t=raySphere([0,0,0],d,o.c,o.r,.01,Infinity); if(t!==null&&t<bt){ bt=t; b=i; } }); return b; })();
       const note=`pixel (${col}, ${IH/2}) → ${fr>=0?nm(fr):"sky"}`+(bug&&fr!==nearest?` <span class="cR">but ${nearest>=0?nm(nearest):"the sky"} is nearer!</span>`:"");
       if(html+note!==last){ $("rnRead").innerHTML=html; $("rnNote").innerHTML=note; hlLines(pre,lines); last=html+note; } } }; })();
 
@@ -3440,6 +3517,77 @@ A.main=(()=>{ const iv=$("mnImg"), pre=$("mnCode"), tip=$("mnTip"), IW=400, IH=3
       if(hov){ const d=camDir((hov[0]+.5)/800,1-(hov[1]+.5)/600,4/3), h=nearest(d); cap=`pixel (${hov[0]}, ${hov[1]}) → ${h.rec>=0?`${objs()[h.rec].name} · t = ${h.t.toFixed(2)}`:"no hit: sky"}`;
         const sx=(hov[0]+.5)/800*W, sy=(hov[1]+.5)/600*H; dot(x,sx,sy,6,"#121214"); dot(x,sx,sy,3.5,Y); }
       if(cap!==last){ $("mnCap").textContent=cap; last=cap; } } }; })();
+
+/* ---------- samples per pixel: a red sphere edge, one ray vs. many ---------- */
+const SPP=[1,2,4,8,16,32,64], AL={W:160,H:120,AS:4/3,C:[0,0,-2.5],R:1,col:[.9,.15,.12]};
+// seeded per pixel, so more samples only add rays and the first ones stay put
+function alOffsets(seed,x,y,n){ const r=srand(seed*7919+y*AL.W+x+1), o=[]; for(let i=0;i<n;i++) o.push([r(),r()]); return o; }
+function alShade(x,y,o){ const d=camDir((x+o[0])/AL.W,1-(y+o[1])/AL.H,AL.AS), t=raySphere([0,0,0],d,AL.C,AL.R,.01,Infinity); return {hit:t!==null,c:t!==null?AL.col:skyColor(d)}; }
+function alPixel(seed,x,y,n,center){ const os=center?[[.5,.5]]:alOffsets(seed,x,y,n), c=[0,0,0]; let hits=0;
+  const pts=os.map(o=>{ const s=alShade(x,y,o); for(let z=0;z<3;z++) c[z]+=s.c[z]; if(s.hit) hits++; return {o,hit:s.hit}; });
+  return {c:c.map(v=>v/os.length),hits,pts}; }
+function alImage(off,seed,n,center){ off.width=AL.W; off.height=AL.H; const x=off.getContext("2d"), im=x.createImageData(AL.W,AL.H);
+  for(let j=0;j<AL.H;j++) for(let i=0;i<AL.W;i++){ const c=alPixel(seed,i,j,n,center).c, q=(j*AL.W+i)*4; for(let z=0;z<3;z++) im.data[q+z]=Math.floor(clamp(c[z],0,1)*255); im.data[q+3]=255; }
+  x.putImageData(im,0,0); }
+A.aliasing=(()=>{ const cv=$("sppCv"), cA=$("sppA"), cB=$("sppB"), GW=16, GH=12; let n=1, seed=1, dots=true, hov=null, built="", last="";
+  // the window: 16 × 12 pixels on the sphere's upper-right edge
+  const RPX=Math.tan(Math.asin(AL.R/Math.hypot(...AL.C)))*AL.H/2, ex=Math.round(AL.W/2+RPX*.7071), ey=Math.round(AL.H/2-RPX*.7071), X0=ex-GW/2, Y0=ey-GH/2;
+  // the pixel to show first: on the edge, near the middle of the window
+  const EDGE=(()=>{ let b=null, bd=1e9; for(let j=0;j<GH;j++) for(let i=0;i<GW;i++){ const d=Math.abs(Math.hypot(X0+i+.5-AL.W/2,Y0+j+.5-AL.H/2)-RPX)+Math.hypot(i-GW/2,j-GH/2)*.08; if(d<bd){ bd=d; b=[i,j]; } } return b; })();
+  const offA=document.createElement("canvas"), offB=document.createElement("canvas"); alImage(offA,0,1,true);
+  const sN=slider("sppN",v=>String(SPP[v]),v=>{ n=SPP[v]; last=""; });
+  $("sppNew").onclick=()=>{ seed++; last=""; }; $("sppDots").onclick=()=>{ dots=!dots; $("sppDots").textContent=dots?"hide rays":"show rays"; };
+  let G=null;
+  cv.addEventListener("pointermove",e=>{ if(!G) return; const [mx,my]=localXY(e,cv), i=Math.floor((mx-G.ox)/G.c), j=Math.floor((my-G.oy)/G.c); hov=i>=0&&i<GW&&j>=0&&j<GH?[i,j]:null; });
+  cv.addEventListener("pointerleave",()=>hov=null);
+  function strip(c,off){ fitCanvas(c); const x=ctxOf(c), W=c.offsetWidth, H=c.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H); x.imageSmoothingEnabled=false;
+    const r=contain(AL.W,AL.H,W,H); x.drawImage(off,r.x,r.y,r.w,r.h); const k=r.w/AL.W; x.strokeStyle=Y; x.lineWidth=1.5; x.strokeRect(r.x+X0*k,r.y+Y0*k,GW*k,GH*k); }
+  return { enter(){ seed=1; dots=true; $("sppDots").textContent="hide rays"; sN.set(0); hov=null; },
+    tick(){ const key=n+"/"+seed; if(built!==key){ alImage(offB,seed,n,false); built=key; }
+      strip(cA,offA); strip(cB,offB); $("sppBCap").textContent=`${n} sample${n>1?"s":""} per pixel`;
+      fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H);
+      const c=Math.floor(Math.min((W-24)/GW,(H-96)/GH)), ox=(W-c*GW)/2, oy=40; G={c,ox,oy};
+      const hp=hov||EDGE, rr=[6,5,4,3.2,2.6,2.1,1.7][SPP.indexOf(n)];
+      for(let j=0;j<GH;j++) for(let i=0;i<GW;i++){ const P=alPixel(seed,X0+i,Y0+j,n,false); x.fillStyle=rgbOf(P.c); x.fillRect(ox+i*c,oy+j*c,c,c);
+        // every pixel's rays up to 8 samples; past that, only the chosen pixel's
+        if(dots&&(n<=8||(i===hp[0]&&j===hp[1]))) P.pts.forEach(p=>{ x.beginPath(); x.arc(ox+(i+p.o[0])*c,oy+(j+p.o[1])*c,rr,0,7); x.fillStyle=p.hit?Y:BLUE; x.fill(); x.lineWidth=1; x.strokeStyle="#121214"; x.stroke(); }); }
+      x.strokeStyle="rgba(13,13,15,.45)"; x.lineWidth=1; for(let i=0;i<=GW;i++){ x.beginPath(); x.moveTo(ox+i*c,oy); x.lineTo(ox+i*c,oy+GH*c); x.stroke(); } for(let j=0;j<=GH;j++){ x.beginPath(); x.moveTo(ox,oy+j*c); x.lineTo(ox+GW*c,oy+j*c); x.stroke(); }
+      // the real edge of the sphere
+      x.save(); x.beginPath(); x.rect(ox,oy,GW*c,GH*c); x.clip(); x.setLineDash([6,6]); x.strokeStyle="rgba(243,241,234,.8)"; x.lineWidth=2; x.beginPath(); x.arc(ox+(AL.W/2-X0)*c,oy+(AL.H/2-Y0)*c,RPX*c,0,7); x.stroke(); x.restore();
+      x.strokeStyle=Y; x.lineWidth=3; x.strokeRect(ox+hp[0]*c,oy+hp[1]*c,c,c);
+      label(x,"yellow: ray hit the sphere · blue: missed, sky · dashed: the sphere's real edge",W/2,24,MUTE,13,"center");
+      $("sppCap").textContent=`16 × 12 pixels of the 160 × 120 image · hover a pixel`+(n>8&&dots?" to see its rays":"");
+      const P=alPixel(seed,X0+hp[0],Y0+hp[1],n,false), sw=`<span style="display:inline-block;width:18px;height:18px;border-radius:4px;vertical-align:-3px;margin-left:8px;background:${rgbOf(P.c)}"></span>`;
+      const html=mrow(170,"pixel",`(${X0+hp[0]}, ${Y0+hp[1]})`)+mrow(170,"rays",`<b>${n}</b>, at random spots in the pixel`)+mrow(170,"hit the sphere",`<b>${P.hits} of ${n}</b> · the rest see sky`)
+        +mrow(170,"average color",`<b>(${P.c.map(v=>v.toFixed(2)).join(", ")})</b>${sw}`);
+      if(html!==last){ $("sppRead").innerHTML=html; last=html; } } }; })();
+
+/* ---------- Scene::Render with samples ---------- */
+A.samples=(()=>{ const cv=$("smCv"), tip=$("smTip"), IW=200, IH=150; let n=1, built=0;
+  const OBJ=[{c:[0,0,-5],r:1,col:[1,0,0]},{c:[2,0,-6],r:1,col:[0,1,0]},{c:[-1,0,-3],r:.5,col:[0,0,1]},{c:[0,-101,-5],r:100,col:[.5,.5,.5]}];
+  const IDLE="Hover a line. The only change: a loop of <b>numSamples</b> rays inside every pixel, then the average.";
+  codeTips($("smCode"),tip,[
+    [1,1,"<span class='k'>numSamples</span>How many rays per pixel. Scene.h gives it a default of 1."],
+    [3,4,"<span class='k'>at least one</span>With 0 samples, line 30 would divide by zero. <code>glm::max</code> keeps it at 1 or more."],
+    [10,11,"<span class='k'>start at black</span>Each sample's color is <b>added</b> to this, so it has to start at zero."],
+    [12,27,"<span class='k'>the sample loop</span>Everything that used to run once per pixel now runs <b>numSamples</b> times: a new uv, a new ray, a new Trace."],
+    [14,15,"<span class='k'>random offset</span>Two random numbers from 0 to 1 (Random.h): somewhere inside the pixel, not always its center. It used to be <code>x + 0.5f</code>."],
+    [17,20,"<span class='k'>uv</span>The same conversion as before, with the offset in place of 0.5."],
+    [25,26,"<span class='k'>color +=</span>Add up the color every ray brings back."],
+    [29,30,"<span class='k'>average</span>Divide by the number of samples. <code>(float)</code>: numSamples is a <code>size_t</code>, and a vec3 divides by a float."],
+    [32,32,"<span class='k'>SetPixel</span>Still once per pixel: the average of all its rays."]],IDLE);
+  const off=document.createElement("canvas");
+  function build(){ off.width=IW; off.height=IH; const x=off.getContext("2d"), im=x.createImageData(IW,IH);
+    for(let j=0;j<IH;j++) for(let i=0;i<IW;i++){ const r=srand(j*IW+i+11), c=[0,0,0];
+      for(let s=0;s<n;s++){ const d=camDir((i+r())/IW,1-(j+r())/IH,4/3); let best=Infinity, hit=-1; OBJ.forEach((o,k)=>{ const t=raySphere([0,0,0],d,o.c,o.r,.01,best); if(t!==null){ best=t; hit=k; } });
+        const col=hit>=0?OBJ[hit].col:skyColor(d); for(let z=0;z<3;z++) c[z]+=col[z]; }
+      const q=(j*IW+i)*4; for(let z=0;z<3;z++) im.data[q+z]=Math.floor(clamp(c[z]/n,0,1)*255); im.data[q+3]=255; }
+    x.putImageData(im,0,0); built=n; }
+  const set=tabs($("smBtns"),k=>{ n=+k; show(); });
+  function show(){ $("smCap").textContent=`${n} sample${n>1?"s":""} per pixel · ${IW} × ${IH}, enlarged`;
+    $("smRead").innerHTML=mrow(170,"rays per frame",`800 × 600 × ${n} = <b>${comma(800*600*n)}</b>`)+mrow(170,"cost",n>1?`<b>${n}×</b> the rays of one sample`:"one ray per pixel"); }
+  return { enter(){ n=1; set("1"); show(); tip.innerHTML=IDLE; },
+    tick(){ if(built!==n) build(); fitCanvas(cv); const x=ctxOf(cv), W=cv.offsetWidth, H=cv.offsetHeight; x.fillStyle="#0d0d0f"; x.fillRect(0,0,W,H); x.imageSmoothingEnabled=false; const r=contain(IW,IH,W,H); x.drawImage(off,r.x,r.y,r.w,r.h); } }; })();
 
 /* =================== planes =================== */
 const dot2=(a,b)=>a[0]*b[0]+a[1]*b[1], nrm2=a=>{ const l=Math.hypot(a[0],a[1])||1; return [a[0]/l,a[1]/l]; };
@@ -3824,7 +3972,7 @@ A.trace=(()=>{ const cv=$("trCv"), pt=ptView(cv), tip=$("trTip"); let depth=4;
     [1,1,"<span class='k'>Trace</span>Returns the color seen along one ray. It calls <b>itself</b> for the bounced ray: recursion."],
     [3,4,"<span class='k'>depth</span>Every bounce passes <code>depth - 1</code>. At 0, stop and return black, or a ray between two mirrors would bounce forever."],
     [6,16,"<span class='k'>nearest hit</span>The same loop as before: keep the closest hit."],
-    [11,11,"<span class='k'>0.001f</span>tMin is no longer 0. A bounced ray starts right on the surface, and rounding can make it hit that same surface at t ≈ 0.0000001 (\"shadow acne\"). Skipping tiny t fixes it."],
+    [11,11,"<span class='k'>0.01f</span>The same tMin as before, and now it matters: a bounced ray starts right on the surface, and rounding can make it hit that same surface at t ≈ 0.0000001 (\"shadow acne\"). Skipping tiny t fixes it."],
     [18,19,"<span class='k'>the sky</span>A ray that escapes brings back the sky's light. With no lights in the scene, the sky lights everything."],
     [21,23,"<span class='k'>Scatter</span>Ask the hit's material what happens. It fills in <code>attenuation</code> and the <code>scattered</code> ray."],
     [25,26,"<span class='k'>attenuation * Trace</span>Trace the bounced ray to find the light coming back along it, then keep only what this surface reflects: (1, 0.5, 0) × (0.8, 0.8, 0.8) = (0.8, 0.4, 0)."],
@@ -3889,7 +4037,7 @@ A.randomgen=(()=>{ const cv=$("rgnCv"), tip=$("rgnTip"); let R, src="", vals=[],
     [10,10,"<span class='k'>mt19937</span>The Mersenne Twister: fast, good-quality random numbers. <code>random_device</code> gives it a different starting seed every run."],
     [14,17,"<span class='k'>Seed</span>Start the generator from a known number. The same seed gives the <b>same</b> numbers every run: handy for debugging. Try the buttons."],
     [19,24,"<span class='k'>GetFloat</span>A <b>uniform</b> distribution: every value from min to max is equally likely. The default is 0 to 1."],
-    [26,34,"<span class='k'>GetVector</span>Three random floats: a random point in a box. The next slide uses it."]],IDLE);
+    [26,34,"<span class='k'>GetVector</span>Three random floats: a random point in a box. Part 4 uses it for random bounce directions."]],IDLE);
   function reset(s,name){ R=srand(s); src=name; vals=[]; bins=new Array(10).fill(0); last=""; }
   $("rgnSeed").onclick=()=>reset(42,"Seed(42)"); $("rgnRand").onclick=()=>reset((Math.random()*4294967295)>>>0,"random_device");
   return { enter(){ reset(42,"Seed(42)"); tip.innerHTML=IDLE; },
